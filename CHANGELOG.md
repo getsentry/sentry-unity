@@ -51,6 +51,9 @@
 - Bump Native SDK from v0.17.5 to v0.17.6 ([#2935](https://github.com/getsentry/sentry-unity/pull/2935))
   - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0176)
   - [diff](https://github.com/getsentry/sentry-native/compare/0.17.5...0.17.6)
+### Behavioral Changes
+
+- The `Override Release` and `Override Environment` fields have been removed from the Sentry editor window. Release and environment now come from the application's Player Settings by default and can be set in code through an options configuration. Values already saved in the options asset are still applied. ([#NNNN](https://github.com/getsentry/sentry-unity/pull/NNNN))
 
 ## 4.12.0
 
