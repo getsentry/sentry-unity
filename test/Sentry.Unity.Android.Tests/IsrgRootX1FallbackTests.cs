@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
@@ -45,14 +44,12 @@ public class IsrgRootX1FallbackTests
         "-----END CERTIFICATE-----\n";
 
     private Func<int?> _originalSdkIntReader = null!;
-    private RemoteCertificateValidationCallback? _originalServicePointCallback;
     private TestLogger _logger = null!;
 
     [SetUp]
     public void SetUp()
     {
         _originalSdkIntReader = IsrgRootX1Fallback.SdkIntReader;
-        _originalServicePointCallback = ServicePointManager.ServerCertificateValidationCallback;
         _logger = new TestLogger();
     }
 
@@ -60,7 +57,6 @@ public class IsrgRootX1FallbackTests
     public void TearDown()
     {
         IsrgRootX1Fallback.SdkIntReader = _originalSdkIntReader;
-        ServicePointManager.ServerCertificateValidationCallback = _originalServicePointCallback;
     }
 
     private static X509Certificate2 Certificate(string pem) => new(IsrgRootX1Fallback.DecodePem(pem));
@@ -305,39 +301,6 @@ public class IsrgRootX1FallbackTests
 
         Assert.False(Validate(Validator(verifier), SslPolicyErrors.RemoteCertificateChainErrors));
         Assert.True(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
-    }
-
-    [Test]
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Validate_FallbackRejects_ReturnsServicePointManagerVerdict(bool verdict)
-    {
-        var calls = 0;
-        ServicePointManager.ServerCertificateValidationCallback = (_, _, _, _) =>
-        {
-            calls++;
-            return verdict;
-        };
-        var verifier = new StubVerifier { Result = _ => false };
-
-        Assert.AreEqual(verdict, Validate(Validator(verifier), SslPolicyErrors.RemoteCertificateChainErrors));
-        Assert.AreEqual(verdict, Validate(Validator(verifier), SslPolicyErrors.RemoteCertificateNameMismatch));
-        Assert.AreEqual(verdict, Validate(Validator(verifier), SslPolicyErrors.None));
-        Assert.AreEqual(3, calls);
-    }
-
-    [Test]
-    public void Validate_FallbackAccepts_DoesNotAskServicePointManager()
-    {
-        var calls = 0;
-        ServicePointManager.ServerCertificateValidationCallback = (_, _, _, _) =>
-        {
-            calls++;
-            return false;
-        };
-
-        Assert.True(Validate(Validator(new StubVerifier()), SslPolicyErrors.RemoteCertificateChainErrors));
-        Assert.AreEqual(0, calls);
     }
 
     // Host match

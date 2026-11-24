@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
@@ -34,22 +33,6 @@ internal sealed class IsrgRootX1CertificateValidator
         if (errors == SslPolicyErrors.RemoteCertificateChainErrors && TrustsChain(certificate, chain))
         {
             return true;
-        }
-
-        // What the SDK's uploads got without this callback: the game's ServicePointManager callback decides when it
-        // set one, else the platform's verdict.
-        var gameCallback = ServicePointManager.ServerCertificateValidationCallback;
-        if (gameCallback is not null)
-        {
-            try
-            {
-                return gameCallback(request, certificate!, chain!, errors);
-            }
-            catch (Exception e)
-            {
-                _logger?.LogError(e, "The ServicePointManager certificate callback failed.");
-                return false;
-            }
         }
 
         return errors == SslPolicyErrors.None;

@@ -4,7 +4,7 @@
 
 - Android native support is IL2CPP-only.
 - `SentryNativeAndroid` configures Java SDK initialization, context/scope synchronization, installation ID, and crashed-last-run state.
-- On API 25 and older with a sentry.io DSN, `IsrgRootX1Fallback` gives the C# SDK's uploads an `HttpClientHandler` that also trusts a bundled ISRG Root X1 (IL2CPP from the top of `Configure`, Mono through `ConfigureMono`). A chain the platform rejects only for an untrusted root is accepted once the leaf's DNS names match the DSN host and Android's `X509TrustManager`, seeded with that root alone, verifies it on one SDK-owned JNI thread. Otherwise it defers to `ServicePointManager.ServerCertificateValidationCallback` when set. A game-set `CreateHttpMessageHandler` turns it off.
+- On API 25 and older with a sentry.io DSN, `IsrgRootX1Fallback` gives the C# SDK's uploads an `HttpClientHandler` that also trusts a bundled ISRG Root X1 (IL2CPP from the top of `Configure`, Mono through `ConfigureMono`). A chain the platform rejects only for an untrusted root is accepted once the leaf's DNS names match the DSN host and Android's `X509TrustManager`, seeded with that root alone, verifies it on one SDK-owned JNI thread. Anything else is rejected. A game-set `CreateHttpMessageHandler` turns it off.
 - `SentryJava` owns JNI calls. Initialization status, init, installation ID, and crash state must run on Unity main thread.
 - After Unity installs signal handlers, the Android NDK backend is reinstalled to retain native scope and tag data.
 
