@@ -8,6 +8,10 @@
 #define SENTRY_NATIVE_ANDROID
 #endif
 
+#if UNITY_ANDROID && !ENABLE_IL2CPP
+#define SENTRY_ANDROID_MONO
+#endif
+
 #if UNITY_STANDALONE_OSX
 #define SENTRY_NATIVE_MACOS
 #endif
@@ -43,7 +47,7 @@ using UnityEngine.Scripting;
 using Sentry.Unity.MacOS;
 #elif SENTRY_NATIVE_COCOA
 using Sentry.Unity.iOS;
-#elif SENTRY_NATIVE_ANDROID
+#elif SENTRY_NATIVE_ANDROID || SENTRY_ANDROID_MONO
 using Sentry.Unity.Android;
 #elif SENTRY_NATIVE || SENTRY_NATIVE_SWITCH
 using Sentry.Unity.Native;
@@ -108,6 +112,8 @@ namespace Sentry.Unity
             SentryPlatformServices.PlatformConfiguration = SentryNativeCocoa.Configure;
 #elif SENTRY_NATIVE_ANDROID
             SentryPlatformServices.PlatformConfiguration = SentryNativeAndroid.Configure;
+#elif SENTRY_ANDROID_MONO
+            SentryPlatformServices.PlatformConfiguration = SentryNativeAndroid.ConfigureMono;
 #elif SENTRY_NATIVE_SWITCH
             SentryPlatformServices.PlatformConfiguration = SentryNativeSwitch.Configure;
 #elif SENTRY_NATIVE

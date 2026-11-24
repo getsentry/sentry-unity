@@ -14,6 +14,7 @@ public class SentryNativeAndroidTests
     private Action? _originalReinstallSentryNativeBackendStrategy;
     private Action _fakeReinstallSentryNativeBackendStrategy;
     private TestSentryJava _testSentryJava = null!;
+    private Func<int?> _originalSdkIntReader = null!;
     private readonly TestLogger _logger = new();
 
     public SentryNativeAndroidTests()
@@ -29,13 +30,19 @@ public class SentryNativeAndroidTests
 
         _testSentryJava = new TestSentryJava();
         SentryNativeAndroid.SentryJava = _testSentryJava;
+
+        _originalSdkIntReader = IsrgRootX1Fallback.SdkIntReader;
     }
 
     [TearDown]
-    public void TearDown() =>
+    public void TearDown()
+    {
         _fakeReinstallSentryNativeBackendStrategy =
             Interlocked.Exchange(ref SentryNative.ReinstallSentryNativeBackendStrategy!,
                 _originalReinstallSentryNativeBackendStrategy)!;
+
+        IsrgRootX1Fallback.SdkIntReader = _originalSdkIntReader;
+    }
 
     [Test]
     public void Close_OptionsNull_DoesNotCloseSentryJava()
@@ -117,6 +124,36 @@ public class SentryNativeAndroidTests
 
         SentryNativeAndroid.Configure(options);
 
+        Assert.False(_reinstallCalled);
+    }
+
+    [Test]
+    public void Configure_Android7SentryIoDsn_SetsHttpMessageHandler()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 24;
+        var options = new SentryUnityOptions
+        {
+            Dsn = "https://key@o1.ingest.sentry.io/1",
+            AndroidNativeSupportEnabled = false
+        };
+
+        SentryNativeAndroid.Configure(options);
+
+        Assert.NotNull(options.CreateHttpMessageHandler);
+    }
+
+    [Test]
+    public void ConfigureMono_Android7SentryIoDsn_SetsHttpMessageHandlerOnly()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 24;
+        SentryNativeAndroid.SentryJava = null;
+        var options = new SentryUnityOptions { Dsn = "https://key@o1.ingest.sentry.io/1" };
+
+        SentryNativeAndroid.ConfigureMono(options);
+
+        Assert.NotNull(options.CreateHttpMessageHandler);
+        Assert.Null(SentryNativeAndroid.SentryJava);
+        Assert.Null(options.ScopeObserver);
         Assert.False(_reinstallCalled);
     }
 
