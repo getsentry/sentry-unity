@@ -22,6 +22,7 @@ internal sealed class JniThreadChainVerifier : IChainVerifier
     private readonly BlockingCollection<WorkItem> _queue = new();
     private readonly object _startLock = new();
     private Thread? _thread;
+    private volatile bool _attachFailed;
 
     public JniThreadChainVerifier(IChainVerifier inner, IAndroidJNI androidJNI, TimeSpan timeout, IDiagnosticLogger? logger)
     {
@@ -34,6 +35,10 @@ internal sealed class JniThreadChainVerifier : IChainVerifier
     public bool Verify(IReadOnlyList<byte[]> derChain)
     {
         EnsureStarted();
+        if (_attachFailed)
+        {
+            return false;
+        }
 
         var item = new WorkItem(derChain);
         _queue.Add(item);
@@ -72,14 +77,16 @@ internal sealed class JniThreadChainVerifier : IChainVerifier
         }
         catch (Exception e)
         {
+            // JNI from a thread the JVM doesn't know aborts the process: from now on, every chain is rejected.
             _logger?.LogError(e, "Failed to attach the certificate verifier thread to the JVM.");
+            _attachFailed = true;
         }
 
         foreach (var item in _queue.GetConsumingEnumerable())
         {
             try
             {
-                item.Result = _inner.Verify(item.Chain);
+                item.Result = !_attachFailed && _inner.Verify(item.Chain);
             }
             catch (Exception e)
             {

@@ -65,7 +65,7 @@ public class IsrgRootX1FallbackTests
 
     private static X509Certificate2 Certificate(string pem) => new(IsrgRootX1Fallback.DecodePem(pem));
 
-    private SentryUnityOptions Options(string? dsn = SaasDsn) => new() { Dsn = dsn, DiagnosticLogger = _logger };
+    private SentryUnityOptions Options(string? dsn = SaasDsn) => new() { Dsn = dsn, Debug = true, DiagnosticLogger = _logger };
 
     // When it applies
 
@@ -147,7 +147,7 @@ public class IsrgRootX1FallbackTests
     }
 
     [Test]
-    public void Apply_SdkIntReaderReturnsNull_LeavesHandlerUnset()
+    public void Apply_SdkIntReaderReturnsNull_LeavesHandlerUnsetAndWarns()
     {
         IsrgRootX1Fallback.SdkIntReader = () => null;
         var options = Options();
@@ -155,6 +155,33 @@ public class IsrgRootX1FallbackTests
         IsrgRootX1Fallback.Apply(options);
 
         Assert.Null(options.CreateHttpMessageHandler);
+        Assert.True(_logger.Logs.Any(log =>
+            log.logLevel == SentryLevel.Warning && log.message.StartsWith("Couldn't read the Android version")));
+    }
+
+    [Test]
+    public void Apply_SdkIntKnown_DoesNotWarnAboutAndroidVersion()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 26;
+
+        IsrgRootX1Fallback.Apply(Options());
+
+        Assert.False(_logger.Logs.Any(log => log.message.StartsWith("Couldn't read the Android version")));
+    }
+
+    [Test]
+    public void Apply_AgainWithNewLogger_SharedVerifierLogsToNewLogger()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 24;
+        var firstLogger = new TestLogger();
+        var secondLogger = new TestLogger();
+
+        IsrgRootX1Fallback.Apply(new SentryUnityOptions { Dsn = SaasDsn, Debug = true, DiagnosticLogger = firstLogger });
+        IsrgRootX1Fallback.Apply(new SentryUnityOptions { Dsn = SaasDsn, Debug = true, DiagnosticLogger = secondLogger });
+        IsrgRootX1Fallback.SharedVerifierLogger.Log(SentryLevel.Warning, "from the verifier thread");
+
+        Assert.True(secondLogger.Logs.Any(log => log.message == "from the verifier thread"));
+        Assert.False(firstLogger.Logs.Any(log => log.message == "from the verifier thread"));
     }
 
     [Test]
@@ -387,6 +414,40 @@ public class IsrgRootX1FallbackTests
         Assert.AreNotEqual(caller, verifierThreads.First());
         CollectionAssert.AreEqual(new[] { verifierThreads.First() }, jni.AttachThreads.ToArray());
         CollectionAssert.DoesNotContain(jni.DetachThreads, caller);
+    }
+
+    private sealed class FailingAttachJNI : IAndroidJNI
+    {
+        public void AttachCurrentThread() => throw new InvalidOperationException("No JVM");
+
+        public void DetachCurrentThread() { }
+    }
+
+    [Test]
+    public void JniThread_AttachFails_RejectsWithoutCallingInnerVerifier()
+    {
+        var innerCalls = 0;
+        var inner = new StubVerifier
+        {
+            Result = _ =>
+            {
+                Interlocked.Increment(ref innerCalls);
+                return true;
+            }
+        };
+        var sut = new JniThreadChainVerifier(inner, new FailingAttachJNI(), TimeSpan.FromSeconds(10), _logger);
+
+        try
+        {
+            Assert.False(sut.Verify(new[] { new byte[] { 1 } }));
+            Assert.False(sut.Verify(new[] { new byte[] { 2 } }));
+        }
+        finally
+        {
+            sut.Stop();
+        }
+
+        Assert.AreEqual(0, innerCalls);
     }
 
     [Test]

@@ -59,6 +59,11 @@ internal static class IsrgRootX1Fallback
     private static IChainVerifier? SharedVerifier;
 
     /// <summary>
+    /// The logger of the shared verifier's JNI thread: the latest options' logger the fallback was applied with.
+    /// </summary>
+    internal static readonly ForwardingLogger SharedVerifierLogger = new();
+
+    /// <summary>
     /// Reads the device's <c>Build.VERSION.SDK_INT</c>; <c>null</c> when it can't be read. Replaced in tests.
     /// </summary>
     internal static Func<int?> SdkIntReader = ReadSdkInt;
@@ -107,7 +112,15 @@ internal static class IsrgRootX1Fallback
             return false;
         }
 
-        return sdkIntReader() is { } sdkInt && sdkInt <= LastSdkIntWithoutIsrgRootX1;
+        if (sdkIntReader() is not { } sdkInt)
+        {
+            options.DiagnosticLogger?.LogWarning(
+                "Couldn't read the Android version, so the SDK's uploads don't trust the bundled ISRG Root X1: on " +
+                "Android 7.1 and older, events may fail to reach sentry.io. Initialize the SDK on the main thread.");
+            return false;
+        }
+
+        return sdkInt <= LastSdkIntWithoutIsrgRootX1;
     }
 
     /// <summary>
@@ -180,13 +193,34 @@ internal static class IsrgRootX1Fallback
     {
         lock (VerifierLock)
         {
+            SharedVerifierLogger.Inner = logger;
+
             // One JNI thread for the process, however often the SDK gets initialized.
             return SharedVerifier ??= new JniThreadChainVerifier(
-                new AndroidTrustManagerChainVerifier(GetRootDer(logger)!, logger),
+                new AndroidTrustManagerChainVerifier(GetRootDer(logger)!, SharedVerifierLogger),
                 AndroidJNIAdapter.Instance,
                 JniThreadChainVerifier.DefaultTimeout,
-                logger);
+                SharedVerifierLogger);
         }
+    }
+
+    /// <summary>
+    /// Passes each message on to the logger it currently holds, so a re-initialized SDK's logger takes over.
+    /// </summary>
+    internal sealed class ForwardingLogger : IDiagnosticLogger
+    {
+        private volatile IDiagnosticLogger? _inner;
+
+        public IDiagnosticLogger? Inner
+        {
+            get => _inner;
+            set => _inner = value;
+        }
+
+        public bool IsEnabled(SentryLevel level) => _inner?.IsEnabled(level) ?? false;
+
+        public void Log(SentryLevel logLevel, string message, Exception? exception = null, params object?[] args)
+            => _inner?.Log(logLevel, message, exception, args);
     }
 
     private static int? ReadSdkInt()
