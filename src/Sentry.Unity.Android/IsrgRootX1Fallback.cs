@@ -14,7 +14,7 @@ namespace Sentry.Unity.Android;
 /// </summary>
 internal static class IsrgRootX1Fallback
 {
-    // Android 7.1 (API 25) added ISRG Root X1, but some vendor builds of it lack the root.
+    // Android 7.1.1 added ISRG Root X1; API 25 also covers Android 7.1, which lacks it.
     private const int LastSdkIntWithoutIsrgRootX1 = 25;
 
     // SHA-256 of the DER of ISRG Root X1.
@@ -191,7 +191,9 @@ internal static class IsrgRootX1Fallback
 
     private static int? ReadSdkInt()
     {
-        if (Application.platform != RuntimePlatform.Android)
+        // JNI from a thread that isn't attached to the JVM aborts the process. The SDK gets initialized on the main
+        // thread; when a game initializes it elsewhere, the fallback doesn't apply.
+        if (Application.platform != RuntimePlatform.Android || !MainThreadData.IsMainThread())
         {
             return null;
         }
