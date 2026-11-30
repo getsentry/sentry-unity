@@ -27,7 +27,6 @@ internal class TestSentryJava : ISentryJava
     public string? ReplayId { get; set; }
     public string? CapturedReplayId { get; set; }
     public int CaptureReplayCalls { get; private set; }
-    public bool? ProcessLifecycleObserved { get; set; } = true;
     public List<string> ReplayLifecycleCalls { get; } = new();
 
     public bool? IsEnabled() => Enabled;
@@ -63,8 +62,6 @@ internal class TestSentryJava : ISentryJava
     public bool? CrashedLastRun() => IsCrashedLastRun;
 
     public string? GetReplayId() => ReplayId;
-
-    public bool? IsProcessLifecycleObserved() => ProcessLifecycleObserved;
 
     public void PauseReplay() => ReplayLifecycleCalls.Add("pause");
 

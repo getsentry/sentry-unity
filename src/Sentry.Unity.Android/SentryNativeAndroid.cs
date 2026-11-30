@@ -103,10 +103,7 @@ public static class SentryNativeAndroid
             {
                 Logger?.LogDebug("Capturing the session replay for C# errors.");
                 options.ReplaySession = new AndroidReplaySession(SentryJava);
-                if (SentryJava.IsProcessLifecycleObserved() is false)
-                {
-                    PauseReplayWithUnity(options, SentryJava);
-                }
+                PauseReplayWithUnity(options, SentryJava);
             }
             else
             {
@@ -210,8 +207,8 @@ public static class SentryNativeAndroid
         Logger?.LogInfo("Successfully configured the Android SDK");
     }
 
-    // Without androidx's process lifecycle, the native SDK doesn't see the app go to the background: Unity tells it,
-    // so the replay pauses there and no segment covers the time away. Like the native SDK, a background longer than
+    // The native SDK doesn't watch the app go to the background: Unity tells it, so the replay pauses there and no
+    // segment covers the time away. Like the native SDK, a background longer than
     // the session interval ends the replay at the pause and starts a new one.
     private static void PauseReplayWithUnity(SentryUnityOptions options, ISentryJava sentryJava)
     {

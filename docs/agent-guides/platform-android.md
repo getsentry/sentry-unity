@@ -53,8 +53,8 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - At the config's frame rate, Unity's main thread captures the screen at end of frame,
     blits it top-down into an RGBA render texture at the recording size (`SentryScreenshot.BlitScreen`)
     and reads it back with `AsyncGPUReadback`.
-  - A worker thread attached to the JVM copies each frame into a new `ARGB_8888` bitmap
-    and calls `onScreenshotRecorded`.
+  - `SentryJava`'s scope sync thread, attached to the JVM, copies each frame into a new `ARGB_8888` bitmap
+    and calls `onScreenshotRecorded`. At most one frame waits for it; a newer one is dropped.
   - A started recorder captures until it's paused: sentry-java only resumes a paused one.
 - `proguard-sentry-unity.pro` keeps the replay classes Unity reaches through JNI and proxies,
   and the classes in the JNI signatures it looks up (`ICurrentDateProvider`, `Integration`, `Function0`, `Function1`):
@@ -67,9 +67,9 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
     and puts the returned replay id on that event's dynamic sampling context.
     Other events get the Java scope's current replay id.
 - Background and foreground:
-  - Unity builds don't start androidx's process lifecycle (the `lifecycle-process` startup provider isn't in the
-    manifest), so the Java SDK doesn't see the app go to the background.
-    When it isn't running, Unity's pause and resume drive the replay instead.
+  - Unity's pause and resume drive the replay.
+    sentry-java only pauses and resumes it from its app lifecycle watcher, which it installs only with
+    auto session tracking or app lifecycle breadcrumbs on. `SentryJava.Init` turns both off.
   - A pause is the replay's manual pause. sentry-java resumes a replay paused for the background
     when the device reconnects, which happens in the background too, but not a manually paused one.
   - Resuming moves the replay's timeline to the return, so no segment covers the time away.

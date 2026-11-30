@@ -16,9 +16,9 @@ namespace Sentry.Unity.Android;
 /// </summary>
 /// <remarks>
 /// The Android SDK calls the recorder on Android's UI thread. Those calls only update the state below; Unity's main
-/// thread reads it and captures the frames, and a worker thread turns them into bitmaps and hands them over. No
-/// thread waits on another: closing the SDK blocks Unity's main thread while the UI thread stops and closes the
-/// recorder.
+/// thread reads it and captures the frames, and the SDK's scope sync thread turns them into bitmaps and hands them
+/// over. No thread waits on another: closing the SDK blocks Unity's main thread while the UI thread stops and closes
+/// the recorder.
 /// </remarks>
 internal sealed class UnityReplayRecorder
 {
@@ -39,7 +39,9 @@ internal sealed class UnityReplayRecorder
         public int FrameRate { get; }
     }
 
+    private readonly SentryJava _sentryJava;
     private readonly IDiagnosticLogger? _logger;
+    private readonly Action _handOverFrame;
     private readonly RecorderProxy _recorder;
     private readonly RecorderProvider _provider;
 
@@ -58,13 +60,12 @@ internal sealed class UnityReplayRecorder
     private volatile AndroidJavaObject? _replayIntegration;
     private AndroidJavaObject? _mainHandler;
 
-    // The frame the worker hands over next: filled on Unity's main thread while no frame is queued.
-    private readonly AutoResetEvent _frameQueuedEvent = new(false);
+    // The frame the scope sync thread hands over next: filled on Unity's main thread while no frame is queued. At
+    // most one frame waits, so frames never pile up in the scope sync queue.
     private volatile bool _frameQueued;
     private sbyte[] _pixels = Array.Empty<sbyte>();
     private int _pixelsWidth;
     private int _pixelsHeight;
-    private Thread? _worker;
 
     // Unity's main thread only.
     private RenderTexture? _screen;
@@ -82,13 +83,15 @@ internal sealed class UnityReplayRecorder
     private int _statsDropped;
     private double _statsCaptureMs;
     private double _statsCopyMs;
-    // Written by the worker.
+    // Written on the scope sync thread.
     private double _statsHandOverMs;
     private int _statsHandedOver;
 
-    public UnityReplayRecorder(IDiagnosticLogger? logger)
+    public UnityReplayRecorder(SentryJava sentryJava, IDiagnosticLogger? logger)
     {
+        _sentryJava = sentryJava;
         _logger = logger;
+        _handOverFrame = HandOverFrame;
         _recorder = new RecorderProxy(this);
         _provider = new RecorderProvider(_recorder);
     }
@@ -175,8 +178,6 @@ internal sealed class UnityReplayRecorder
         using var mainLooper = looperClass.CallStatic<AndroidJavaObject>("getMainLooper");
         _mainHandler = new AndroidJavaObject("android.os.Handler", mainLooper);
         _statsWatch.Start();
-        _worker = new Thread(HandOverFrames) { IsBackground = true, Name = "SentryReplayFrames" };
-        _worker.Start();
         SentryMonoBehaviour.Instance.StartCoroutine(Run());
     }
 
@@ -265,7 +266,6 @@ internal sealed class UnityReplayRecorder
     {
         OnStop();
         _closed = true;
-        _frameQueuedEvent.Set();
     }
 
     // Unity's main thread.
@@ -430,7 +430,7 @@ internal sealed class UnityReplayRecorder
             return;
         }
 
-        var stopwatch = Stopwatch.StartNew();
+        var start = Stopwatch.GetTimestamp();
         EnsureTextures(config);
 
         var previous = RenderTexture.active;
@@ -446,7 +446,7 @@ internal sealed class UnityReplayRecorder
 
         _readbackPending = true;
         AsyncGPUReadback.Request(_frame, 0, OnReadback);
-        _statsCaptureMs += stopwatch.Elapsed.TotalMilliseconds;
+        _statsCaptureMs += ElapsedMs(start);
     }
 
     private void EnsureTextures(FrameConfig config)
@@ -510,7 +510,7 @@ internal sealed class UnityReplayRecorder
                 return;
             }
 
-            var stopwatch = Stopwatch.StartNew();
+            var start = Stopwatch.GetTimestamp();
             if (_pixels.Length != pixels.Length)
             {
                 _pixels = new sbyte[pixels.Length];
@@ -520,8 +520,8 @@ internal sealed class UnityReplayRecorder
             _pixelsWidth = width;
             _pixelsHeight = height;
             _frameQueued = true;
-            _frameQueuedEvent.Set();
-            _statsCopyMs += stopwatch.Elapsed.TotalMilliseconds;
+            _sentryJava.RunJniSafe(_handOverFrame, nameof(HandOverFrame), isMainThread: false);
+            _statsCopyMs += ElapsedMs(start);
             _statsFrames++;
             LogStats();
         }
@@ -531,48 +531,31 @@ internal sealed class UnityReplayRecorder
         }
     }
 
-    // On the worker, attached to the JVM: handing a frame to Java takes several milliseconds, too long for Unity's
-    // main thread.
-    private void HandOverFrames()
+    // On the scope sync thread, attached to the JVM: handing a frame to Java takes several milliseconds, too long for
+    // Unity's main thread.
+    private void HandOverFrame()
     {
-        AndroidJNI.AttachCurrentThread();
+        var start = Stopwatch.GetTimestamp();
         try
         {
-            while (true)
+            if (!_closed)
             {
-                _frameQueuedEvent.WaitOne();
-                if (_closed)
-                {
-                    return;
-                }
-
-                if (!_frameQueued)
-                {
-                    continue;
-                }
-
-                var stopwatch = Stopwatch.StartNew();
-                try
-                {
-                    PushFrame(_pixels, _pixelsWidth, _pixelsHeight);
-                }
-                catch (Exception e)
-                {
-                    _logger?.LogError(e, "Session replay failed to hand over a frame.");
-                }
-                finally
-                {
-                    _statsHandOverMs += stopwatch.Elapsed.TotalMilliseconds;
-                    _statsHandedOver++;
-                    _frameQueued = false;
-                }
+                PushFrame(_pixels, _pixelsWidth, _pixelsHeight);
             }
+        }
+        catch (Exception e)
+        {
+            _logger?.LogError(e, "Session replay failed to hand over a frame.");
         }
         finally
         {
-            AndroidJNI.DetachCurrentThread();
+            _statsHandOverMs += ElapsedMs(start);
+            _statsHandedOver++;
+            _frameQueued = false;
         }
     }
+
+    private static double ElapsedMs(long start) => (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
 
     // A new bitmap for every frame: the replay compresses it on its own thread, after this returns.
     private void PushFrame(sbyte[] pixels, int width, int height)
@@ -622,7 +605,7 @@ internal sealed class UnityReplayRecorder
                 FormattableString.Invariant(
                     $"Main thread per frame: {capture + copy:F2} ms (capture {capture:F2} ms, copy {copy:F2} ms). ") +
                 FormattableString.Invariant(
-                    $"Worker per frame: {handOver:F2} ms."));
+                    $"Hand-over per frame: {handOver:F2} ms."));
         }
 
         _statsWatch.Restart();

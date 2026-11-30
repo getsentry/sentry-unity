@@ -24,7 +24,6 @@ internal interface ISentryJava
     public bool? CrashedLastRun();
     public string? GetReplayId();
     public string? CaptureReplay();
-    public bool? IsProcessLifecycleObserved();
     public void PauseReplay();
     public void ResumeReplay(bool startNewSession);
     public (string? Type, string? EffectiveType) GetConnection();
@@ -273,6 +272,9 @@ internal class SentryJava : ISentryJava
                 androidOptions.Call("setAttachScreenshot", false);
                 androidOptions.Call("setEnableAutoSessionTracking", false);
                 androidOptions.Call("setEnableActivityLifecycleBreadcrumbs", false);
+                // Without app lifecycle breadcrumbs and auto session tracking, the Android SDK doesn't watch the app
+                // go to the background and back, so Unity drives the replay's pause and resume alone.
+                androidOptions.Call("setEnableAppLifecycleBreadcrumbs", false);
                 // Disable user interaction tracking to prevent conflicts with VR platforms (e.g., Oculus InputHooks)
                 androidOptions.Call("setEnableUserInteractionBreadcrumbs", false);
                 androidOptions.Call("setEnableUserInteractionTracing", false);
@@ -295,7 +297,7 @@ internal class SentryJava : ISentryJava
     // Runs in its own try/catch, so a failure can't skip the options Unity relies on. Unity captures the replay's
     // frames: when it can't, the sample rates stay unset, so the Android SDK never starts a replay.
     private void ConfigureSessionReplay(AndroidJavaObject androidOptions, AndroidJavaObject context,
-        ExperimentalSessionReplayOptions replay)
+        SessionReplayOptions replay)
     {
         if (!replay.IsEnabled)
         {
@@ -324,7 +326,7 @@ internal class SentryJava : ISentryJava
 
         try
         {
-            var recorder = new UnityReplayRecorder(_logger);
+            var recorder = new UnityReplayRecorder(this, _logger);
             recorder.Install(androidOptions, context);
             _unityReplayRecorder = recorder;
         }
@@ -393,39 +395,6 @@ internal class SentryJava : ISentryJava
         using var replayId = replayController?.Call<AndroidJavaObject>("captureReplay", isTerminating);
         return replayId?.Call<string>("toString");
     });
-
-    // Whether androidx's process lifecycle runs, which tells the native SDK that the app went to the background and
-    // back. It needs the startup provider of `androidx.lifecycle:lifecycle-process`, which Unity builds don't have.
-    public bool? IsProcessLifecycleObserved()
-    {
-        if (!MainThreadData.IsMainThread())
-        {
-            _logger?.LogError("Calling IsProcessLifecycleObserved() on Android SDK requires running on MainThread");
-            return null;
-        }
-
-        try
-        {
-            using var processLifecycleOwner = new AndroidJavaClass("androidx.lifecycle.ProcessLifecycleOwner");
-            using var owner = processLifecycleOwner.CallStatic<AndroidJavaObject>("get");
-            using var lifecycle = owner.Call<AndroidJavaObject>("getLifecycle");
-            using var state = lifecycle.Call<AndroidJavaObject>("getCurrentState");
-            using var stateClass = new AndroidJavaClass("androidx.lifecycle.Lifecycle$State");
-            using var created = stateClass.GetStatic<AndroidJavaObject>("CREATED");
-            return state.Call<bool>("isAtLeast", created);
-        }
-        catch (AndroidJavaException)
-        {
-            // Not in the app.
-            return false;
-        }
-        catch (Exception e)
-        {
-            _logger?.LogError(e, "Calling 'SentryJava.IsProcessLifecycleObserved' failed.");
-        }
-
-        return null;
-    }
 
     // Pauses the replay, ending its current segment. It's the replay's manual pause, so nothing but `ResumeReplay`
     // resumes it: the replay resumes itself when the device reconnects, which happens in the background too.

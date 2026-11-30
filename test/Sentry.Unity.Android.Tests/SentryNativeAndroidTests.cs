@@ -513,11 +513,10 @@ public class SentryNativeAndroidTests
     }
 
     [Test]
-    public void Configure_SessionReplayWithoutProcessLifecycle_PausesAndResumesReplayWithUnity()
+    public void Configure_SessionReplay_PausesAndResumesReplayWithUnity()
     {
         var options = new SentryUnityOptions { AutoSessionTrackingInterval = TimeSpan.FromHours(1) };
         options.Experimental.SessionReplay.OnErrorSampleRate = 1;
-        _testSentryJava.ProcessLifecycleObserved = false;
 
         SentryNativeAndroid.Configure(options);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
@@ -535,11 +534,10 @@ public class SentryNativeAndroidTests
     }
 
     [Test]
-    public void Configure_SessionReplayWithoutProcessLifecycle_PausesOncePerBackground()
+    public void Configure_SessionReplay_PausesOncePerBackground()
     {
         var options = new SentryUnityOptions { AutoSessionTrackingInterval = TimeSpan.FromHours(1) };
         options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _testSentryJava.ProcessLifecycleObserved = false;
 
         SentryNativeAndroid.Configure(options);
         // Losing focus and pausing both arrive when the game goes to the background.
@@ -550,20 +548,5 @@ public class SentryNativeAndroidTests
         options.NativeSupportCloseCallback?.Invoke();
 
         CollectionAssert.AreEqual(new[] { "pause", "resume:False" }, _testSentryJava.ReplayLifecycleCalls);
-    }
-
-    [Test]
-    public void Configure_SessionReplayWithProcessLifecycle_LeavesReplayLifecycleToNativeSdk()
-    {
-        var options = new SentryUnityOptions();
-        options.Experimental.SessionReplay.OnErrorSampleRate = 1;
-        _testSentryJava.ProcessLifecycleObserved = true;
-
-        SentryNativeAndroid.Configure(options);
-        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
-        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
-        options.NativeSupportCloseCallback?.Invoke();
-
-        CollectionAssert.IsEmpty(_testSentryJava.ReplayLifecycleCalls);
     }
 }
