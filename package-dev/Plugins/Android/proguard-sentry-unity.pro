@@ -5,6 +5,7 @@
 -keep class io.sentry.android.core.InternalSentrySdk { *; }
 -keep class io.sentry.SentryLevel { *; }
 -keep class io.sentry.SentryOptions { *; }
+-keep class io.sentry.SentryOptions$Logs { *; }
 -keep class io.sentry.Hub { *; }
 -keep class io.sentry.IHub { *; }
 -keep class io.sentry.IScopes { *; }
