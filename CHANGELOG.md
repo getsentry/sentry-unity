@@ -20,7 +20,7 @@ The .NET SDK update to 7.x removes or hides these APIs:
     in the options used both at build time and at runtime.
   - Unity captures the game's frames and the Android SDK encodes and sends them. Errors captured in C# send
     the replay of the moments before them, like native errors do.
-  - On devices without async GPU readback, the Android SDK captures the frames instead.
+  - On devices without async GPU readback, session replay is off and the SDK logs an error.
   - Session replay requires runtime initialization of the Android SDK and adds the Kotlin standard library to the build.
 
 ### Dependencies
