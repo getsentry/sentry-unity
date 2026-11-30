@@ -34,9 +34,4 @@
 -keep interface io.sentry.transport.ICurrentDateProvider { *; }
 -keep interface io.sentry.Integration { *; }
 -keep interface kotlin.jvm.functions.Function1 { *; }
-# Unity checks whether androidx's process lifecycle runs, to pause the replay itself when it doesn't.
--keep class androidx.lifecycle.ProcessLifecycleOwner { *; }
--keep class androidx.lifecycle.Lifecycle { *; }
--keep class androidx.lifecycle.Lifecycle$State { *; }
--dontwarn androidx.lifecycle.**
 -dontwarn io.sentry.**
