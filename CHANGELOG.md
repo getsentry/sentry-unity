@@ -28,15 +28,12 @@ Structured logs work per log type, as in the Godot and Unreal SDKs:
 - Bump Native SDK from v0.17.6 to v0.17.7 ([#2960](https://github.com/getsentry/sentry-unity/pull/2960))
   - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0177)
   - [diff](https://github.com/getsentry/sentry-native/compare/0.17.6...0.17.7)
-- Bump Java SDK from v8.64.0 to v8.65.1 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955))
-  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8651)
-  - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.65.1)
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-5-g2e865e68 ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
-  - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2e865e68)
 - Bump Java SDK from v8.64.0 to v8.66.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
+- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-5-g2e865e68 ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+  - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2e865e68)
 
 ## 4.13.0
 
