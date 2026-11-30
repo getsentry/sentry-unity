@@ -11,7 +11,7 @@ using UnityEngine.Rendering;
 namespace Sentry.Unity.iOS;
 
 /// <summary>
-/// Session replay's frames when Unity captures them: sentry-cocoa asks for a frame on the main thread, and Unity
+/// Session replay's frames, captured by Unity: sentry-cocoa asks for a frame on the main thread, and Unity
 /// captures the screen at the end of its next frame and delivers it once the GPU has read it back.
 /// </summary>
 /// <remarks>

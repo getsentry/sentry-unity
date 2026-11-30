@@ -17,7 +17,8 @@ internal static class SentryCocoaBridgeProxy
     private static IDiagnosticLogger? Logger;
     public static bool IsEnabled() => SentryNativeBridgeIsEnabled() == 1;
 
-    public static bool Init(SentryUnityOptions options, RuntimePlatform platform)
+    // Session replay's options are set only when sessionReplay is true, on iOS.
+    public static bool Init(SentryUnityOptions options, RuntimePlatform platform, bool sessionReplay = false)
     {
         if (LoadLibrary() != 1)
         {
@@ -92,7 +93,7 @@ internal static class SentryCocoaBridgeProxy
         OptionsSetInt(cOptions, "enableLogs", options.EnableLogs ? 1 : 0);
 
         var replay = options.Experimental.SessionReplay;
-        if (platform == RuntimePlatform.IPhonePlayer && replay.IsEnabled)
+        if (sessionReplay && platform == RuntimePlatform.IPhonePlayer && replay.IsEnabled)
         {
             Logger?.LogDebug("Setting SessionReplay: session sample rate {0}, on-error sample rate {1}, quality {2}",
                 replay.SessionSampleRate, replay.OnErrorSampleRate, replay.Quality);
@@ -221,7 +222,7 @@ internal static class SentryCocoaBridgeProxy
     public static extern string? GetReplayId();
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayUseUnityCapture")]
-    public static extern void ReplayUseUnityCapture();
+    public static extern int ReplayUseUnityCapture();
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayTakeFrameRequest")]
     public static extern int ReplayTakeFrameRequest(out int width, out int height);

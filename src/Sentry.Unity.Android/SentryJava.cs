@@ -300,13 +300,13 @@ internal class SentryJava : ISentryJava
             return;
         }
 
-        var capture = replay.Capture;
-        if (capture is SessionReplayCapture.Unity && !SystemInfo.supportsAsyncGPUReadback)
+        // Unity captures the frames. Without async GPU readback, the Android SDK copies Unity's surface instead.
+        var unityCaptures = SystemInfo.supportsAsyncGPUReadback;
+        if (!unityCaptures)
         {
             _logger?.LogWarning(
                 "Session replay capture by Unity needs async GPU readback, which this device's graphics API doesn't " +
                 "support. The Android SDK captures the frames instead.");
-            capture = SessionReplayCapture.Native;
         }
 
         try
@@ -329,7 +329,7 @@ internal class SentryJava : ISentryJava
             using var onErrorSampleRate = new AndroidJavaObject("java.lang.Double", replay.OnErrorSampleRate);
             replayOptions.Call("setOnErrorSampleRate", onErrorSampleRate);
             // Unity renders into a SurfaceView, which the Android SDK only captures when asked to.
-            replayOptions.Call("setCaptureSurfaceViews", capture is SessionReplayCapture.Native);
+            replayOptions.Call("setCaptureSurfaceViews", !unityCaptures);
             using var qualityClass = new AndroidJavaClass("io.sentry.SentryReplayOptions$SentryReplayQuality");
             using var quality = qualityClass.GetStatic<AndroidJavaObject>(GetReplayQualityString(replay.Quality));
             replayOptions.Call("setQuality", quality);
@@ -337,7 +337,7 @@ internal class SentryJava : ISentryJava
             _logger?.LogDebug(
                 $"Session replay configured: session sample rate {replay.SessionSampleRate}, " +
                 $"on-error sample rate {replay.OnErrorSampleRate}, " +
-                $"quality {replay.Quality}, capture {capture}.");
+                $"quality {replay.Quality}, captured by {(unityCaptures ? "Unity" : "the Android SDK")}.");
         }
         catch (Exception e)
         {
@@ -345,12 +345,11 @@ internal class SentryJava : ISentryJava
             return;
         }
 
-        if (capture is not SessionReplayCapture.Unity)
+        if (!unityCaptures)
         {
             return;
         }
 
-        // On failure, the replay the Android SDK added stays: it records nothing without SurfaceView capture.
         try
         {
             var recorder = new UnityReplayRecorder(_logger);
@@ -359,7 +358,24 @@ internal class SentryJava : ISentryJava
         }
         catch (Exception e)
         {
-            _logger?.LogError(e, "Failed to set up session replay capture by Unity.");
+            _logger?.LogError(e,
+                "Failed to set up session replay capture by Unity. The Android SDK captures the frames instead.");
+            CaptureSurfaceViews(androidOptions);
+        }
+    }
+
+    // The replay the Android SDK added stays when Unity's recorder can't replace it, and it only records Unity's
+    // SurfaceView when asked to. The options are still being configured, so the setting applies.
+    private void CaptureSurfaceViews(AndroidJavaObject androidOptions)
+    {
+        try
+        {
+            using var replayOptions = androidOptions.Call<AndroidJavaObject>("getSessionReplay");
+            replayOptions.Call("setCaptureSurfaceViews", true);
+        }
+        catch (Exception e)
+        {
+            _logger?.LogError(e, "Failed to let the Android SDK capture the session replay's frames.");
         }
     }
 

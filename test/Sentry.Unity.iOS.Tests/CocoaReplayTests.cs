@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sentry.Unity.Tests.SharedClasses;
 using UnityEngine.TestTools;
 
 namespace Sentry.Unity.iOS.Tests;
@@ -10,27 +11,29 @@ namespace Sentry.Unity.iOS.Tests;
 public class CocoaReplayTests
 {
     private FakeCocoaReplay _replay = null!;
+    private TestLogger _logger = null!;
     private SentryUnityOptions _options = null!;
 
     [SetUp]
     public void SetUp()
     {
         _replay = new FakeCocoaReplay();
-        _options = new SentryUnityOptions();
+        _logger = new TestLogger();
+        _options = new SentryUnityOptions { Debug = true, DiagnosticLogger = _logger };
     }
 
     [TearDown]
     public void TearDown() => _options.NativeSupportCloseCallback?.Invoke();
 
     [Test]
-    public void Use_SessionSampled_StartsSessionReplay()
+    public void Use_SessionSampled_InstallsUnityCaptureAndStartsSessionReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 0.5;
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0.4);
 
-        CollectionAssert.AreEqual(new[] { "Start" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start" }, _replay.Calls);
     }
 
     [Test]
@@ -41,7 +44,7 @@ public class CocoaReplayTests
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0.5);
 
-        CollectionAssert.AreEqual(new[] { "StartBuffering" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "StartBuffering" }, _replay.Calls);
     }
 
     [Test]
@@ -51,7 +54,7 @@ public class CocoaReplayTests
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0.9);
 
-        CollectionAssert.IsEmpty(_replay.Calls);
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
     }
 
     [Test]
@@ -65,7 +68,43 @@ public class CocoaReplayTests
     }
 
     [Test]
-    public void ShortBackground_PausesAndResumesReplay()
+    public void Use_UnityCaptureNotInstalled_LeavesReplayOffAndLogsError()
+    {
+        _replay.Installed = false;
+
+        UseUnityCapture();
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
+
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
+        Assert.IsNull(_options.ReplaySession);
+        Assert.IsNull(_options.NativeSupportCloseCallback);
+        Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
+    }
+
+    [Test]
+    public void Use_UnityCaptureThrows_LeavesReplayOffAndLogsError()
+    {
+        _replay.UseUnityCaptureThrows = true;
+
+        UseUnityCapture();
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
+
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
+        Assert.IsNull(_options.ReplaySession);
+        Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error && log.exception is not null));
+    }
+
+    [Test]
+    public void CanUnityCapture_WithoutAsyncGPUReadback_LogsError()
+    {
+        Assert.IsFalse(CocoaReplayLifecycle.CanUnityCapture(_options, supportsAsyncGPUReadback: false));
+        Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
+    }
+
+    [Test]
+    public void ShortBackground_CancelsFrameRequestThenPausesAndResumesReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
         _options.AutoSessionTrackingInterval = TimeSpan.FromHours(1);
@@ -74,7 +113,8 @@ public class CocoaReplayTests
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "Start", "Pause", "Resume" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Resume" },
+            _replay.Calls);
     }
 
     [Test]
@@ -89,11 +129,13 @@ public class CocoaReplayTests
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "Start", "Pause", "Stop", "StartBuffering" }, _replay.Calls);
+        CollectionAssert.AreEqual(
+            new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Stop", "StartBuffering" },
+            _replay.Calls);
     }
 
     [Test]
-    public void Close_StopsReplayAndUnsubscribes()
+    public void Close_CancelsFrameRequestStopsReplayAndUnsubscribes()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
         CocoaReplayLifecycle.Use(_options, _replay, () => 0);
@@ -103,40 +145,14 @@ public class CocoaReplayTests
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "Start", "Stop" }, _replay.Calls);
-    }
-
-    [Test]
-    public void Use_NativeCapture_LeavesCaptureToCocoa()
-    {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.Experimental.SessionReplay.Capture = SessionReplayCapture.Native;
-
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
-        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
-        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
-
-        CollectionAssert.AreEqual(new[] { "Start", "Pause", "Resume" }, _replay.Calls);
-    }
-
-    [Test]
-    public void Use_UnityCapture_InstallsUnityCaptureBeforeTheReplayStarts()
-    {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.Experimental.SessionReplay.Capture = SessionReplayCapture.Unity;
-
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
-
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Stop" }, _replay.Calls);
     }
 
     // pins existing behaviour
     [Test]
-    public void UnityCapture_SdkStartedAgainAfterClose_InstallsUnityCaptureAgainBeforeTheReplayStarts()
+    public void SdkStartedAgainAfterClose_InstallsUnityCaptureAgainBeforeTheReplayStarts()
     {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.Experimental.SessionReplay.Capture = SessionReplayCapture.Unity;
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        UseUnityCapture();
         _options.NativeSupportCloseCallback?.Invoke();
         _options.NativeSupportCloseCallback = null;
         _replay.Calls.Clear();
@@ -144,34 +160,6 @@ public class CocoaReplayTests
         CocoaReplayLifecycle.Use(_options, _replay, () => 0);
 
         CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start" }, _replay.Calls);
-    }
-
-    [Test]
-    public void UnityCapture_Background_CancelsFrameRequestBeforePausing()
-    {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.Experimental.SessionReplay.Capture = SessionReplayCapture.Unity;
-        _options.AutoSessionTrackingInterval = TimeSpan.FromHours(1);
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
-
-        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
-        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
-
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Resume" },
-            _replay.Calls);
-    }
-
-    [Test]
-    public void UnityCapture_Close_CancelsFrameRequestAndStopsReplay()
-    {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.Experimental.SessionReplay.Capture = SessionReplayCapture.Unity;
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
-
-        _options.NativeSupportCloseCallback?.Invoke();
-        _options.NativeSupportCloseCallback = null;
-
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Stop" }, _replay.Calls);
     }
 
     [UnityTest]
@@ -273,7 +261,6 @@ public class CocoaReplayTests
     private void UseUnityCapture()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.Experimental.SessionReplay.Capture = SessionReplayCapture.Unity;
         CocoaReplayLifecycle.Use(_options, _replay, () => 0);
     }
 
@@ -297,7 +284,19 @@ public class CocoaReplayTests
 
         public string? GetReplayId() => ReplayId;
 
-        public void UseUnityCapture() => Calls.Add("UseUnityCapture");
+        public bool Installed { get; set; } = true;
+        public bool UseUnityCaptureThrows { get; set; }
+
+        public bool UseUnityCapture()
+        {
+            Calls.Add("UseUnityCapture");
+            if (UseUnityCaptureThrows)
+            {
+                throw new InvalidOperationException("Installing Unity's frame capture failed.");
+            }
+
+            return Installed;
+        }
 
         // Requests sentry-cocoa makes, as (id, width, height).
         public Queue<(int, int, int)> FrameRequests { get; } = new();

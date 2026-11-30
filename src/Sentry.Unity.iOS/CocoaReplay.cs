@@ -25,9 +25,10 @@ internal interface ICocoaReplay
     string? GetReplayId();
 
     /// <summary>
-    /// Lets Unity capture the frames of every replay started afterwards.
+    /// Lets Unity capture the frames of every replay started afterwards. Returns whether sentry-cocoa took Unity's
+    /// frame provider.
     /// </summary>
-    void UseUnityCapture();
+    bool UseUnityCapture();
 
     /// <summary>
     /// Takes the frame request sentry-cocoa made, with the frame's size in points. Returns the request's id, or 0 when
@@ -56,7 +57,7 @@ internal sealed class CocoaReplayBridge : ICocoaReplay
     public void Stop() => SentryCocoaBridgeProxy.ReplayStop();
     public bool Capture() => SentryCocoaBridgeProxy.ReplayCapture() == 1;
     public string? GetReplayId() => SentryCocoaBridgeProxy.GetReplayId();
-    public void UseUnityCapture() => SentryCocoaBridgeProxy.ReplayUseUnityCapture();
+    public bool UseUnityCapture() => SentryCocoaBridgeProxy.ReplayUseUnityCapture() == 1;
 
     public int TakeFrameRequest(out int width, out int height) =>
         SentryCocoaBridgeProxy.ReplayTakeFrameRequest(out width, out height);
@@ -71,6 +72,8 @@ internal sealed class CocoaReplayBridge : ICocoaReplay
 /// Samples, starts and stops sentry-cocoa's session replay with the Unity application's lifecycle.
 /// </summary>
 /// <remarks>
+/// Unity captures the replay's frames, and sentry-cocoa encodes and sends them. When Unity can't capture, no replay
+/// starts: sentry-cocoa's own capture costs a Unity game tens of milliseconds of main thread per frame.
 /// The game's sentry-cocoa doesn't track sessions, so its replay doesn't start by itself: the replay is sampled here
 /// when the SDK starts, and again after a background longer than the session interval, which starts a new session.
 /// </remarks>
@@ -80,11 +83,11 @@ internal sealed class CocoaReplayLifecycle
     private readonly ICocoaReplay _replay;
     private readonly Func<double> _random;
     private readonly SentryMonoBehaviour _monoBehaviour;
-    private readonly UnityReplayRecorder? _recorder;
+    private readonly UnityReplayRecorder _recorder;
     private DateTime? _pausedAt;
 
     private CocoaReplayLifecycle(SentryUnityOptions options, ICocoaReplay replay, Func<double> random,
-        SentryMonoBehaviour monoBehaviour, UnityReplayRecorder? recorder)
+        SentryMonoBehaviour monoBehaviour, UnityReplayRecorder recorder)
     {
         _options = options;
         _replay = replay;
@@ -93,21 +96,35 @@ internal sealed class CocoaReplayLifecycle
         _recorder = recorder;
     }
 
-    public static void Use(SentryUnityOptions options, ICocoaReplay replay, Func<double>? random = null)
+    /// <summary>
+    /// Whether Unity can capture the replay's frames on this device. Logs why not.
+    /// </summary>
+    public static bool CanUnityCapture(SentryUnityOptions options, bool supportsAsyncGPUReadback)
     {
-        UnityReplayRecorder? recorder = null;
-        if (options.Experimental.SessionReplay.Capture is SessionReplayCapture.Unity)
+        if (!supportsAsyncGPUReadback)
         {
-            options.DiagnosticLogger?.LogDebug("Session replay records the frames Unity captures.");
-            replay.UseUnityCapture();
-            recorder = new UnityReplayRecorder(replay, options.DiagnosticLogger);
+            options.DiagnosticLogger?.LogError(
+                "Session replay needs async GPU readback, which this device's graphics API doesn't support. " +
+                "Session replay is off.");
+            return false;
         }
 
+        return true;
+    }
+
+    public static void Use(SentryUnityOptions options, ICocoaReplay replay, Func<double>? random = null)
+    {
+        if (!InstallUnityCapture(options, replay))
+        {
+            return;
+        }
+
+        var recorder = new UnityReplayRecorder(replay, options.DiagnosticLogger);
         var randomGenerator = new Random();
         var lifecycle = new CocoaReplayLifecycle(options, replay, random ?? randomGenerator.NextDouble,
             SentryMonoBehaviour.Instance, recorder);
         options.ReplaySession = new CocoaReplaySession(replay);
-        recorder?.Start(lifecycle._monoBehaviour);
+        recorder.Start(lifecycle._monoBehaviour);
         lifecycle.Start();
 
         lifecycle._monoBehaviour.ApplicationPausing += lifecycle.OnPausing;
@@ -115,6 +132,26 @@ internal sealed class CocoaReplayLifecycle
         options.NativeSupportCloseCallback += lifecycle.Close;
     }
 
+    private static bool InstallUnityCapture(SentryUnityOptions options, ICocoaReplay replay)
+    {
+        const string replayOff = "Failed to install Unity's frame capture in the iOS SDK. Session replay is off.";
+        try
+        {
+            if (replay.UseUnityCapture())
+            {
+                options.DiagnosticLogger?.LogDebug("Session replay records the frames Unity captures.");
+                return true;
+            }
+
+            options.DiagnosticLogger?.LogError(replayOff);
+        }
+        catch (Exception e)
+        {
+            options.DiagnosticLogger?.LogError(e, replayOff);
+        }
+
+        return false;
+    }
     private void Start()
     {
         var replayOptions = _options.Experimental.SessionReplay;
@@ -137,7 +174,7 @@ internal sealed class CocoaReplayLifecycle
     private void OnPausing()
     {
         _pausedAt = DateTime.UtcNow;
-        _recorder?.Pause();
+        _recorder.Pause();
         _replay.Pause();
     }
 
@@ -146,7 +183,7 @@ internal sealed class CocoaReplayLifecycle
         var newSession = _pausedAt is { } pausedAt
             && DateTime.UtcNow - pausedAt >= _options.AutoSessionTrackingInterval;
         _pausedAt = null;
-        _recorder?.Resume();
+        _recorder.Resume();
         if (!newSession)
         {
             _replay.Resume();
@@ -163,7 +200,7 @@ internal sealed class CocoaReplayLifecycle
     {
         _monoBehaviour.ApplicationPausing -= OnPausing;
         _monoBehaviour.ApplicationResuming -= OnResuming;
-        _recorder?.Stop();
+        _recorder.Stop();
         _replay.Stop();
     }
 }

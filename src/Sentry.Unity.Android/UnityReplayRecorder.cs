@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using Sentry.Extensibility;
@@ -10,8 +11,8 @@ using UnityEngine.Rendering;
 namespace Sentry.Unity.Android;
 
 /// <summary>
-/// Session replay's recorder when Unity captures the frames: the Android SDK's replay drives it through its
-/// <c>Recorder</c> interface, and Unity hands it each frame as a bitmap.
+/// Session replay's recorder: the Android SDK's replay drives it through its <c>Recorder</c> interface, and Unity
+/// hands it each frame as a bitmap.
 /// </summary>
 /// <remarks>
 /// The Android SDK calls the recorder on Android's UI thread. Those calls only update the state below; Unity's main
@@ -96,6 +97,10 @@ internal sealed class UnityReplayRecorder
     /// Replaces the replay integration the Android SDK added with one that records through this recorder.
     /// Runs in the options callback of the Android SDK's initialization, before the integrations register.
     /// </summary>
+    /// <remarks>
+    /// Every lookup that can fail runs before the options change, so a failure leaves the Android SDK's replay
+    /// integration in place.
+    /// </remarks>
     public void Install(AndroidJavaObject androidOptions, AndroidJavaObject context)
     {
         using var appContext = context.Call<AndroidJavaObject>("getApplicationContext");
@@ -105,12 +110,18 @@ internal sealed class UnityReplayRecorder
 
         // `ReplayIntegration(Context, ICurrentDateProvider, (() -> Recorder)?, ((SentryId) -> ReplayCache)?)`. Called
         // through JNI, as Unity can't pick a constructor for a null argument.
-        var constructor = AndroidJNI.GetMethodID(replayClass.GetRawClass(), "<init>",
+        var constructor = GetMethodId(replayClass.GetRawClass(), "<init>",
             "(Landroid/content/Context;" +
             "Lio/sentry/transport/ICurrentDateProvider;" +
             "Lkotlin/jvm/functions/Function0;" +
             "Lkotlin/jvm/functions/Function1;)V");
-        ThrowOnJavaException("finding the ReplayIntegration constructor");
+        var optionsClass = androidOptions.GetRawClass();
+        var addIntegration = GetMethodId(optionsClass, "addIntegration", "(Lio/sentry/Integration;)V");
+        var setReplayController =
+            GetMethodId(optionsClass, "setReplayController", "(Lio/sentry/ReplayController;)V");
+        GetMethodId(optionsClass, "getReplayController", "()Lio/sentry/ReplayController;");
+        using var integrations = androidOptions.Call<AndroidJavaObject>("getIntegrations");
+        var replayIndexes = FindReplayIntegrations(integrations);
 
         var provider = IntPtr.Zero;
         var replayIntegration = IntPtr.Zero;
@@ -125,9 +136,13 @@ internal sealed class UnityReplayRecorder
             replayIntegration = AndroidJNI.NewObject(replayClass.GetRawClass(), constructor, args);
             ThrowOnJavaException("creating the ReplayIntegration");
 
-            RemoveReplayIntegrations(androidOptions);
-            CallVoid(androidOptions, "addIntegration", "(Lio/sentry/Integration;)V", replayIntegration);
-            CallVoid(androidOptions, "setReplayController", "(Lio/sentry/ReplayController;)V", replayIntegration);
+            foreach (var index in replayIndexes)
+            {
+                integrations.Call<AndroidJavaObject>("remove", index)?.Dispose();
+            }
+
+            CallVoid(androidOptions, addIntegration, replayIntegration, "addIntegration");
+            CallVoid(androidOptions, setReplayController, replayIntegration, "setReplayController");
         }
         finally
         {
@@ -165,24 +180,32 @@ internal sealed class UnityReplayRecorder
         SentryMonoBehaviour.Instance.StartCoroutine(Run());
     }
 
-    private static void RemoveReplayIntegrations(AndroidJavaObject androidOptions)
+    // The indexes of the Android SDK's replay integrations, last first, so removing them in order keeps the rest valid.
+    private static List<int> FindReplayIntegrations(AndroidJavaObject integrations)
     {
-        using var integrations = androidOptions.Call<AndroidJavaObject>("getIntegrations");
+        var indexes = new List<int>();
         for (var i = integrations.Call<int>("size") - 1; i >= 0; i--)
         {
             using var integration = integrations.Call<AndroidJavaObject>("get", i);
             using var integrationClass = integration.Call<AndroidJavaObject>("getClass");
             if (integrationClass.Call<string>("getName") == ReplayIntegrationClass)
             {
-                integrations.Call<AndroidJavaObject>("remove", i)?.Dispose();
+                indexes.Add(i);
             }
         }
+
+        return indexes;
     }
 
-    private static void CallVoid(AndroidJavaObject target, string method, string signature, IntPtr argument)
+    private static IntPtr GetMethodId(IntPtr javaClass, string method, string signature)
     {
-        var methodId = AndroidJNI.GetMethodID(target.GetRawClass(), method, signature);
+        var methodId = AndroidJNI.GetMethodID(javaClass, method, signature);
         ThrowOnJavaException($"finding '{method}'");
+        return methodId;
+    }
+
+    private static void CallVoid(AndroidJavaObject target, IntPtr methodId, IntPtr argument, string method)
+    {
         var args = new jvalue[1];
         args[0].l = argument;
         AndroidJNI.CallVoidMethod(target.GetRawObject(), methodId, args);

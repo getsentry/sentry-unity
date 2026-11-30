@@ -398,7 +398,7 @@ int SentryNativeBridgeReplayCapture() { return 0; }
 
 char *SentryNativeBridgeGetReplayId() { return NULL; }
 
-void SentryNativeBridgeReplayUseUnityCapture() { }
+int SentryNativeBridgeReplayUseUnityCapture() { return 0; }
 
 int SentryNativeBridgeReplayTakeFrameRequest(int *width, int *height) { return 0; }
 

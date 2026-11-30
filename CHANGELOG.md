@@ -2,18 +2,44 @@
 
 ## Unreleased
 
+### Breaking Changes
+
+The .NET SDK update to 7.x removes or hides these APIs:
+
+- `Scope.Release` and `Scope.Distribution` are removed. Set `Release` and `Distribution` on the options instead. ([#5671](https://github.com/getsentry/sentry-dotnet/pull/5671))
+- `SentryOptions.ApplyDefaultTags` is removed. Tags in `DefaultTags` are still applied. ([#5671](https://github.com/getsentry/sentry-dotnet/pull/5671))
+- `SentryOptions.EnableMetrics` is removed. Drop metrics by returning `null` from `SetBeforeSendMetric`. ([#5690](https://github.com/getsentry/sentry-dotnet/pull/5690))
+- `SentryOptions.CrashedLastRun` is internal, and `ScopeObserver` and `EnableScopeSync` can only be set by subclasses of `SentryOptions`. The SDK sets them for its native integrations, and `SentrySdk.GetLastRunState()` tells whether the last run crashed. ([#5631](https://github.com/getsentry/sentry-dotnet/pull/5631), [#5930](https://github.com/getsentry/sentry-dotnet/pull/5930))
+- `EnableLogs` now lives on `SentryUnityOptions`, so code that sets `options.EnableLogs` keeps compiling. It gates only the automatic capture of `Debug.Log` calls and the native SDKs' logs. Logs written through `SentrySdk.Logger` are sent whatever its value; `options.SetBeforeSendLog(_ => null)` drops them. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
+
 ### Features
 
+- The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
 - Experimental session replay on Android and iOS ([#2948](https://github.com/getsentry/sentry-unity/pull/2948),
   [#2951](https://github.com/getsentry/sentry-unity/pull/2951)):
   - Set `options.Experimental.SessionReplay.SessionSampleRate` or `OnErrorSampleRate` in code,
     in the options used both at build time and at runtime.
-  - The native SDK records the game, and errors captured in C# send the replay of the moments before them,
-    like native errors do.
-  - Session replay requires runtime initialization of the native SDK.
-    On Android, it adds the Kotlin standard library to the build.
-  - By default, the native SDK captures the frames; with `Capture = SessionReplayCapture.Unity`,
-    Unity captures them instead.
+  - Unity captures the game's frames and the native SDK encodes and sends them. Errors captured in C# send
+    the replay of the moments before them, like native errors do.
+  - On devices without async GPU readback, the Android SDK captures the frames instead,
+    and iOS records no replay and logs an error.
+  - Session replay requires runtime initialization of the native SDK. On Android, it adds the Kotlin standard library
+    to the build.
+
+### Dependencies
+
+- Bump Native SDK from v0.17.6 to v0.17.7 ([#2960](https://github.com/getsentry/sentry-unity/pull/2960))
+  - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0177)
+  - [diff](https://github.com/getsentry/sentry-native/compare/0.17.6...0.17.7)
+- Bump Java SDK from v8.64.0 to v8.65.1 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8651)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.65.1)
+- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-5-g2e865e68 ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+  - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2e865e68)
+- Bump Java SDK from v8.64.0 to v8.66.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
 
 ## 4.13.0
 
