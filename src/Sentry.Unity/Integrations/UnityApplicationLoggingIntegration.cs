@@ -120,8 +120,8 @@ internal class UnityApplicationLoggingIntegration : ISdkIntegration
             return;
         }
 
-        // Breadcrumb collection on top of structured log capture must be opted in
-        if (_options is { EnableLogs: true, AddBreadcrumbsWithStructuredLogs: false })
+        // A log type sent as a structured log adds breadcrumbs only when opted in
+        if (!_options.AddBreadcrumbsWithStructuredLogs && IsSentAsStructuredLog(logType))
         {
             return;
         }
@@ -141,7 +141,7 @@ internal class UnityApplicationLoggingIntegration : ISdkIntegration
 
     private void ProcessStructuredLog(string message, LogType logType)
     {
-        if (!_options.EnableLogs || !_options.CaptureStructuredLogsForLogType.TryGetValue(logType, out var captureLog) || !captureLog)
+        if (!IsSentAsStructuredLog(logType))
         {
             return;
         }
@@ -162,6 +162,9 @@ internal class UnityApplicationLoggingIntegration : ISdkIntegration
 
         _hub.Logger.CaptureLog(log);
     }
+
+    private bool IsSentAsStructuredLog(LogType logType)
+        => _options.CaptureStructuredLogsForLogType.TryGetValue(logType, out var captureLog) && captureLog;
 
     private void OnQuitting() => _application.LogMessageReceived -= OnLogMessageReceived;
 

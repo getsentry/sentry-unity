@@ -10,7 +10,14 @@ The .NET SDK update to 7.x removes or hides these APIs:
 - `SentryOptions.ApplyDefaultTags` is removed. Tags in `DefaultTags` are still applied. ([#5671](https://github.com/getsentry/sentry-dotnet/pull/5671))
 - `SentryOptions.EnableMetrics` is removed. Drop metrics by returning `null` from `SetBeforeSendMetric`. ([#5690](https://github.com/getsentry/sentry-dotnet/pull/5690))
 - `SentryOptions.CrashedLastRun` is internal, and `ScopeObserver` and `EnableScopeSync` can only be set by subclasses of `SentryOptions`. The SDK sets them for its native integrations, and `SentrySdk.GetLastRunState()` tells whether the last run crashed. ([#5631](https://github.com/getsentry/sentry-dotnet/pull/5631), [#5930](https://github.com/getsentry/sentry-dotnet/pull/5930))
-- `EnableLogs` now lives on `SentryUnityOptions`, so code that sets `options.EnableLogs` keeps compiling. It gates only the automatic capture of `Debug.Log` calls and the native SDKs' logs. Logs written through `SentrySdk.Logger` are sent whatever its value; `options.SetBeforeSendLog(_ => null)` drops them. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
+- `SentryOptions.EnableLogs` is removed, and logs written through `SentrySdk.Logger` are always sent. Drop them by returning `null` from `options.SetBeforeSendLog`. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
+
+Structured logs work per log type, as in the Godot and Unreal SDKs:
+
+- `SentryUnityOptions.EnableLogs` is obsolete and has no effect, and so is `ScriptableSentryUnityOptions.EnableStructuredLogging`. Choose which `Debug.Log` types are sent as structured logs with `CaptureStructuredLogsForLogType`, or with the toggles under "Automatically forward logs to Sentry for:" in the Logging tab. Code that set `options.EnableLogs = true` now sets `CaptureStructuredLogsForLogType` to `true` for the log types it wants. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- The Logging tab has no "Enable Structured Logging" switch. The toggles for `Debug.Log`, `Debug.LogWarning`, `Debug.LogAssertion`, `Debug.LogError` and `Debug.LogException`, and `CaptureStructuredLogsForLogType`, are off by default. Existing projects keep sending what they send: a project that had the switch off has all five toggles turned off when it loads, and a project that had it on keeps its toggles. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Only a log type sent as a structured log needs "Attach logs as breadcrumbs in addition to sending them as structured logs" (`AddBreadcrumbsWithStructuredLogs`) to add breadcrumbs. Every other log type adds breadcrumbs as its Breadcrumbs toggle says, so a project that had the switch on now gets breadcrumbs for the log types it doesn't send as structured logs. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- The native SDKs on Android, iOS and macOS always have logs enabled, so logs that native code sends go to Sentry. This starts no automatic capture of native log output. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 
 ### Features
 

@@ -253,9 +253,10 @@ internal class SentryJava : ISentryJava
                     }
                 }
 
+                // Logs are always on, so logs that native code sends go out. This starts no automatic log capture.
                 using (var logsOptions = androidOptions.Call<AndroidJavaObject>("getLogs"))
                 {
-                    logsOptions.Call("setEnabled", options.EnableLogs);
+                    logsOptions.Call("setEnabled", true);
                 }
 
                 // Options that are not to be set by the user

@@ -1,4 +1,6 @@
+using System;
 using System.IO;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -56,5 +58,99 @@ public class ScriptableSentryUnityOptionsTests
 
         AssetDatabase.DeleteAsset(testOptionsPath);
         AssetDatabase.Refresh();
+    }
+
+    private string _legacyFolder = null!;
+
+    [SetUp]
+    public void SetUp() => _legacyFolder = Path.Combine("Assets", Guid.NewGuid().ToString("N"));
+
+    [TearDown]
+    public void TearDown() => AssetDatabase.DeleteAsset(_legacyFolder);
+
+    [Test]
+    public void LoadLegacyAsset_StructuredLoggingSwitchOff_TurnsAllTogglesOff()
+    {
+        var options = LoadLegacyAsset(enableStructuredLogging: false, toggles: AllOn());
+
+        Assert.IsFalse(options.StructuredLogOnDebugLog);
+        Assert.IsFalse(options.StructuredLogOnDebugLogWarning);
+        Assert.IsFalse(options.StructuredLogOnDebugLogAssertion);
+        Assert.IsFalse(options.StructuredLogOnDebugLogError);
+        Assert.IsFalse(options.StructuredLogOnDebugLogException);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_StructuredLoggingSwitchOn_KeepsToggles()
+    {
+        var options = LoadLegacyAsset(enableStructuredLogging: true, toggles: o =>
+        {
+            o.StructuredLogOnDebugLog = false;
+            o.StructuredLogOnDebugLogWarning = true;
+            o.StructuredLogOnDebugLogAssertion = false;
+            o.StructuredLogOnDebugLogError = true;
+            o.StructuredLogOnDebugLogException = true;
+        });
+
+        Assert.IsFalse(options.StructuredLogOnDebugLog);
+        Assert.IsTrue(options.StructuredLogOnDebugLogWarning);
+        Assert.IsFalse(options.StructuredLogOnDebugLogAssertion);
+        Assert.IsTrue(options.StructuredLogOnDebugLogError);
+        Assert.IsTrue(options.StructuredLogOnDebugLogException);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_ToggleChangedAfterMigration_Sticks()
+    {
+        var migrated = LoadLegacyAsset(enableStructuredLogging: false, toggles: AllOn());
+        migrated.StructuredLogOnDebugLogError = true;
+        EditorUtility.SetDirty(migrated);
+        AssetDatabase.SaveAssets();
+
+        var reloaded = LoadCopy(File.ReadAllText(AssetDatabase.GetAssetPath(migrated)), "Reloaded.asset");
+
+        Assert.IsTrue(reloaded.StructuredLogOnDebugLogError);
+        Assert.IsFalse(reloaded.StructuredLogOnDebugLog);
+        Assert.IsFalse(reloaded.StructuredLogOnDebugLogWarning);
+        Assert.IsFalse(reloaded.StructuredLogOnDebugLogAssertion);
+        Assert.IsFalse(reloaded.StructuredLogOnDebugLogException);
+    }
+
+    private static Action<ScriptableSentryUnityOptions> AllOn() => o =>
+    {
+        o.StructuredLogOnDebugLog = true;
+        o.StructuredLogOnDebugLogWarning = true;
+        o.StructuredLogOnDebugLogAssertion = true;
+        o.StructuredLogOnDebugLogError = true;
+        o.StructuredLogOnDebugLogException = true;
+    };
+
+    // Writes an options asset as one saved before the per-type toggles stood on their own: with the
+    // "Enable Structured Logging" switch in place of the migration marker. Then loads it fresh from disk.
+    private ScriptableSentryUnityOptions LoadLegacyAsset(bool enableStructuredLogging, Action<ScriptableSentryUnityOptions> toggles)
+    {
+        AssetDatabase.CreateFolder("Assets", Path.GetFileName(_legacyFolder));
+        var source = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        toggles(source);
+        var sourcePath = Path.Combine(_legacyFolder, "Source.asset");
+        AssetDatabase.CreateAsset(source, sourcePath);
+        AssetDatabase.SaveAssets();
+
+        var yaml = File.ReadAllText(sourcePath);
+        var legacyYaml = Regex.Replace(yaml, @"_structuredLogTogglesMigrated: \d",
+            $"<EnableStructuredLogging>k__BackingField: {(enableStructuredLogging ? 1 : 0)}");
+        Assert.AreNotEqual(yaml, legacyYaml); // Sanity check
+
+        return LoadCopy(legacyYaml, "Legacy.asset");
+    }
+
+    private ScriptableSentryUnityOptions LoadCopy(string yaml, string fileName)
+    {
+        var path = Path.Combine(_legacyFolder, fileName);
+        File.WriteAllText(path, yaml);
+        AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+        var options = AssetDatabase.LoadAssetAtPath<ScriptableSentryUnityOptions>(path);
+        Assert.NotNull(options); // Sanity check
+        return options;
     }
 }

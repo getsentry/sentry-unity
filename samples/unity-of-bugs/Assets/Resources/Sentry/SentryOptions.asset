@@ -52,7 +52,7 @@ MonoBehaviour:
   <StructuredLogOnDebugLogError>k__BackingField: 1
   <StructuredLogOnDebugLogException>k__BackingField: 1
   <AddBreadcrumbsWithStructuredLogs>k__BackingField: 0
-  <BreadcrumbsForLogs>k__BackingField: 1
+  <BreadcrumbsForLogs>k__BackingField: 0
   <BreadcrumbsForWarnings>k__BackingField: 1
   <BreadcrumbsForAsserts>k__BackingField: 1
   <BreadcrumbsForErrors>k__BackingField: 1

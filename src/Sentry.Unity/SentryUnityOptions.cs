@@ -191,21 +191,26 @@ public sealed class SentryUnityOptions : SentryOptions
     public int ScreenshotCompression { get; set; } = 75;
 
     /// <summary>
-    /// Whether the SDK captures Unity's <c>Debug.Log</c> calls as structured logs, for the log types enabled in
-    /// <see cref="CaptureStructuredLogsForLogType"/>. Also turns on structured logs in the native SDKs on Android, iOS
-    /// and macOS. Defaults to <see langword="false"/>.
+    /// Has no effect. Choose which of Unity's <c>Debug.Log</c> calls are sent as structured logs with
+    /// <see cref="CaptureStructuredLogsForLogType"/>.
     /// </summary>
-    /// <seealso href="https://develop.sentry.dev/sdk/telemetry/logs/"/>
-    public bool EnableLogs { get; set; } = false;
+    [Obsolete("Has no effect: choose which Debug.Log types are sent as structured logs with CaptureStructuredLogsForLogType. This property will be removed in a future version.")]
+    public bool EnableLogs { get; set; }
 
     /// <summary>
-    /// Controls whether structured logs should be captured for each Unity log type.
+    /// Which Unity log types the SDK captures as structured logs. Every log type is off by default.
     /// </summary>
+    /// <remarks>
+    /// A log type that is sent as a structured log adds a breadcrumb only when
+    /// <see cref="AddBreadcrumbsWithStructuredLogs"/> is on.
+    /// </remarks>
+    /// <seealso href="https://develop.sentry.dev/sdk/telemetry/logs/"/>
     public Dictionary<LogType, bool> CaptureStructuredLogsForLogType { get; set; }
 
     /// <summary>
-    /// When set to true, breadcrumbs will be added on top of structured logging.
-    /// Defaults to false.
+    /// When set to true, the log types enabled in <see cref="CaptureStructuredLogsForLogType"/> also add breadcrumbs,
+    /// as <see cref="AddBreadcrumbsForLogType"/> says. Log types that aren't sent as structured logs always follow
+    /// <see cref="AddBreadcrumbsForLogType"/>. Defaults to false.
     /// </summary>
     public bool AddBreadcrumbsWithStructuredLogs { get; set; } = false;
 
@@ -681,10 +686,10 @@ public sealed class SentryUnityOptions : SentryOptions
         CaptureStructuredLogsForLogType = new Dictionary<LogType, bool>
         {
             { LogType.Log, false },
-            { LogType.Warning, true },
-            { LogType.Assert, true },
-            { LogType.Error, true },
-            { LogType.Exception, true }
+            { LogType.Warning, false },
+            { LogType.Assert, false },
+            { LogType.Error, false },
+            { LogType.Exception, false }
         };
 
         AddBreadcrumbsForLogType = new Dictionary<LogType, bool>
