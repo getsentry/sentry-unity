@@ -32,12 +32,14 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - Adding and clearing recognize both variants of the block,
     so a persisted Gradle project follows replay and native support being toggled.
 - Replay is runtime-init only:
-  - `SentryJava.Init` configures the replay options: sample rates, quality,
-    and SurfaceView capture when sentry-java captures the frames, since Unity renders into a SurfaceView.
+  - `SentryJava.Init` configures the replay options: sample rates and quality.
   - Build-time and external initialization log that replay is ignored.
   - A missing replay library logs an error asking to enable replay in the build-time options.
-- Unity capture (`Capture = SessionReplayCapture.Unity`):
-  - Without `SystemInfo.supportsAsyncGPUReadback`, `SentryJava.Init` logs a warning and sentry-java captures instead.
+- Frame capture:
+  - Unity captures the frames, and sentry-java encodes and sends them.
+  - Without `SystemInfo.supportsAsyncGPUReadback`, or when installing the recorder fails,
+    `SentryJava.Init` logs it and sentry-java captures instead:
+    it turns on SurfaceView capture, since Unity renders into a SurfaceView.
   - `UnityReplayRecorder` replaces the `ReplayIntegration` sentry-java added with one built through JNI
     around a custom `Recorder`: a Unity `AndroidJavaProxy`, returned by a `kotlin.jvm.functions.Function0` proxy.
   - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
@@ -72,7 +74,7 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - Resuming moves the replay's timeline to the return, so no segment covers the time away.
   - After a background longer than `AutoSessionTrackingInterval`, the replay is resumed and then ended right away
     (`onAppForegrounded(true)`), so it ends at the pause without a segment for the time away, and a new one starts.
-  - Unity capture drops frames read back or handed over after the pause, so none lands after the pause segment.
+  - Frames read back or handed over after the pause are dropped, so none lands after the pause segment.
 
 ## Constraints
 

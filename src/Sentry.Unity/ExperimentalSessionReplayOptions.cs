@@ -1,7 +1,8 @@
 namespace Sentry.Unity;
 
 /// <summary>
-/// Session replay on Android, recorded by the Android SDK (sentry-java). Off unless one of the sample rates is above 0.
+/// Session replay on Android: Unity captures the game's frames, and the Android SDK (sentry-java) encodes and sends
+/// the replay. Off unless one of the sample rates is above 0.
 /// Experimental: set these from code, in the options configuration used both at build time and at runtime. The build
 /// adds the replay library to the Android project only when replay is enabled there. Replay needs the Android SDK
 /// initialized at runtime (<see cref="NativeInitializationType.Runtime"/>).
@@ -19,32 +20,11 @@ public class ExperimentalSessionReplayOptions
     public double OnErrorSampleRate { get; set; }
 
     /// <summary>
-    /// What captures the replay's frames. Defaults to <see cref="SessionReplayCapture.SentryJava"/>.
-    /// </summary>
-    public SessionReplayCapture Capture { get; set; } = SessionReplayCapture.SentryJava;
-
-    /// <summary>
     /// The replay's video quality. Defaults to <see cref="SessionReplayQuality.Medium"/>.
     /// </summary>
     public SessionReplayQuality Quality { get; set; } = SessionReplayQuality.Medium;
 
     internal bool IsEnabled => SessionSampleRate > 0 || OnErrorSampleRate > 0;
-}
-
-/// <summary>
-/// What captures the frames of a session replay.
-/// </summary>
-public enum SessionReplayCapture
-{
-    /// <summary>
-    /// The Android SDK copies the screen, including Unity's surface, at the replay's frame rate.
-    /// </summary>
-    SentryJava,
-
-    /// <summary>
-    /// Unity captures its own frames and hands them to the Android SDK.
-    /// </summary>
-    Unity,
 }
 
 /// <summary>

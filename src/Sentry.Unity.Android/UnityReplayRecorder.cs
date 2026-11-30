@@ -10,8 +10,8 @@ using UnityEngine.Rendering;
 namespace Sentry.Unity.Android;
 
 /// <summary>
-/// Session replay's recorder when Unity captures the frames: the Android SDK's replay drives it through its
-/// <c>Recorder</c> interface, and Unity hands it each frame as a bitmap.
+/// Session replay's recorder: the Android SDK's replay drives it through its <c>Recorder</c> interface, and Unity
+/// hands it each frame as a bitmap.
 /// </summary>
 /// <remarks>
 /// The Android SDK calls the recorder on Android's UI thread. Those calls only update the state below; Unity's main
