@@ -9,11 +9,6 @@ internal static class LoggingTab
     internal static void Display(ScriptableSentryUnityOptions options)
     {
         {
-            options.EnableStructuredLogging = EditorGUILayout.BeginToggleGroup(
-                new GUIContent("Enable Structured Logging", "Enables the SDK to forward log messages to Sentry " +
-                                                 "based on the log level."),
-                options.EnableStructuredLogging);
-
             GUILayout.Label("Automatically forward logs to Sentry for:", EditorStyles.boldLabel);
 
             EditorGUI.indentLevel++;
@@ -40,7 +35,6 @@ internal static class LoggingTab
                 options.StructuredLogOnDebugLogException);
 
             EditorGUI.indentLevel--;
-            EditorGUILayout.EndToggleGroup();
         }
 
         EditorGUILayout.Space();
@@ -50,27 +44,24 @@ internal static class LoggingTab
         {
             GUILayout.Label("Breadcrumbs", EditorStyles.boldLabel);
 
-            if (options.EnableStructuredLogging)
-            {
-                EditorGUILayout.LabelField("Note: With Structured Logging enabled you have to opt-into adding breadcrumbs to events.", EditorStyles.boldLabel);
-
-                options.AddBreadcrumbsWithStructuredLogs = EditorGUILayout.BeginToggleGroup(
-                    new GUIContent("Attach logs as breadcrumbs in addition to sending them as structured logs", "Whether the SDK should attach breadcrumbs to events in addition to structured logging."),
-                    options.AddBreadcrumbsWithStructuredLogs);
-            }
+            options.AddBreadcrumbsWithStructuredLogs = EditorGUILayout.Toggle(
+                new GUIContent("Attach logs as breadcrumbs in addition to sending them as structured logs",
+                    "Applies only to the log types forwarded to Sentry as structured logs above: they add " +
+                    "breadcrumbs only when this is on. Every other log type follows its own toggle below."),
+                options.AddBreadcrumbsWithStructuredLogs);
 
             EditorGUI.indentLevel++;
 
-            options.BreadcrumbsForLogs = EditorGUILayout.Toggle(
+            options.BreadcrumbsForLogs = BreadcrumbToggle(options, options.StructuredLogOnDebugLog,
                 new GUIContent("Debug.Log", "Whether the SDK automatically adds breadcrumbs 'Debug.Log'."),
                 options.BreadcrumbsForLogs);
-            options.BreadcrumbsForWarnings = EditorGUILayout.Toggle(
+            options.BreadcrumbsForWarnings = BreadcrumbToggle(options, options.StructuredLogOnDebugLogWarning,
                 new GUIContent("Debug.LogWarning", "Whether the SDK automatically adds breadcrumbs for 'Debug.LogWarning'."),
                 options.BreadcrumbsForWarnings);
-            options.BreadcrumbsForAsserts = EditorGUILayout.Toggle(
+            options.BreadcrumbsForAsserts = BreadcrumbToggle(options, options.StructuredLogOnDebugLogAssertion,
                 new GUIContent("Debug.LogAssertion", "Whether the SDK automatically adds breadcrumbs for 'Debug.LogAssertion'."),
                 options.BreadcrumbsForAsserts);
-            options.BreadcrumbsForErrors = EditorGUILayout.Toggle(
+            options.BreadcrumbsForErrors = BreadcrumbToggle(options, options.StructuredLogOnDebugLogError,
                 new GUIContent("Debug.LogError", "Whether the SDK automatically adds breadcrumbs for 'Debug.LogError'."),
                 options.BreadcrumbsForErrors);
 
@@ -83,10 +74,6 @@ internal static class LoggingTab
             options.MaxBreadcrumbs = Math.Max(0, options.MaxBreadcrumbs);
 
             EditorGUI.indentLevel--;
-            if (options.EnableStructuredLogging)
-            {
-                EditorGUILayout.EndToggleGroup();
-            }
         }
 
         EditorGUILayout.Space();
@@ -189,5 +176,16 @@ internal static class LoggingTab
             EditorGUILayout.EndToggleGroup();
 #pragma warning restore CS0618 // Type or member is obsolete
         }
+    }
+
+    // A log type sent as a structured log adds breadcrumbs only with "Attach logs as breadcrumbs" on, so its
+    // breadcrumb toggle is greyed out while that is off.
+    private static bool BreadcrumbToggle(ScriptableSentryUnityOptions options, bool sentAsStructuredLog,
+        GUIContent label, bool value)
+    {
+        EditorGUI.BeginDisabledGroup(sentAsStructuredLog && !options.AddBreadcrumbsWithStructuredLogs);
+        value = EditorGUILayout.Toggle(label, value);
+        EditorGUI.EndDisabledGroup();
+        return value;
     }
 }

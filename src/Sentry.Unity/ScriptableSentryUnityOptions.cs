@@ -7,7 +7,7 @@ using UnityEngine.Serialization;
 
 namespace Sentry.Unity;
 
-public class ScriptableSentryUnityOptions : ScriptableObject
+public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver
 {
     /// <summary>
     /// Relative to Assets/Resources
@@ -90,12 +90,24 @@ public class ScriptableSentryUnityOptions : ScriptableObject
     [field: FormerlySerializedAs("<NetworkMetricsSampleIntervalSeconds>k__BackingField")]
     public int NetworkMetricsIntervalSeconds { get; set; } = 10;
 
-    [field: SerializeField] public bool EnableStructuredLogging { get; set; } = false;
+    /// <summary>
+    /// Has no effect. Each <c>StructuredLogOnDebugLog*</c> option says on its own whether that log type is sent as a
+    /// structured log.
+    /// </summary>
+    [Obsolete("Has no effect: turn on the StructuredLogOnDebugLog* options for the log types to send as structured logs. This property will be removed in a future version.")]
+    public bool EnableStructuredLogging { get => true; set { } }
+
+    // Reads the "Enable Structured Logging" switch that options assets saved before carry. When it was off, the
+    // per-type toggles below are turned off once on load, so those projects keep sending no structured logs.
+    [SerializeField]
+    [FormerlySerializedAs("<EnableStructuredLogging>k__BackingField")]
+    private bool _structuredLogTogglesMigrated = true;
+
     [field: SerializeField] public bool StructuredLogOnDebugLog { get; set; } = false;
-    [field: SerializeField] public bool StructuredLogOnDebugLogWarning { get; set; } = true;
-    [field: SerializeField] public bool StructuredLogOnDebugLogAssertion { get; set; } = true;
-    [field: SerializeField] public bool StructuredLogOnDebugLogError { get; set; } = true;
-    [field: SerializeField] public bool StructuredLogOnDebugLogException { get; set; } = true;
+    [field: SerializeField] public bool StructuredLogOnDebugLogWarning { get; set; } = false;
+    [field: SerializeField] public bool StructuredLogOnDebugLogAssertion { get; set; } = false;
+    [field: SerializeField] public bool StructuredLogOnDebugLogError { get; set; } = false;
+    [field: SerializeField] public bool StructuredLogOnDebugLogException { get; set; } = false;
 
     [field: SerializeField] public bool AddBreadcrumbsWithStructuredLogs { get; set; } = false;
 
@@ -170,6 +182,25 @@ public class ScriptableSentryUnityOptions : ScriptableObject
     [field: SerializeField] public bool Debug { get; set; } = true;
     [field: SerializeField] public bool DebugOnlyInEditor { get; set; } = true;
     [field: SerializeField] public SentryLevel DiagnosticLevel { get; set; } = SentryLevel.Warning;
+
+    void ISerializationCallbackReceiver.OnBeforeSerialize() { }
+
+    void ISerializationCallbackReceiver.OnAfterDeserialize() => MigrateStructuredLogToggles();
+
+    internal void MigrateStructuredLogToggles()
+    {
+        if (_structuredLogTogglesMigrated)
+        {
+            return;
+        }
+
+        StructuredLogOnDebugLog = false;
+        StructuredLogOnDebugLogWarning = false;
+        StructuredLogOnDebugLogAssertion = false;
+        StructuredLogOnDebugLogError = false;
+        StructuredLogOnDebugLogException = false;
+        _structuredLogTogglesMigrated = true;
+    }
 
     /// <summary>
     /// Loads the ScriptableSentryUnityOptions from <c>Resource</c>.
@@ -262,7 +293,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject
             SwitchNativeSupportEnabled = SwitchNativeSupportEnabled,
             Il2CppLineNumberSupportEnabled = Il2CppLineNumberSupportEnabled,
             PerformanceAutoInstrumentationEnabled = AutoAwakeTraces,
-            EnableLogs = EnableStructuredLogging,
             CaptureStructuredLogsForLogType =
             {
                 [LogType.Log] = StructuredLogOnDebugLog,
