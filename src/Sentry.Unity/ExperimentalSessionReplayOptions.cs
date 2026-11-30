@@ -1,11 +1,12 @@
 namespace Sentry.Unity;
 
 /// <summary>
-/// Session replay on Android: Unity captures the game's frames, and the Android SDK (sentry-java) encodes and sends
-/// the replay. Off unless one of the sample rates is above 0.
-/// Experimental: set these from code, in the options configuration used both at build time and at runtime. The build
-/// adds the replay library to the Android project only when replay is enabled there. Replay needs the Android SDK
-/// initialized at runtime (<see cref="NativeInitializationType.Runtime"/>).
+/// Session replay on Android and iOS: Unity captures the game's frames, and the native SDK (sentry-java on Android,
+/// sentry-cocoa on iOS) encodes and sends the replay. Off unless one of the sample rates is above 0.
+/// Experimental: set these from code, in the options configuration used both at build time and at runtime. On
+/// Android, the build adds the replay library to the project only when replay is enabled there. Replay needs the
+/// native SDK initialized at runtime (<see cref="NativeInitializationType.Runtime"/>). On iOS, a device whose
+/// graphics API doesn't support async GPU readback records no replay.
 /// </summary>
 public class ExperimentalSessionReplayOptions
 {
