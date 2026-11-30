@@ -42,6 +42,7 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
     it turns on SurfaceView capture, since Unity renders into a SurfaceView.
   - `UnityReplayRecorder` replaces the `ReplayIntegration` sentry-java added with one built through JNI
     around a custom `Recorder`: a Unity `AndroidJavaProxy`, returned by a `kotlin.jvm.functions.Function0` proxy.
+    Every JNI lookup runs before the options change, so a failed install leaves sentry-java's integration in place.
   - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
   - sentry-java never sends a custom recorder a frame config. After each start or reset,
     and when Unity's screen size changes, Unity's main thread asks the UI thread to call `onWindowSizeChanged`
