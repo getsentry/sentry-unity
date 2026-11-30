@@ -32,17 +32,17 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - Adding and clearing recognize both variants of the block,
     so a persisted Gradle project follows replay and native support being toggled.
 - Replay is runtime-init only:
-  - `SentryJava.Init` configures the replay options: sample rates and quality.
+  - `SentryJava.Init` installs Unity's recorder, then sets the replay's quality and sample rates.
   - Build-time and external initialization log that replay is ignored.
   - A missing replay library logs an error asking to enable replay in the build-time options.
 - Frame capture:
-  - Unity captures the frames, and sentry-java encodes and sends them.
+  - Unity captures the frames, and sentry-java encodes and sends them. sentry-java never captures them itself.
   - Without `SystemInfo.supportsAsyncGPUReadback`, or when installing the recorder fails,
-    `SentryJava.Init` logs it and sentry-java captures instead:
-    it turns on SurfaceView capture, since Unity renders into a SurfaceView.
+    `SentryJava.Init` logs an error and leaves the replay's sample rates unset, so sentry-java never starts a replay.
+    Errors and sessions are reported as usual.
   - `UnityReplayRecorder` replaces the `ReplayIntegration` sentry-java added with one built through JNI
     around a custom `Recorder`: a Unity `AndroidJavaProxy`, returned by a `kotlin.jvm.functions.Function0` proxy.
-    Every JNI lookup runs before the options change, so a failed install leaves sentry-java's integration in place.
+    Every JNI lookup runs before the options change.
   - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
   - sentry-java never sends a custom recorder a frame config. After each start or reset,
     and when Unity's screen size changes, Unity's main thread asks the UI thread to call `onWindowSizeChanged`

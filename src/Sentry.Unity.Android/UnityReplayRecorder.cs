@@ -98,8 +98,8 @@ internal sealed class UnityReplayRecorder
     /// Runs in the options callback of the Android SDK's initialization, before the integrations register.
     /// </summary>
     /// <remarks>
-    /// Every lookup that can fail runs before the options change, so a failure leaves the Android SDK's replay
-    /// integration in place.
+    /// Every lookup that can fail runs before the options change, so a failure leaves them as the Android SDK set
+    /// them.
     /// </remarks>
     public void Install(AndroidJavaObject androidOptions, AndroidJavaObject context)
     {

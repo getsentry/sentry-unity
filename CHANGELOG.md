@@ -25,6 +25,8 @@ The .NET SDK update to 7.x removes or hides these APIs:
     and iOS records no replay and logs an error.
   - Session replay requires runtime initialization of the native SDK. On Android, it adds the Kotlin standard library
     to the build.
+  - On devices without async GPU readback, session replay is off and the SDK logs an error.
+  - Session replay requires runtime initialization of the Android SDK and adds the Kotlin standard library to the build.
 
 ### Dependencies
 
