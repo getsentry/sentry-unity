@@ -320,7 +320,8 @@ internal class SentryJava : ISentryJava
         {
             _logger?.LogError(
                 "Session replay is enabled but the Android replay library is missing from the build. " +
-                "Enable 'Experimental.SessionReplay' in the options used at build time and rebuild.");
+                "Set a Session Replay sample rate in the Advanced tab's Experimental section, " +
+                "or in the options configuration used at build time, and rebuild.");
             return;
         }
 
@@ -348,8 +349,8 @@ internal class SentryJava : ISentryJava
             replayOptions.Call("setOnErrorSampleRate", onErrorSampleRate);
 
             _logger?.LogDebug(
-                $"Session replay configured: session sample rate {replay.SessionSampleRate}, " +
-                $"on-error sample rate {replay.OnErrorSampleRate}, quality {replay.Quality}.");
+                "Session replay configured: session sample rate {0}, on-error sample rate {1}, quality {2}.",
+                replay.SessionSampleRate, replay.OnErrorSampleRate, replay.Quality);
         }
         catch (Exception e)
         {

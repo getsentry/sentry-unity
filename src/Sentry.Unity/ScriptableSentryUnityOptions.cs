@@ -307,6 +307,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         options.Experimental.MacosBackend = Experimental.MacosBackend;
         options.Experimental.WindowsBackend = Experimental.WindowsBackend;
         options.Experimental.LinuxBackend = Experimental.LinuxBackend;
+        options.Experimental.SessionReplay.SessionSampleRate = Experimental.SessionReplay.SessionSampleRate;
+        options.Experimental.SessionReplay.OnErrorSampleRate = Experimental.SessionReplay.OnErrorSampleRate;
+        options.Experimental.SessionReplay.Quality = Experimental.SessionReplay.Quality;
 #pragma warning disable CS0618 // Type or member is obsolete
         options.Experimental.EnableNativeAppHangTracking = Experimental.EnableNativeAppHangTracking;
 #pragma warning restore CS0618 // Type or member is obsolete

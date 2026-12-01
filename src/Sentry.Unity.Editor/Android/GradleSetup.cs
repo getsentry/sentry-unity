@@ -19,10 +19,11 @@ internal class GradleSetup
     implementation(name: 'sentry-native-ndk-release', ext:'aar')";
 
     // Session replay is written in Kotlin. Local AARs don't bring their dependencies, so the Kotlin standard library
-    // comes from Maven, at the version sentry-android-replay builds with.
+    // comes from Maven, at the version sentry-android-replay builds with: the SDK's build writes it into
+    // kotlin-stdlib.version, which ships next to the AARs and is copied into libs/ with them.
     public const string ReplayDependencies = @"
     implementation(name: 'sentry-android-replay-release', ext:'aar')
-    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'";
+    implementation ""org.jetbrains.kotlin:kotlin-stdlib:${file('libs/kotlin-stdlib.version').text.trim()}""";
     public const string DependenciesAddedMessage = "The Sentry Gradle dependencies have already been added.";
     private readonly string _unityLibraryGradle;
     private readonly bool _sessionReplayEnabled;

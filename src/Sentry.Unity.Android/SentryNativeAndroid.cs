@@ -103,7 +103,7 @@ public static class SentryNativeAndroid
             {
                 Logger?.LogDebug("Capturing the session replay for C# errors.");
                 options.ReplaySession = new AndroidReplaySession(SentryJava);
-                PauseReplayWithUnity(options, SentryJava);
+                HookReplayToUnityPauseAndResume(options, SentryJava);
             }
             else
             {
@@ -210,7 +210,7 @@ public static class SentryNativeAndroid
     // The native SDK doesn't watch the app go to the background: Unity tells it, so the replay pauses there and no
     // segment covers the time away. Like the native SDK, a background longer than
     // the session interval ends the replay at the pause and starts a new one.
-    private static void PauseReplayWithUnity(SentryUnityOptions options, ISentryJava sentryJava)
+    private static void HookReplayToUnityPauseAndResume(SentryUnityOptions options, ISentryJava sentryJava)
     {
         Logger?.LogDebug("Pausing and resuming session replay with the Unity application's lifecycle.");
 

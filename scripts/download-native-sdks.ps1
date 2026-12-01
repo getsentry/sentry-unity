@@ -54,6 +54,8 @@ $SDKs = @(
         Destination = Join-Path $ArtifactsDestination "Android"
         CheckDir = "Sentry~"
         ExpectedFileCount = 4
+        # Written by BuildAndroidSDK: artifacts from before it are stale.
+        CheckFile = "Sentry~/kotlin-stdlib.version"
     },
     @{
         Name = "Cocoa"
@@ -73,28 +75,32 @@ $SDKs = @(
 function Test-SDKPresent {
     param($SDK)
 
+    # Every check an entry has must pass.
+    $files = @()
     if ($SDK.ContainsKey('CheckFiles')) {
-        foreach ($file in $SDK.CheckFiles) {
-            $checkPath = Join-Path $SDK.Destination $file
-            if (-not (Test-Path $checkPath)) {
-                return $false
-            }
+        $files += $SDK.CheckFiles
+    }
+    if ($SDK.ContainsKey('CheckFile')) {
+        $files += $SDK.CheckFile
+    }
+    foreach ($file in $files) {
+        if (-not (Test-Path (Join-Path $SDK.Destination $file))) {
+            return $false
         }
-        return $true
     }
-    elseif ($SDK.ContainsKey('CheckFile')) {
-        $checkPath = Join-Path $SDK.Destination $SDK.CheckFile
-        return Test-Path $checkPath
-    }
-    elseif ($SDK.ContainsKey('CheckDir')) {
+
+    if ($SDK.ContainsKey('CheckDir')) {
         $checkPath = Join-Path $SDK.Destination $SDK.CheckDir
         if (-not (Test-Path $checkPath)) {
             return $false
         }
         $fileCount = (Get-ChildItem -Path $checkPath -File).Count
-        return $fileCount -ge $SDK.ExpectedFileCount
+        if ($fileCount -lt $SDK.ExpectedFileCount) {
+            return $false
+        }
     }
-    return $false
+
+    return $files.Count -gt 0 -or $SDK.ContainsKey('CheckDir')
 }
 
 function Get-LatestSuccessfulRunId {

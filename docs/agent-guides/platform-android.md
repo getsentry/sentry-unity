@@ -22,12 +22,17 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
 
 ## Session Replay (Experimental)
 
-- `options.Experimental.SessionReplay` is set from code, with no editor UI.
+- `options.Experimental.SessionReplay` is set in the Advanced tab's Experimental section
+  (`ScriptableSentryUnityOptions.ToSentryUnityOptions` copies it) and can be overridden in code.
   Replay is enabled when `SessionSampleRate` or `OnErrorSampleRate` is above 0.
 - Packaging:
   - `sentry-android-replay-release.aar` ships in `Sentry~` next to the other artifacts.
   - `GradleSetup` adds it to `unityLibrary/build.gradle` only when replay is enabled in the build-time options,
     together with `org.jetbrains.kotlin:kotlin-stdlib` from Maven, at the version sentry-android-replay builds with.
+  - That version isn't in the SDK's source: `BuildAndroidSDK` reads it from sentry-android-replay's generated POM
+    and writes `kotlin-stdlib.version` into `Sentry~`. It's copied into `unityLibrary/libs` with the AARs,
+    and the Gradle line reads it from there.
+  - `download-native-sdks.ps1` treats Android artifacts without `kotlin-stdlib.version` as missing.
   - Without replay, the Sentry dependency block is unchanged.
   - Adding and clearing recognize both variants of the block,
     so a persisted Gradle project follows replay and native support being toggled.
@@ -43,6 +48,8 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - `UnityReplayRecorder` replaces the `ReplayIntegration` sentry-java added with one built through JNI
     around a custom `Recorder`: a Unity `AndroidJavaProxy`, returned by a `kotlin.jvm.functions.Function0` proxy.
     Every JNI lookup runs before the options change.
+  - The proxies' methods carry the Java method names and `[Preserve]`, for Unity's reflection dispatch
+    and against code stripping. Unity hands their exceptions back to Java, so each recorder method logs its own.
   - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
   - sentry-java never sends a custom recorder a frame config. After each start or reset,
     and when Unity's screen size changes, Unity's main thread asks the UI thread to call `onWindowSizeChanged`

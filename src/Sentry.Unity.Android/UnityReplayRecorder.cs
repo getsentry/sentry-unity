@@ -1,12 +1,12 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Threading;
 using Sentry.Extensibility;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
+using UnityEngine.Scripting;
 
 namespace Sentry.Unity.Android;
 
@@ -23,7 +23,6 @@ namespace Sentry.Unity.Android;
 internal sealed class UnityReplayRecorder
 {
     private const string ReplayIntegrationClass = "io.sentry.android.replay.ReplayIntegration";
-    private static readonly TimeSpan StatsInterval = TimeSpan.FromSeconds(10);
 
     private sealed class FrameConfig
     {
@@ -77,15 +76,6 @@ internal sealed class UnityReplayRecorder
     private AndroidJavaClass? _bitmapClass;
     private AndroidJavaClass? _byteBufferClass;
     private AndroidJavaObject? _argb8888;
-
-    private readonly Stopwatch _statsWatch = new();
-    private int _statsFrames;
-    private int _statsDropped;
-    private double _statsCaptureMs;
-    private double _statsCopyMs;
-    // Written on the scope sync thread.
-    private double _statsHandOverMs;
-    private int _statsHandedOver;
 
     public UnityReplayRecorder(SentryJava sentryJava, IDiagnosticLogger? logger)
     {
@@ -177,7 +167,6 @@ internal sealed class UnityReplayRecorder
         using var looperClass = new AndroidJavaClass("android.os.Looper");
         using var mainLooper = looperClass.CallStatic<AndroidJavaObject>("getMainLooper");
         _mainHandler = new AndroidJavaObject("android.os.Handler", mainLooper);
-        _statsWatch.Start();
         SentryMonoBehaviour.Instance.StartCoroutine(Run());
     }
 
@@ -248,6 +237,10 @@ internal sealed class UnityReplayRecorder
         _logger?.LogDebug("Session replay records {0}x{1} at {2} fps.",
             frameConfig.Width, frameConfig.Height, frameConfig.FrameRate);
     }
+
+    private void OnResume() => _resumed = true;
+
+    private void OnPause() => _resumed = false;
 
     private void OnReset()
     {
@@ -430,7 +423,6 @@ internal sealed class UnityReplayRecorder
             return;
         }
 
-        var start = Stopwatch.GetTimestamp();
         EnsureTextures(config);
 
         var previous = RenderTexture.active;
@@ -446,7 +438,6 @@ internal sealed class UnityReplayRecorder
 
         _readbackPending = true;
         AsyncGPUReadback.Request(_frame, 0, OnReadback);
-        _statsCaptureMs += ElapsedMs(start);
     }
 
     private void EnsureTextures(FrameConfig config)
@@ -510,7 +501,6 @@ internal sealed class UnityReplayRecorder
                 return;
             }
 
-            var start = Stopwatch.GetTimestamp();
             if (_pixels.Length != pixels.Length)
             {
                 _pixels = new sbyte[pixels.Length];
@@ -521,9 +511,6 @@ internal sealed class UnityReplayRecorder
             _pixelsHeight = height;
             _frameQueued = true;
             _sentryJava.RunJniSafe(_handOverFrame, nameof(HandOverFrame), isMainThread: false);
-            _statsCopyMs += ElapsedMs(start);
-            _statsFrames++;
-            LogStats();
         }
         catch (Exception e)
         {
@@ -535,7 +522,6 @@ internal sealed class UnityReplayRecorder
     // Unity's main thread.
     private void HandOverFrame()
     {
-        var start = Stopwatch.GetTimestamp();
         try
         {
             if (!_closed)
@@ -549,13 +535,9 @@ internal sealed class UnityReplayRecorder
         }
         finally
         {
-            _statsHandOverMs += ElapsedMs(start);
-            _statsHandedOver++;
             _frameQueued = false;
         }
     }
-
-    private static double ElapsedMs(long start) => (Stopwatch.GetTimestamp() - start) * 1000.0 / Stopwatch.Frequency;
 
     // A new bitmap for every frame: the replay compresses it on its own thread, after this returns.
     private void PushFrame(sbyte[] pixels, int width, int height)
@@ -582,39 +564,7 @@ internal sealed class UnityReplayRecorder
 
     private void Drop(string reason)
     {
-        _statsDropped++;
         _logger?.LogDebug("Session replay dropped a frame: {0}.", reason);
-    }
-
-    private void LogStats()
-    {
-        if (_statsWatch.Elapsed < StatsInterval)
-        {
-            return;
-        }
-
-        if (_statsFrames > 0)
-        {
-            var capture = _statsCaptureMs / _statsFrames;
-            var copy = _statsCopyMs / _statsFrames;
-            var handOver = _statsHandedOver == 0 ? 0 : _statsHandOverMs / _statsHandedOver;
-            var seconds = _statsWatch.Elapsed.TotalSeconds;
-            _logger?.LogDebug(
-                FormattableString.Invariant(
-                    $"Session replay captured {_statsFrames} frames in {seconds:F0}s ({_statsDropped} dropped). ") +
-                FormattableString.Invariant(
-                    $"Main thread per frame: {capture + copy:F2} ms (capture {capture:F2} ms, copy {copy:F2} ms). ") +
-                FormattableString.Invariant(
-                    $"Hand-over per frame: {handOver:F2} ms."));
-        }
-
-        _statsWatch.Restart();
-        _statsFrames = 0;
-        _statsDropped = 0;
-        _statsCaptureMs = 0;
-        _statsCopyMs = 0;
-        _statsHandOverMs = 0;
-        _statsHandedOver = 0;
     }
 
     private void ReleaseTextures()
@@ -644,59 +594,68 @@ internal sealed class UnityReplayRecorder
     /// <summary>
     /// Implements <c>io.sentry.android.replay.Recorder</c>. Called on Android's UI thread.
     /// </summary>
+    /// <remarks>
+    /// Unity's <see cref="AndroidJavaProxy"/> calls these methods by their Java names, through reflection:
+    /// <see cref="PreserveAttribute"/> keeps code stripping from removing them. Unity hands an exception back to the
+    /// replay on Android's UI thread, so each method logs its own. <c>equals</c>, <c>hashCode</c> and
+    /// <c>toString</c> are <see cref="AndroidJavaProxy"/>'s own.
+    /// </remarks>
     private sealed class RecorderProxy : AndroidJavaProxy
     {
         private readonly UnityReplayRecorder _owner;
 
         public RecorderProxy(UnityReplayRecorder owner) : base("io.sentry.android.replay.Recorder") => _owner = owner;
 
-        // Overriding Invoke, as Unity doesn't find proxy methods defined by name.
-        public override AndroidJavaObject? Invoke(string methodName, AndroidJavaObject[] args)
+        [Preserve]
+        public void start() => Run(nameof(start), _owner.OnStart);
+
+        // Unity leaves an argument that isn't a string or a primitive to the method to dispose.
+        [Preserve]
+        public void onConfigurationChanged(AndroidJavaObject config)
+        {
+            using (config)
+            {
+                try
+                {
+                    _owner.OnConfigurationChanged(config);
+                }
+                catch (Exception e)
+                {
+                    LogFailure(nameof(onConfigurationChanged), e);
+                }
+            }
+        }
+
+        [Preserve]
+        public void resume() => Run(nameof(resume), _owner.OnResume);
+
+        [Preserve]
+        public void pause() => Run(nameof(pause), _owner.OnPause);
+
+        [Preserve]
+        public void reset() => Run(nameof(reset), _owner.OnReset);
+
+        [Preserve]
+        public void stop() => Run(nameof(stop), _owner.OnStop);
+
+        [Preserve]
+        public void close() => Run(nameof(close), _owner.OnClose);
+
+        private void Run(string method, Action action)
         {
             try
             {
-                if (methodName is not "onConfigurationChanged" and not "equals" and not "hashCode" and not "toString")
-                {
-                    _owner._logger?.LogDebug("Session replay recorder: {0}.", methodName);
-                }
-
-                switch (methodName)
-                {
-                    case "start":
-                        _owner.OnStart();
-                        return null;
-                    case "onConfigurationChanged" when args.Length == 1 && args[0] is not null:
-                        using (args[0])
-                        {
-                            _owner.OnConfigurationChanged(args[0]);
-                        }
-                        return null;
-                    case "resume":
-                        _owner._resumed = true;
-                        return null;
-                    case "pause":
-                        _owner._resumed = false;
-                        return null;
-                    case "reset":
-                        _owner.OnReset();
-                        return null;
-                    case "stop":
-                        _owner.OnStop();
-                        return null;
-                    case "close":
-                        _owner.OnClose();
-                        return null;
-                    default:
-                        // equals, hashCode and toString
-                        return base.Invoke(methodName, args);
-                }
+                _owner._logger?.LogDebug("Session replay recorder: {0}.", method);
+                action();
             }
             catch (Exception e)
             {
-                _owner._logger?.LogError(e, "Session replay recorder failed in '{0}'.", methodName);
-                return null;
+                LogFailure(method, e);
             }
         }
+
+        private void LogFailure(string method, Exception e) =>
+            _owner._logger?.LogError(e, "Session replay recorder failed in '{0}'.", method);
     }
 
     /// <summary>
@@ -709,13 +668,11 @@ internal sealed class UnityReplayRecorder
         public RecorderProvider(RecorderProxy recorder) : base("kotlin.jvm.functions.Function0") =>
             _recorder = recorder;
 
-        public override AndroidJavaObject? Invoke(string methodName, AndroidJavaObject[] args)
+        // Called by its Java name, like the recorder's methods. An exception isn't caught: a null recorder would make
+        // the replay capture the frames itself.
+        [Preserve]
+        public AndroidJavaObject invoke()
         {
-            if (methodName != "invoke")
-            {
-                return base.Invoke(methodName, args);
-            }
-
             // Unity disposes the returned object, so each call returns a new one. Passing the proxy through Java gives
             // the Java object behind it.
             using var objects = new AndroidJavaClass("java.util.Objects");

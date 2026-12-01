@@ -22,13 +22,7 @@ Structured logs work per log type, as in the Godot and Unreal SDKs:
 ### Features
 
 - The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
-- Experimental session replay on Android ([#2948](https://github.com/getsentry/sentry-unity/pull/2948)):
-  - Set `options.Experimental.SessionReplay.SessionSampleRate` or `OnErrorSampleRate` in code,
-    in the options used both at build time and at runtime.
-  - Unity captures the game's frames and the Android SDK encodes and sends them. Errors captured in C# send
-    the replay of the moments before them, like native errors do.
-  - On devices without async GPU readback, session replay is off and the SDK logs an error.
-  - Session replay requires runtime initialization of the Android SDK and adds the Kotlin standard library to the build.
+- Experimental session replay on Android, including replays for C# errors. Turn it on with the Session Replay sample rates in the Advanced tab's Experimental section, or through `options.Experimental.SessionReplay` in code. Session replay requires runtime initialization of the Android SDK. ([#2948](https://github.com/getsentry/sentry-unity/pull/2948))
 
 ### Fixes
 

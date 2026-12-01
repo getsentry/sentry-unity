@@ -1,25 +1,29 @@
+using System;
+using UnityEngine;
+
 namespace Sentry.Unity;
 
 /// <summary>
 /// Session replay on Android: Unity captures the game's frames, and the Android SDK (sentry-java) encodes and sends
 /// the replay. Off unless one of the sample rates is above 0.
 /// </summary>
+[Serializable]
 public class SessionReplayOptions
 {
     /// <summary>
     /// The share of sessions that are recorded in full, from 0 to 1. Defaults to 0.
     /// </summary>
-    public double SessionSampleRate { get; set; }
+    [field: SerializeField] public double SessionSampleRate { get; set; }
 
     /// <summary>
     /// The share of errors that send the replay of the moments before them, from 0 to 1. Defaults to 0.
     /// </summary>
-    public double OnErrorSampleRate { get; set; }
+    [field: SerializeField] public double OnErrorSampleRate { get; set; }
 
     /// <summary>
     /// The replay's video quality. Defaults to <see cref="SessionReplayQuality.Medium"/>.
     /// </summary>
-    public SessionReplayQuality Quality { get; set; } = SessionReplayQuality.Medium;
+    [field: SerializeField] public SessionReplayQuality Quality { get; set; } = SessionReplayQuality.Medium;
 
     internal bool IsEnabled => SessionSampleRate > 0 || OnErrorSampleRate > 0;
 }

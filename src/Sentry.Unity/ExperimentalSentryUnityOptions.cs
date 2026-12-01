@@ -41,11 +41,12 @@ public class ExperimentalSentryUnityOptions
 
     /// <summary>
     /// Session replay on Android. Off by default.
-    /// Experimental: set these from code, in the options configuration used both at build time and at runtime. The
-    /// build adds the replay library to the Android project only when replay is enabled there. Replay needs the
-    /// Android SDK initialized at runtime (<see cref="NativeInitializationType.Runtime"/>).
+    /// Set in the Advanced tab's Experimental section of the Sentry configuration window; code can override the values
+    /// in the options configuration. The build adds the replay library to the Android project only when replay is
+    /// enabled in the options used at build time. Replay needs the Android SDK initialized at runtime
+    /// (<see cref="NativeInitializationType.Runtime"/>).
     /// </summary>
-    public SessionReplayOptions SessionReplay { get; } = new();
+    [field: SerializeField] public SessionReplayOptions SessionReplay { get; private set; } = new();
 
     /// <summary>
     /// Legacy opt-in for native app hang detection. Use <see cref="SentryUnityOptions.EnableAppHangTracking"/>
