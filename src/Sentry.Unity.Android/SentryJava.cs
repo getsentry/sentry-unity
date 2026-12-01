@@ -282,7 +282,7 @@ internal class SentryJava : ISentryJava
                 // With external initialization, the app's SDK owns session replay.
                 if (!isExternal)
                 {
-                    ConfigureSessionReplay(androidOptions, context, options.Experimental.SessionReplay);
+                    ConfigureSessionReplay(androidOptions, options.Experimental.SessionReplay);
                 }
             }, options.DiagnosticLogger));
 
@@ -296,8 +296,7 @@ internal class SentryJava : ISentryJava
 
     // Runs in its own try/catch, so a failure can't skip the options Unity relies on. Unity captures the replay's
     // frames: when it can't, the sample rates stay unset, so the Android SDK never starts a replay.
-    private void ConfigureSessionReplay(AndroidJavaObject androidOptions, AndroidJavaObject context,
-        SessionReplayOptions replay)
+    private void ConfigureSessionReplay(AndroidJavaObject androidOptions, SessionReplayOptions replay)
     {
         if (!replay.IsEnabled)
         {
@@ -328,7 +327,7 @@ internal class SentryJava : ISentryJava
         try
         {
             var recorder = new UnityReplayRecorder(this, _logger);
-            recorder.Install(androidOptions, context);
+            recorder.Install(androidOptions);
             _unityReplayRecorder = recorder;
         }
         catch (Exception e)

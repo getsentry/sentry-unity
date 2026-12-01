@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Threading;
 using Sentry.Extensibility;
 using UnityEngine;
@@ -12,13 +11,12 @@ namespace Sentry.Unity.Android;
 
 /// <summary>
 /// Session replay's recorder: the Android SDK's replay drives it through its <c>Recorder</c> interface, and Unity
-/// hands it each frame as a bitmap.
+/// hands it each frame as RGBA pixels.
 /// </summary>
 /// <remarks>
 /// The Android SDK calls the recorder on Android's UI thread. Those calls only update the state below; Unity's main
-/// thread reads it and captures the frames, and the SDK's scope sync thread turns them into bitmaps and hands them
-/// over. No thread waits on another: closing the SDK blocks Unity's main thread while the UI thread stops and closes
-/// the recorder.
+/// thread reads it and captures the frames, and the SDK's scope sync thread hands them over. No thread waits on
+/// another: closing the SDK blocks Unity's main thread while the UI thread stops and closes the recorder.
 /// </remarks>
 internal sealed class UnityReplayRecorder
 {
@@ -42,7 +40,7 @@ internal sealed class UnityReplayRecorder
     private readonly IDiagnosticLogger? _logger;
     private readonly Action _handOverFrame;
     private readonly RecorderProxy _recorder;
-    private readonly RecorderProvider _provider;
+    private readonly RecorderFactory _factory;
 
     // Written on Android's UI thread.
     private volatile bool _recording;
@@ -57,6 +55,8 @@ internal sealed class UnityReplayRecorder
 
     // Set on Unity's main thread before the recorder starts.
     private volatile AndroidJavaObject? _replayIntegration;
+    // The replay's frame receiver, which it hands the recorder factory when it registers.
+    private volatile AndroidJavaObject? _frames;
     private AndroidJavaObject? _mainHandler;
 
     // The frame the scope sync thread hands over next: filled on Unity's main thread while no frame is queued. At
@@ -73,9 +73,6 @@ internal sealed class UnityReplayRecorder
     private float _nextCaptureTime;
     private int _screenWidth;
     private int _screenHeight;
-    private AndroidJavaClass? _bitmapClass;
-    private AndroidJavaClass? _byteBufferClass;
-    private AndroidJavaObject? _argb8888;
 
     public UnityReplayRecorder(SentryJava sentryJava, IDiagnosticLogger? logger)
     {
@@ -83,74 +80,26 @@ internal sealed class UnityReplayRecorder
         _logger = logger;
         _handOverFrame = HandOverFrame;
         _recorder = new RecorderProxy(this);
-        _provider = new RecorderProvider(_recorder);
+        _factory = new RecorderFactory(this);
     }
 
     /// <summary>
-    /// Replaces the replay integration the Android SDK added with one that records through this recorder.
-    /// Runs in the options callback of the Android SDK's initialization, before the integrations register.
+    /// Hands the Android SDK's replay this recorder, through its recorder factory. Runs in the options callback of
+    /// the Android SDK's initialization, before the integrations register.
     /// </summary>
-    /// <remarks>
-    /// Every lookup that can fail runs before the options change, so a failure leaves them as the Android SDK set
-    /// them.
-    /// </remarks>
-    public void Install(AndroidJavaObject androidOptions, AndroidJavaObject context)
+    public void Install(AndroidJavaObject androidOptions)
     {
-        using var appContext = context.Call<AndroidJavaObject>("getApplicationContext");
-        using var dateProviderClass = new AndroidJavaClass("io.sentry.transport.CurrentDateProvider");
-        using var dateProvider = dateProviderClass.CallStatic<AndroidJavaObject>("getInstance");
+        var replayIntegration = androidOptions.Call<AndroidJavaObject>("getReplayController");
         using var replayClass = new AndroidJavaClass(ReplayIntegrationClass);
-
-        // `ReplayIntegration(Context, ICurrentDateProvider, (() -> Recorder)?, ((SentryId) -> ReplayCache)?)`. Called
-        // through JNI, as Unity can't pick a constructor for a null argument.
-        var constructor = GetMethodId(replayClass.GetRawClass(), "<init>",
-            "(Landroid/content/Context;" +
-            "Lio/sentry/transport/ICurrentDateProvider;" +
-            "Lkotlin/jvm/functions/Function0;" +
-            "Lkotlin/jvm/functions/Function1;)V");
-        var optionsClass = androidOptions.GetRawClass();
-        var addIntegration = GetMethodId(optionsClass, "addIntegration", "(Lio/sentry/Integration;)V");
-        var setReplayController =
-            GetMethodId(optionsClass, "setReplayController", "(Lio/sentry/ReplayController;)V");
-        GetMethodId(optionsClass, "getReplayController", "()Lio/sentry/ReplayController;");
-        using var integrations = androidOptions.Call<AndroidJavaObject>("getIntegrations");
-        var replayIndexes = FindReplayIntegrations(integrations);
-
-        var provider = IntPtr.Zero;
-        var replayIntegration = IntPtr.Zero;
-        try
+        if (replayIntegration is null ||
+            !AndroidJNI.IsInstanceOf(replayIntegration.GetRawObject(), replayClass.GetRawClass()))
         {
-            provider = AndroidJNIHelper.CreateJavaProxy(_provider);
-            var args = new jvalue[4];
-            args[0].l = appContext.GetRawObject();
-            args[1].l = dateProvider.GetRawObject();
-            args[2].l = provider;
-            args[3].l = IntPtr.Zero;
-            replayIntegration = AndroidJNI.NewObject(replayClass.GetRawClass(), constructor, args);
-            ThrowOnJavaException("creating the ReplayIntegration");
-
-            foreach (var index in replayIndexes)
-            {
-                integrations.Call<AndroidJavaObject>("remove", index)?.Dispose();
-            }
-
-            CallVoid(androidOptions, addIntegration, replayIntegration, "addIntegration");
-            CallVoid(androidOptions, setReplayController, replayIntegration, "setReplayController");
-        }
-        finally
-        {
-            if (replayIntegration != IntPtr.Zero)
-            {
-                AndroidJNI.DeleteLocalRef(replayIntegration);
-            }
-
-            if (provider != IntPtr.Zero)
-            {
-                AndroidJNI.DeleteLocalRef(provider);
-            }
+            replayIntegration?.Dispose();
+            throw new InvalidOperationException("The Android SDK's replay controller isn't its replay integration.");
         }
 
-        _replayIntegration = androidOptions.Call<AndroidJavaObject>("getReplayController");
+        replayIntegration.Call("setRecorderFactory", _factory);
+        _replayIntegration = replayIntegration;
         _logger?.LogDebug("Session replay records the frames Unity captures.");
     }
 
@@ -168,52 +117,6 @@ internal sealed class UnityReplayRecorder
         using var mainLooper = looperClass.CallStatic<AndroidJavaObject>("getMainLooper");
         _mainHandler = new AndroidJavaObject("android.os.Handler", mainLooper);
         SentryMonoBehaviour.Instance.StartCoroutine(Run());
-    }
-
-    // The indexes of the Android SDK's replay integrations, last first, so removing them in order keeps the rest valid.
-    private static List<int> FindReplayIntegrations(AndroidJavaObject integrations)
-    {
-        var indexes = new List<int>();
-        for (var i = integrations.Call<int>("size") - 1; i >= 0; i--)
-        {
-            using var integration = integrations.Call<AndroidJavaObject>("get", i);
-            using var integrationClass = integration.Call<AndroidJavaObject>("getClass");
-            if (integrationClass.Call<string>("getName") == ReplayIntegrationClass)
-            {
-                indexes.Add(i);
-            }
-        }
-
-        return indexes;
-    }
-
-    private static IntPtr GetMethodId(IntPtr javaClass, string method, string signature)
-    {
-        var methodId = AndroidJNI.GetMethodID(javaClass, method, signature);
-        ThrowOnJavaException($"finding '{method}'");
-        return methodId;
-    }
-
-    private static void CallVoid(AndroidJavaObject target, IntPtr methodId, IntPtr argument, string method)
-    {
-        var args = new jvalue[1];
-        args[0].l = argument;
-        AndroidJNI.CallVoidMethod(target.GetRawObject(), methodId, args);
-        ThrowOnJavaException($"calling '{method}'");
-    }
-
-    private static void ThrowOnJavaException(string action)
-    {
-        var throwable = AndroidJNI.ExceptionOccurred();
-        if (throwable == IntPtr.Zero)
-        {
-            return;
-        }
-
-        AndroidJNI.ExceptionDescribe();
-        AndroidJNI.ExceptionClear();
-        AndroidJNI.DeleteLocalRef(throwable);
-        throw new InvalidOperationException($"A Java exception was thrown {action}. See logcat for details.");
     }
 
     // The recorder's calls, on Android's UI thread.
@@ -518,8 +421,8 @@ internal sealed class UnityReplayRecorder
         }
     }
 
-    // On the scope sync thread, attached to the JVM: handing a frame to Java takes several milliseconds, too long for
-    // Unity's main thread.
+    // On the scope sync thread, attached to the JVM: copying a frame into Java takes milliseconds, too long for Unity's
+    // main thread.
     private void HandOverFrame()
     {
         try
@@ -539,28 +442,9 @@ internal sealed class UnityReplayRecorder
         }
     }
 
-    // A new bitmap for every frame: the replay compresses it on its own thread, after this returns.
-    private void PushFrame(sbyte[] pixels, int width, int height)
-    {
-        _bitmapClass ??= new AndroidJavaClass("android.graphics.Bitmap");
-        _byteBufferClass ??= new AndroidJavaClass("java.nio.ByteBuffer");
-        if (_argb8888 is null)
-        {
-            using var configClass = new AndroidJavaClass("android.graphics.Bitmap$Config");
-            _argb8888 = configClass.GetStatic<AndroidJavaObject>("ARGB_8888");
-        }
-
-        using var bitmap = _bitmapClass.CallStatic<AndroidJavaObject>("createBitmap", width, height, _argb8888);
-        using var buffer = _byteBufferClass.CallStatic<AndroidJavaObject>("wrap", pixels);
-        bitmap.Call("copyPixelsFromBuffer", buffer);
-        // The screen's alpha channel isn't meant to be seen.
-        bitmap.Call("setHasAlpha", false);
-        // The replay may have paused while the frame was handed over.
-        if (_recording && _resumed)
-        {
-            _replayIntegration?.Call("onScreenshotRecorded", bitmap);
-        }
-    }
+    // The replay takes the frame's time here and copies the pixels into its bitmap on its own thread. It drops a frame
+    // that arrives after it paused. Unity copies the array into a new Java one, which the replay keeps.
+    private void PushFrame(sbyte[] pixels, int width, int height) => _frames?.Call("onFrame", pixels, width, height);
 
     private void Drop(string reason)
     {
@@ -659,24 +543,27 @@ internal sealed class UnityReplayRecorder
     }
 
     /// <summary>
-    /// Implements <c>kotlin.jvm.functions.Function0</c>, returning the recorder. The replay calls it when it registers.
+    /// Implements <c>io.sentry.android.replay.ReplayRecorderFactory</c>. The replay calls it once, when it registers,
+    /// on the thread that initializes the Android SDK.
     /// </summary>
-    private sealed class RecorderProvider : AndroidJavaProxy
+    private sealed class RecorderFactory : AndroidJavaProxy
     {
-        private readonly RecorderProxy _recorder;
+        private readonly UnityReplayRecorder _owner;
 
-        public RecorderProvider(RecorderProxy recorder) : base("kotlin.jvm.functions.Function0") =>
-            _recorder = recorder;
+        public RecorderFactory(UnityReplayRecorder owner) : base("io.sentry.android.replay.ReplayRecorderFactory") =>
+            _owner = owner;
 
-        // Called by its Java name, like the recorder's methods. An exception isn't caught: a null recorder would make
-        // the replay capture the frames itself.
+        // Called by its Java name, like the recorder's methods. Unity leaves the argument to the method to dispose: the
+        // recorder keeps it. An exception isn't caught: Unity hands it to the replay, which then fails to register and
+        // records nothing, rather than the app's views.
         [Preserve]
-        public AndroidJavaObject invoke()
+        public AndroidJavaObject create(AndroidJavaObject frames)
         {
-            // Unity disposes the returned object, so each call returns a new one. Passing the proxy through Java gives
-            // the Java object behind it.
+            _owner._frames = frames;
+            // Unity disposes the returned object, so it can't be the proxy itself. Passing the proxy through Java
+            // gives the Java object behind it.
             using var objects = new AndroidJavaClass("java.util.Objects");
-            return objects.CallStatic<AndroidJavaObject>("requireNonNull", _recorder);
+            return objects.CallStatic<AndroidJavaObject>("requireNonNull", _owner._recorder);
         }
     }
 }

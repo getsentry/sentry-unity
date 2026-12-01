@@ -45,9 +45,9 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - Without `SystemInfo.supportsAsyncGPUReadback`, or when installing the recorder fails,
     `SentryJava.Init` logs an error and leaves the replay's sample rates unset, so sentry-java never starts a replay.
     Errors and sessions are reported as usual.
-  - `UnityReplayRecorder` replaces the `ReplayIntegration` sentry-java added with one built through JNI
-    around a custom `Recorder`: a Unity `AndroidJavaProxy`, returned by a `kotlin.jvm.functions.Function0` proxy.
-    Every JNI lookup runs before the options change.
+  - `UnityReplayRecorder` uses sentry-android-replay's internal hooks for Hybrid SDKs.
+    In the options callback, it passes a `ReplayRecorderFactory` proxy to `ReplayIntegration.setRecorderFactory`.
+    When the replay registers, the factory gets the `ReplayFrameReceiver` and returns Unity's `Recorder` proxy.
   - The proxies' methods carry the Java method names and `[Preserve]`, for Unity's reflection dispatch
     and against code stripping. Unity hands their exceptions back to Java, so each recorder method logs its own.
   - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
@@ -60,12 +60,12 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - At the config's frame rate, Unity's main thread captures the screen at end of frame,
     blits it top-down into an RGBA render texture at the recording size (`SentryScreenshot.BlitScreen`)
     and reads it back with `AsyncGPUReadback`.
-  - `SentryJava`'s scope sync thread, attached to the JVM, copies each frame into a new `ARGB_8888` bitmap
-    and calls `onScreenshotRecorded`. At most one frame waits for it; a newer one is dropped.
+  - `SentryJava`'s scope sync thread, attached to the JVM, hands each frame's RGBA bytes to `onFrame`:
+    one JNI call that copies them into a new Java array, which sentry-java keeps.
+    sentry-java copies them into its bitmap on its own executor. At most one frame waits; a newer one is dropped.
   - A started recorder captures until it's paused: sentry-java only resumes a paused one.
-- `proguard-sentry-unity.pro` keeps the replay classes Unity reaches through JNI and proxies,
-  and the classes in the JNI signatures it looks up (`ICurrentDateProvider`, `Integration`, `Function0`, `Function1`):
-  keeping a method doesn't keep the classes in its signature, so minified builds would rename them.
+- `proguard-sentry-unity.pro` keeps the replay classes Unity reaches through JNI and proxies:
+  a proxy's interface and the methods Unity calls by name must keep their names in minified builds.
 - Replays for C# errors:
   - sentry-java samples and starts the replay itself.
   - `AndroidReplaySession` is the .NET SDK's replay session: the replay id of the dynamic sampling context
