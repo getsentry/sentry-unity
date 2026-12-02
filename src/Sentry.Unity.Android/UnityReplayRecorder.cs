@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Threading;
 using Sentry.Extensibility;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
@@ -15,8 +16,9 @@ namespace Sentry.Unity.Android;
 /// </summary>
 /// <remarks>
 /// The Android SDK calls the recorder on Android's UI thread. Those calls only update the state below; Unity's main
-/// thread reads it and captures the frames, and the SDK's scope sync thread hands them over. No thread waits on
-/// another: closing the SDK blocks Unity's main thread while the UI thread stops and closes the recorder.
+/// thread reads it and captures the frames, and the SDK's scope sync thread copies them out of Unity's memory and
+/// hands them over. No thread waits on another, but for the copy: closing the SDK blocks Unity's main thread while
+/// the UI thread stops and closes the recorder.
 /// </remarks>
 internal sealed class UnityReplayRecorder
 {
@@ -59,12 +61,20 @@ internal sealed class UnityReplayRecorder
     private volatile AndroidJavaObject? _frames;
     private AndroidJavaObject? _mainHandler;
 
-    // The frame the scope sync thread hands over next: filled on Unity's main thread while no frame is queued. At
-    // most one frame waits, so frames never pile up in the scope sync queue.
+    // The frame the scope sync thread hands over next. The GPU readback writes it into `_pixels`, which Unity's main
+    // thread allocates and frees under `_pixelsLock`. No capture starts while a frame is queued, so at most one frame
+    // waits and the readback never writes the pixels the scope sync thread is copying.
     private volatile bool _frameQueued;
-    private sbyte[] _pixels = Array.Empty<sbyte>();
+    private readonly object _pixelsLock = new();
+    private NativeArray<sbyte> _pixels;
     private int _pixelsWidth;
     private int _pixelsHeight;
+
+    // The scope sync thread only: the frame's copy, and the receiver's `onFrame` looked up once.
+    private sbyte[] _framePixels = Array.Empty<sbyte>();
+    private AndroidJavaObject? _onFrameReceiver;
+    private IntPtr _onFrame;
+    private readonly jvalue[] _onFrameArgs = new jvalue[3];
 
     // Unity's main thread only.
     private RenderTexture? _screen;
@@ -177,7 +187,7 @@ internal sealed class UnityReplayRecorder
             {
                 if (!_recording)
                 {
-                    ReleaseTextures();
+                    ReleaseFrameBuffers();
                     continue;
                 }
 
@@ -206,7 +216,7 @@ internal sealed class UnityReplayRecorder
             }
         }
 
-        ReleaseTextures();
+        ReleaseFrameBuffers();
     }
 
     // The replay computes the frame config from the window size. It doesn't send one to a recorder of its own.
@@ -298,7 +308,7 @@ internal sealed class UnityReplayRecorder
 
     private bool IsCaptureDue()
     {
-        if (!_resumed || _readbackPending || _config is not { } config)
+        if (!_resumed || _readbackPending || _frameQueued || _config is not { } config)
         {
             return false;
         }
@@ -326,7 +336,7 @@ internal sealed class UnityReplayRecorder
             return;
         }
 
-        EnsureTextures(config);
+        EnsureFrameBuffers(config);
 
         var previous = RenderTexture.active;
         try
@@ -340,10 +350,11 @@ internal sealed class UnityReplayRecorder
         }
 
         _readbackPending = true;
-        AsyncGPUReadback.Request(_frame, 0, OnReadback);
+        AsyncGPUReadback.RequestIntoNativeArray(ref _pixels, _frame, 0, OnReadback);
     }
 
-    private void EnsureTextures(FrameConfig config)
+    // Runs with no readback pending and no frame queued, so nothing else uses the textures or the pixels.
+    private void EnsureFrameBuffers(FrameConfig config)
     {
         if (_screen is null || _screen.width != Screen.width || _screen.height != Screen.height)
         {
@@ -362,6 +373,16 @@ internal sealed class UnityReplayRecorder
             _frame = new RenderTexture(config.Width, config.Height, 0, format);
             _frame.Create();
         }
+
+        var length = config.Width * config.Height * 4;
+        if (!_pixels.IsCreated || _pixels.Length != length)
+        {
+            lock (_pixelsLock)
+            {
+                FreePixels();
+                _pixels = new NativeArray<sbyte>(length, Allocator.Persistent, NativeArrayOptions.UninitializedMemory);
+            }
+        }
     }
 
     private void OnReadback(AsyncGPUReadbackRequest readback)
@@ -369,10 +390,10 @@ internal sealed class UnityReplayRecorder
         _readbackPending = false;
         try
         {
-            // Run has already ended and left the textures to the readback that was still reading them.
+            // Run has already ended and left the frame buffers to the readback that was still using them.
             if (_closed)
             {
-                ReleaseTextures();
+                ReleaseFrameBuffers();
                 return;
             }
 
@@ -389,27 +410,15 @@ internal sealed class UnityReplayRecorder
                 return;
             }
 
+            // The pixels were allocated for the frame texture, which has the readback's size.
             var width = config.Width;
             var height = config.Height;
-            var pixels = readback.GetData<sbyte>();
-            if (readback.width != width || readback.height != height || pixels.Length != width * height * 4)
+            if (readback.width != width || readback.height != height)
             {
                 Drop("its size doesn't match the replay's");
                 return;
             }
 
-            if (_frameQueued)
-            {
-                Drop("the previous frame is still being handed over");
-                return;
-            }
-
-            if (_pixels.Length != pixels.Length)
-            {
-                _pixels = new sbyte[pixels.Length];
-            }
-
-            pixels.CopyTo(_pixels);
             _pixelsWidth = width;
             _pixelsHeight = height;
             _frameQueued = true;
@@ -421,16 +430,34 @@ internal sealed class UnityReplayRecorder
         }
     }
 
-    // On the scope sync thread, attached to the JVM: copying a frame into Java takes milliseconds, too long for Unity's
-    // main thread.
+    // On the scope sync thread, attached to the JVM: copying a frame out of Unity's memory and into Java takes
+    // milliseconds, too long for Unity's main thread.
     private void HandOverFrame()
     {
         try
         {
-            if (!_closed)
+            if (_closed || _frames is not { } frames)
             {
-                PushFrame(_pixels, _pixelsWidth, _pixelsHeight);
+                return;
             }
+
+            lock (_pixelsLock)
+            {
+                // Unity's main thread frees the pixels when the recorder stops or closes, even with a frame queued.
+                if (!_pixels.IsCreated)
+                {
+                    return;
+                }
+
+                if (_framePixels.Length != _pixels.Length)
+                {
+                    _framePixels = new sbyte[_pixels.Length];
+                }
+
+                _pixels.CopyTo(_framePixels);
+            }
+
+            PushFrame(frames, _framePixels, _pixelsWidth, _pixelsHeight);
         }
         catch (Exception e)
         {
@@ -443,17 +470,81 @@ internal sealed class UnityReplayRecorder
     }
 
     // The replay takes the frame's time here and copies the pixels into its bitmap on its own thread. It drops a frame
-    // that arrives after it paused. Unity copies the array into a new Java one, which the replay keeps.
-    private void PushFrame(sbyte[] pixels, int width, int height) => _frames?.Call("onFrame", pixels, width, height);
+    // that arrives after it paused. Unity copies the array into a new Java one, which the replay keeps; the local
+    // reference to it is ours. `onFrame` is called through JNI directly, as `AndroidJavaObject.Call` looks the method
+    // up on each call.
+    private void PushFrame(AndroidJavaObject frames, sbyte[] pixels, int width, int height)
+    {
+        var receiver = frames.GetRawObject();
+        if (!ReferenceEquals(frames, _onFrameReceiver))
+        {
+            // From the receiver's own class: on a thread Unity attached, `FindClass` doesn't see the app's classes.
+            var receiverClass = AndroidJNI.GetObjectClass(receiver);
+            try
+            {
+                _onFrame = AndroidJNI.GetMethodID(receiverClass, "onFrame", "([BII)V");
+            }
+            finally
+            {
+                AndroidJNI.DeleteLocalRef(receiverClass);
+            }
+
+            ThrowPendingJavaException("looking up onFrame");
+            _onFrameReceiver = frames;
+        }
+
+        var array = AndroidJNI.ToSByteArray(pixels);
+        try
+        {
+            _onFrameArgs[0].l = array;
+            _onFrameArgs[1].i = width;
+            _onFrameArgs[2].i = height;
+            AndroidJNI.CallVoidMethod(receiver, _onFrame, _onFrameArgs);
+            ThrowPendingJavaException("onFrame");
+        }
+        finally
+        {
+            _onFrameArgs[0].l = IntPtr.Zero;
+            AndroidJNI.DeleteLocalRef(array);
+        }
+    }
+
+    // Raw JNI calls leave a Java exception pending, unlike `AndroidJavaObject`, which throws it.
+    private static void ThrowPendingJavaException(string call)
+    {
+        var exception = AndroidJNI.ExceptionOccurred();
+        if (exception == IntPtr.Zero)
+        {
+            return;
+        }
+
+        AndroidJNI.ExceptionClear();
+        string message;
+        try
+        {
+            var exceptionClass = AndroidJNI.GetObjectClass(exception);
+            var toString = AndroidJNI.GetMethodID(exceptionClass, "toString", "()Ljava/lang/String;");
+            AndroidJNI.DeleteLocalRef(exceptionClass);
+            message = AndroidJNI.CallStringMethod(exception, toString, Array.Empty<jvalue>());
+            // In case `toString` threw too.
+            AndroidJNI.ExceptionClear();
+        }
+        finally
+        {
+            AndroidJNI.DeleteLocalRef(exception);
+        }
+
+        throw new InvalidOperationException($"Java threw in {call}: {message}");
+    }
 
     private void Drop(string reason)
     {
         _logger?.LogDebug("Session replay dropped a frame: {0}.", reason);
     }
 
-    private void ReleaseTextures()
+    private void ReleaseFrameBuffers()
     {
-        // A pending readback still reads the frame texture.
+        // A pending readback still reads the frame texture and writes the pixels.
         if (_readbackPending)
         {
             return;
@@ -461,6 +552,23 @@ internal sealed class UnityReplayRecorder
 
         ReleaseTexture(ref _screen);
         ReleaseTexture(ref _frame);
+        if (_pixels.IsCreated)
+        {
+            lock (_pixelsLock)
+            {
+                FreePixels();
+            }
+        }
+    }
+
+    private void FreePixels()
+    {
+        if (_pixels.IsCreated)
+        {
+            _pixels.Dispose();
+        }
+
+        _pixels = default;
     }
 
     private static void ReleaseTexture(ref RenderTexture? texture)

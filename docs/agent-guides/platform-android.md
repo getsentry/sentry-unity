@@ -59,10 +59,18 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
     sentry-java scales recorded touches, which are in window pixels, by that config.
   - At the config's frame rate, Unity's main thread captures the screen at end of frame,
     blits it top-down into an RGBA render texture at the recording size (`SentryScreenshot.BlitScreen`)
-    and reads it back with `AsyncGPUReadback`.
-  - `SentryJava`'s scope sync thread, attached to the JVM, hands each frame's RGBA bytes to `onFrame`:
-    one JNI call that copies them into a new Java array, which sentry-java keeps.
-    sentry-java copies them into its bitmap on its own executor. At most one frame waits; a newer one is dropped.
+    and reads it back with `AsyncGPUReadback.RequestIntoNativeArray` into one persistent `NativeArray`.
+    The readback callback only checks the frame and queues it.
+  - `SentryJava`'s scope sync thread, attached to the JVM, copies the frame out of the `NativeArray`
+    and hands its RGBA bytes to `onFrame`. That's one JNI call through a method ID looked up once on the
+    receiver's class, since `FindClass` doesn't see the app's classes on that thread.
+    Unity copies the bytes into a new Java array, which sentry-java keeps; the recorder deletes its local ref.
+    sentry-java copies them into its bitmap on its own executor.
+  - At most one frame waits: no capture starts while a readback is pending or a frame is queued,
+    so the readback never writes the pixels being copied.
+  - Unity's main thread allocates and frees the `NativeArray`, under a lock the copy also takes,
+    so stopping or closing frees it even with a frame queued. It's never freed during a readback.
+    In the Editor, the safety checks block any access, from any thread, until the readback completes.
   - A started recorder captures until it's paused: sentry-java only resumes a paused one.
 - `proguard-sentry-unity.pro` keeps the replay classes Unity reaches through JNI and proxies:
   a proxy's interface and the methods Unity calls by name must keep their names in minified builds.
