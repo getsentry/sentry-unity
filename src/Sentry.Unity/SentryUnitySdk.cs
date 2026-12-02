@@ -96,7 +96,7 @@ internal class SentryUnitySdk
         }
     }
 
-    public SentrySdk.CrashedLastRun CrashedLastRun()
+    public CrashedLastRun GetLastRunState()
     {
         if (_options.CrashedLastRun is null)
         {
@@ -111,52 +111,48 @@ internal class SentryUnitySdk
                                   "This might be due to a missing or disabled native integration.");
             }
 
-            return SentrySdk.CrashedLastRun.Unknown;
+            return CrashedLastRun.Unknown;
         }
 
         return _options.CrashedLastRun.Invoke()
-            ? SentrySdk.CrashedLastRun.Crashed
-            : SentrySdk.CrashedLastRun.DidNotCrash;
+            ? CrashedLastRun.Crashed
+            : CrashedLastRun.DidNotCrash;
     }
 
-    public SentryId CaptureFeedback(string message, string? email, string? name, bool addScreenshot)
+    // Takes the screenshot right away, so feedback sent after the end of a frame shows the whole frame
+    public SentryHint? AddFeedbackScreenshot(SentryHint? hint)
     {
-        if (string.IsNullOrWhiteSpace(message))
-        {
-            _options.LogError("To submit a feedback, you must provide a message.");
-            return SentryId.Empty;
-        }
+        Texture2D? screenshot = null;
 
-        SentryHint? hint = null;
-        if (addScreenshot)
+        try
         {
-            Texture2D? screenshot = null;
+            screenshot = SentryScreenshot.CreateNewScreenshotTexture2D(_options);
+            var screenshotBytes = screenshot.EncodeToJPG(_options.ScreenshotCompression);
 
-            try
+            if (screenshotBytes.Length > 0)
             {
-                screenshot = SentryScreenshot.CreateNewScreenshotTexture2D(_options);
-                var screenshotBytes = screenshot.EncodeToJPG(_options.ScreenshotCompression);
-
-                if (screenshotBytes.Length > 0)
-                {
-                    hint = SentryHint.WithAttachments(
-                        new SentryAttachment(
-                            AttachmentType.Default,
-                            new ByteAttachmentContent(screenshotBytes),
-                            "screenshot.jpg",
-                            "image/jpeg"));
-                }
+                hint ??= new SentryHint();
+                hint.Attachments.Add(
+                    new SentryAttachment(
+                        AttachmentType.Default,
+                        new ByteAttachmentContent(screenshotBytes),
+                        "screenshot.jpg",
+                        "image/jpeg"));
             }
-            finally
+        }
+        catch (Exception e)
+        {
+            _options.LogError(e, "Failed to capture the screenshot. Sending the feedback without it.");
+        }
+        finally
+        {
+            if (screenshot)
             {
-                if (screenshot)
-                {
-                    UnityEngine.Object.Destroy(screenshot);
-                }
+                UnityEngine.Object.Destroy(screenshot);
             }
         }
 
-        return Sentry.SentrySdk.CurrentHub.CaptureFeedback(message, email, name, hint: hint);
+        return hint;
     }
 
     internal static void SetUpWindowsPlayerCaching(SentryUnitySdk unitySdk, SentryUnityOptions options)

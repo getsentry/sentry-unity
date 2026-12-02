@@ -385,25 +385,6 @@ public static partial class SentrySdk
         => Sentry.SentrySdk.CaptureFeedback(feedback, out result, scope, hint);
 
     /// <summary>
-    /// Captures feedback from the user.
-    /// </summary>
-    /// <param name="message">The feedback message.</param>
-    /// <param name="contactEmail">The contact email of the user submitting the feedback.</param>
-    /// <param name="name">The name of the user submitting the feedback.</param>
-    /// <param name="replayId">The ID of the replay associated with the feedback.</param>
-    /// <param name="url">The URL of the page or screen the feedback relates to.</param>
-    /// <param name="associatedEventId">The ID of the event the feedback is associated with.</param>
-    /// <param name="scope">The scope to apply to the feedback.</param>
-    /// <param name="hint">An optional hint providing high-level context for the source of the event.</param>
-    /// <returns>The Id of the captured feedback. Returns <see cref="SentryId.Empty"/> when capture failed.</returns>
-    [DebuggerStepThrough]
-    public static SentryId CaptureFeedback(string message, string? contactEmail = null, string? name = null,
-        string? replayId = null, string? url = null, SentryId? associatedEventId = null, Scope? scope = null,
-        SentryHint? hint = null)
-        => Sentry.SentrySdk.CaptureFeedback(new SentryFeedback(message, contactEmail, name, replayId, url, associatedEventId),
-            scope, hint);
-
-    /// <summary>
     /// Captures a transaction.
     /// </summary>
     /// <remarks>
