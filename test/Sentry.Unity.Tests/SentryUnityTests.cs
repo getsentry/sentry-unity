@@ -143,6 +143,22 @@ public class SentryUnitySelfInitializationTests
     }
 
     [Test]
+    public void Init_AfterSdkClosedOnQuit_InitializesAgain()
+    {
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+        var closedHub = Sentry.SentrySdk.CurrentHub;
+
+        // Quitting closes the hub but keeps the Unity SDK, as when the Editor leaves play mode with domain reload off.
+        Sentry.SentrySdk.Close();
+        Assert.IsFalse(SentrySdk.IsEnabled);
+
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+
+        Assert.IsTrue(SentrySdk.IsEnabled);
+        Assert.AreNotSame(closedHub, Sentry.SentrySdk.CurrentHub);
+    }
+
+    [Test]
     public void GetLastRunState_WithoutInit_ReturnsUnknown()
     {
         // Make sure SDK is closed
