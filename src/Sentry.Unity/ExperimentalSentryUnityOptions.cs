@@ -14,8 +14,9 @@ public class ExperimentalSentryUnityOptions
     /// Selects the native backend to use on macOS. Defaults to <see cref="Sentry.Unity.MacosBackend.Cocoa"/>,
     /// which requires IL2CPP. Use <see cref="Sentry.Unity.MacosBackend.Native"/> for the out-of-process
     /// sentry-native backend, which uploads crashes immediately and supports both IL2CPP and Mono.
-    /// When set to <see cref="Sentry.Unity.MacosBackend.Native"/>, <c>ShutdownTimeout</c> is raised to
-    /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// When set to <see cref="Sentry.Unity.MacosBackend.Native"/>, the default <c>ShutdownTimeout</c> of
+    /// 2 seconds is raised to 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// A <c>ShutdownTimeout</c> you set yourself is kept.
     /// </summary>
     [field: SerializeField] public MacosBackend MacosBackend { get; set; } = MacosBackend.Cocoa;
 
@@ -24,8 +25,9 @@ public class ExperimentalSentryUnityOptions
     /// which ships <c>crashpad_handler.exe</c> as the out-of-process handler. Use
     /// <see cref="Sentry.Unity.WindowsBackend.Native"/> for sentry-native's new out-of-process <c>sentry-crash.exe</c>
     /// daemon, which uploads crashes immediately.
-    /// When set to <see cref="Sentry.Unity.WindowsBackend.Native"/>, <c>ShutdownTimeout</c> is raised to
-    /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// When set to <see cref="Sentry.Unity.WindowsBackend.Native"/>, the default <c>ShutdownTimeout</c> of
+    /// 2 seconds is raised to 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// A <c>ShutdownTimeout</c> you set yourself is kept.
     /// </summary>
     [field: SerializeField] public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Crashpad;
 
@@ -34,8 +36,9 @@ public class ExperimentalSentryUnityOptions
     /// the in-process handler that uploads crashes on the next launch. Use
     /// <see cref="Sentry.Unity.LinuxBackend.Native"/> for sentry-native's new out-of-process <c>sentry-crash</c>
     /// daemon, which uploads crashes immediately.
-    /// When set to <see cref="Sentry.Unity.LinuxBackend.Native"/>, <c>ShutdownTimeout</c> is raised to
-    /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// When set to <see cref="Sentry.Unity.LinuxBackend.Native"/>, the default <c>ShutdownTimeout</c> of
+    /// 2 seconds is raised to 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// A <c>ShutdownTimeout</c> you set yourself is kept.
     /// </summary>
     [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Breakpad;
 

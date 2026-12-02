@@ -385,23 +385,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             OptionsConfiguration.Configure(options);
         }
 
-        // The macOS / Windows / Linux Native backends hand crash uploads to an out-of-process handler that gets
-        // killed when the player exits. Enforce a floor so the handler has time to flush.
-        if (options.Experimental.MacosBackend == MacosBackend.Native
-            || options.Experimental.WindowsBackend == WindowsBackend.Native
-            || options.Experimental.LinuxBackend == LinuxBackend.Native)
-        {
-            var minimum = TimeSpan.FromSeconds(10);
-            if (options.ShutdownTimeout < minimum)
-            {
-                options.LogInfo(
-                    "Native backend: raising ShutdownTimeout from {0}ms to the {1}ms floor.",
-                    (int)options.ShutdownTimeout.TotalMilliseconds,
-                    (int)minimum.TotalMilliseconds);
-                options.ShutdownTimeout = minimum;
-            }
-        }
-
         if (EnableErrorEventThrottling && options.Throttler is null)
         {
             options.Throttler = new ErrorEventThrottler(TimeSpan.FromMilliseconds(ThrottleDedupeWindow));
@@ -410,6 +393,32 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // We need to set up logging here because the configure callback might have changed the debug options.
         // Without setting up here we might miss out on logs between option-loading (now) and Init - i.e. native configuration
         options.SetupUnityLogging();
+
+        // The macOS / Windows / Linux Native backends hand crash uploads to an out-of-process handler that gets
+        // killed when the player exits. Raise the untouched default so the handler has time to flush, and keep a
+        // value the user chose.
+        if (options.Experimental.MacosBackend == MacosBackend.Native
+            || options.Experimental.WindowsBackend == WindowsBackend.Native
+            || options.Experimental.LinuxBackend == LinuxBackend.Native)
+        {
+            var recommended = TimeSpan.FromSeconds(10);
+            var defaultTimeout = TimeSpan.FromSeconds(2);
+            if (options.ShutdownTimeout == defaultTimeout)
+            {
+                options.LogInfo(
+                    "Native backend: raising the default ShutdownTimeout from {0}ms to {1}ms.",
+                    (int)defaultTimeout.TotalMilliseconds,
+                    (int)recommended.TotalMilliseconds);
+                options.ShutdownTimeout = recommended;
+            }
+            else if (options.ShutdownTimeout < recommended)
+            {
+                options.LogWarning(
+                    "Native backend: ShutdownTimeout of {0}ms is below the recommended {1}ms. Crash reports may not finish uploading before the player exits.",
+                    (int)options.ShutdownTimeout.TotalMilliseconds,
+                    (int)recommended.TotalMilliseconds);
+            }
+        }
 
         // ExceptionFilters are added by default to the options.
         HandleExceptionFilter(options);
