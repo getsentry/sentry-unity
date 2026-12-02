@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Debug = UnityEngine.Debug;
 using Sentry.Extensibility;
@@ -10,6 +11,7 @@ using Sentry.Unity.Integrations;
 using Sentry.Unity.Tests.SharedClasses;
 using Sentry.Unity.Tests.Stubs;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Sentry.Unity.Tests;
 
@@ -140,6 +142,15 @@ public class SentryUnitySelfInitializationTests
         Assert.IsTrue(testLogger.Logs.Any(log =>
             log.logLevel == SentryLevel.Warning &&
             log.message.Contains("The SDK has already been initialized.")));
+    }
+
+    [Test]
+    public void Init_SecondCallWithNewDebugOptions_LogsWarning()
+    {
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+
+        LogAssert.Expect(LogType.Warning, new Regex("The SDK has already been initialized"));
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn, Debug = true });
     }
 
     [Test]

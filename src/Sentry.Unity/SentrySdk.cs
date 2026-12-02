@@ -35,6 +35,8 @@ public static partial class SentrySdk
         // domain reload off in the Editor the next play session must initialize again.
         if (UnitySdk is not null && Sentry.SentrySdk.IsEnabled)
         {
+            // Options built in code have no logger yet: set it up so the warning shows with Debug on.
+            options.SetupUnityLogging();
             options.LogWarning("The SDK has already been initialized. Skipping initialization.");
             return;
         }
