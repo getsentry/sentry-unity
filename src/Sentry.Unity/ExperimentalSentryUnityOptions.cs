@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Sentry.Unity;
 
@@ -38,4 +39,17 @@ public class ExperimentalSentryUnityOptions
     /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
     /// </summary>
     [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Breakpad;
+
+    // Reads the experimental native app hang tracking switch that options assets saved before carry. The options asset
+    // turns App Hang Tracking on once on load when it was on.
+    [SerializeField]
+    [FormerlySerializedAs("<EnableNativeAppHangTracking>k__BackingField")]
+    private bool _legacyNativeAppHangTracking;
+
+    internal bool TakeLegacyNativeAppHangTracking()
+    {
+        var enabled = _legacyNativeAppHangTracking;
+        _legacyNativeAppHangTracking = false;
+        return enabled;
+    }
 }

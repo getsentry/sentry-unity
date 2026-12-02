@@ -33,6 +33,16 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool EnableErrorEventThrottling { get; set; } = false;
     [field: SerializeField] public int ThrottleDedupeWindow { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
 
+    // Read the log debouncing settings that options assets saved before carry. When debouncing was on, error event
+    // throttling is turned on once on load, with the debounce time for errors as its dedupe window.
+    [SerializeField]
+    [FormerlySerializedAs("<EnableLogDebouncing>k__BackingField")]
+    private bool _legacyLogDebouncing;
+
+    [SerializeField]
+    [FormerlySerializedAs("<DebounceTimeError>k__BackingField")]
+    private int _legacyDebounceTimeError = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
+
     [field: SerializeField] public double TracesSampleRate { get; set; } = 0;
     [field: SerializeField] public bool AutoStartupTraces { get; set; } = true;
     [field: SerializeField] public bool AutoSceneLoadTraces { get; set; } = true;
@@ -129,6 +139,16 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public int ShutdownTimeout { get; set; } = 2000;
     [field: SerializeField] public int MaxQueueItems { get; set; } = 30;
 
+    // Read the C# ANR watchdog settings that options assets saved before carry. When the watchdog was on, App Hang
+    // Tracking is turned on once on load, with the watchdog's timeout when App Hang Tracking was off.
+    [SerializeField]
+    [FormerlySerializedAs("<AnrDetectionEnabled>k__BackingField")]
+    private bool _legacyAnrWatchdog;
+
+    [SerializeField]
+    [FormerlySerializedAs("<AnrTimeout>k__BackingField")]
+    private int _legacyAnrTimeout = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
+
     [field: SerializeField] public bool EnableAppHangTracking { get; set; } = false;
     [field: SerializeField] public int AppHangTimeout { get; set; } = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
 
@@ -161,6 +181,11 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool DebugOnlyInEditor { get; set; } = true;
     [field: SerializeField] public SentryLevel DiagnosticLevel { get; set; } = SentryLevel.Warning;
 
+    // Set when loading changed the options; the Editor saves the asset once and logs the notes. Nothing is logged
+    // here: this runs while the asset loads, off the main thread at times, and in players too.
+    [NonSerialized] private bool _migratedOnLoad;
+    [NonSerialized] private List<string>? _migrationNotes;
+
     void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
     void ISerializationCallbackReceiver.OnAfterDeserialize()
@@ -169,7 +194,26 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // breadcrumbs.
         MigrateStructuredLogToggles();
         MigrateBreadcrumbToggles();
+        MigrateLogDebouncing();
+        // The experimental switch settles first: App Hang Tracking it turns on counts as already on for the watchdog.
+        MigrateNativeAppHangTracking();
+        MigrateAnrWatchdog();
     }
+
+    /// <summary>
+    /// Whether loading this asset changed options saved in an older format, with a note for each change the user
+    /// should hear about. Each change is reported once.
+    /// </summary>
+    internal bool TakeLoadMigration(out IReadOnlyList<string> notes)
+    {
+        var migrated = _migratedOnLoad;
+        notes = _migrationNotes ?? (IReadOnlyList<string>)Array.Empty<string>();
+        _migratedOnLoad = false;
+        _migrationNotes = null;
+        return migrated;
+    }
+
+    private void AddMigrationNote(string note) => (_migrationNotes ??= new List<string>()).Add(note);
 
     internal void MigrateStructuredLogToggles()
     {
@@ -177,6 +221,8 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         {
             return;
         }
+
+        _migratedOnLoad = true;
 
         StructuredLogOnDebugLog = false;
         StructuredLogOnDebugLogWarning = false;
@@ -193,11 +239,67 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             return;
         }
 
+        _migratedOnLoad = true;
+
         BreadcrumbsForLogs &= !StructuredLogOnDebugLog;
         BreadcrumbsForWarnings &= !StructuredLogOnDebugLogWarning;
         BreadcrumbsForAsserts &= !StructuredLogOnDebugLogAssertion;
         BreadcrumbsForErrors &= !StructuredLogOnDebugLogError;
         _breadcrumbTogglesMigrated = true;
+    }
+
+    internal void MigrateLogDebouncing()
+    {
+        if (!_legacyLogDebouncing)
+        {
+            return;
+        }
+
+        _legacyLogDebouncing = false;
+        _migratedOnLoad = true;
+        if (EnableErrorEventThrottling)
+        {
+            AddMigrationNote("Log debouncing was removed. Error Event Throttling was already on and keeps its " +
+                             $"{ThrottleDedupeWindow} ms dedupe window.");
+            return;
+        }
+
+        EnableErrorEventThrottling = true;
+        ThrottleDedupeWindow = _legacyDebounceTimeError;
+        AddMigrationNote("Log debouncing was removed. It was on, so Error Event Throttling is now on, with the " +
+                         $"debounce time for errors as its dedupe window ({ThrottleDedupeWindow} ms). It throttles " +
+                         "repeated error events only: warnings and logs are no longer debounced.");
+    }
+
+    internal void MigrateNativeAppHangTracking()
+    {
+        if (Experimental.TakeLegacyNativeAppHangTracking())
+        {
+            EnableAppHangTracking = true;
+            _migratedOnLoad = true;
+        }
+    }
+
+    internal void MigrateAnrWatchdog()
+    {
+        if (!_legacyAnrWatchdog)
+        {
+            return;
+        }
+
+        _legacyAnrWatchdog = false;
+        _migratedOnLoad = true;
+        if (EnableAppHangTracking)
+        {
+            AddMigrationNote("The C# ANR watchdog was removed. App Hang Tracking was already on and keeps its " +
+                             $"{AppHangTimeout} ms timeout.");
+            return;
+        }
+
+        EnableAppHangTracking = true;
+        AppHangTimeout = _legacyAnrTimeout;
+        AddMigrationNote("The C# ANR watchdog was removed. It was on, so App Hang Tracking is now on, with the " +
+                         $"watchdog's timeout ({AppHangTimeout} ms).");
     }
 
     /// <summary>
