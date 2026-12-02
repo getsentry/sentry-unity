@@ -18,9 +18,9 @@ namespace Sentry.Unity.Editor.Native;
 [InitializeOnLoad]
 internal static class MacOSNativePlugins
 {
-    internal const string CocoaLibrary = "Sentry/Sentry.dylib";
-    internal const string NativeLibrary = "SentryNative/libsentry-native.dylib";
-    internal const string CrashBundle = "SentryNative/SentryCrash.bundle";
+    internal const string CocoaLibrary = "Sentry.dylib";
+    internal const string NativeLibrary = "libsentry-native.dylib";
+    internal const string CrashBundle = "SentryCrash.bundle";
     internal const string CrashExecutable = CrashBundle + "/Contents/MacOS/sentry-crash";
 
     private const string PluginsFolder = "/Plugins/macOS/";
@@ -106,15 +106,15 @@ internal static class MacOSNativePlugins
         _ => Array.Empty<string>()
     };
 
-    internal static string MissingFileMessage(MacosBackend backend, string path, bool isDevPackage)
-    {
-        var restore = isDevPackage
-            ? $"Run 'dotnet msbuild /t:{(backend == MacosBackend.Native ? "BuildMacOSNativeSDK" : "BuildCocoaSDK")} src/Sentry.Unity' " +
-              "(or 'dotnet msbuild /t:DownloadNativeSDKs src/Sentry.Unity') to populate it"
-            : "Reinstall the Sentry package";
-        return $"Sentry's macOS {backend} backend file is missing: {path}\n" +
-               $"{restore}, or turn off macOS native support in the Sentry options.";
-    }
+    private const string IncompletePackageAdvice =
+        "The Sentry package looks incomplete or damaged. Reinstall the Sentry package, " +
+        "or turn off macOS native support in the Sentry options.";
+
+    internal static string MissingFileMessage(string path) =>
+        $"Sentry's macOS native support needs '{path}', which is missing. {IncompletePackageAdvice}";
+
+    internal static string MissingPluginMessage(string assetPath) =>
+        $"Sentry's macOS plugin '{assetPath}' wasn't found. {IncompletePackageAdvice}";
 
     internal static bool ShouldIncludeInBuild(string assetPath, SentryUnityOptions? options)
     {
@@ -203,9 +203,7 @@ internal class MacOSNativePluginsBuildProcess : IPreprocessBuildWithReport, IPos
         MacOSNativePlugins.SetBuildOptions(options);
         foreach (var assetPath in MacOSNativePlugins.Register(logger))
         {
-            // The plugin may still be in the project somewhere else, and then it ships whatever the backend.
-            logger.LogWarning("Sentry found no macOS plugin at '{0}', so it can't leave it out of the build " +
-                              "when its backend isn't selected.", assetPath);
+            logger.LogWarning(MacOSNativePlugins.MissingPluginMessage(assetPath));
         }
 
         var backend = MacOSNativePlugins.SelectedBackend(options);
@@ -214,8 +212,7 @@ internal class MacOSNativePluginsBuildProcess : IPreprocessBuildWithReport, IPos
             var path = Path.GetFullPath(MacOSNativePlugins.PackagePath(file));
             if (!File.Exists(path))
             {
-                throw new BuildFailedException(
-                    MacOSNativePlugins.MissingFileMessage(backend!.Value, path, SentryPackageInfo.IsDevPackage));
+                throw new BuildFailedException(MacOSNativePlugins.MissingFileMessage(path));
             }
         }
 

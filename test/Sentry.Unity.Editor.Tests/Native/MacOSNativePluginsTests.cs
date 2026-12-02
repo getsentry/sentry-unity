@@ -10,9 +10,9 @@ namespace Sentry.Unity.Editor.Tests.Native;
 public class MacOSNativePluginsTests
 {
     private const string Root = "Packages/io.sentry.unity/Plugins/macOS/";
-    private const string CocoaLibrary = Root + "Sentry/Sentry.dylib";
-    private const string NativeLibrary = Root + "SentryNative/libsentry-native.dylib";
-    private const string CrashBundle = Root + "SentryNative/SentryCrash.bundle";
+    private const string CocoaLibrary = Root + "Sentry.dylib";
+    private const string NativeLibrary = Root + "libsentry-native.dylib";
+    private const string CrashBundle = Root + "SentryCrash.bundle";
 
     private static SentryUnityOptions Options(MacosBackend backend, bool nativeSupport = true, string? dsn = "https://key@sentry.io/1")
     {
@@ -59,7 +59,7 @@ public class MacOSNativePluginsTests
     }
 
     [TestCase("Packages/io.sentry.unity/Plugins/macOS/SentryNativeBridge.m")]
-    [TestCase("Assets/Plugins/macOS/Sentry.dylib")]
+    [TestCase("Assets/Plugins/Sentry.dylib")]
     [TestCase("Assets/Plugins/libsentry-native.dylib")]
     public void ShouldIncludeInBuild_UnrelatedPath_Includes(string assetPath)
     {
@@ -69,7 +69,7 @@ public class MacOSNativePluginsTests
     [Test]
     public void ShouldIncludeInBuild_DevPackagePath_MatchesBackend()
     {
-        var assetPath = "Packages/io.sentry.unity.dev/Plugins/macOS/SentryNative/SentryCrash.bundle";
+        var assetPath = "Packages/io.sentry.unity.dev/Plugins/macOS/SentryCrash.bundle";
 
         Assert.IsTrue(MacOSNativePlugins.ShouldIncludeInBuild(assetPath, Options(MacosBackend.Native)));
         Assert.IsFalse(MacOSNativePlugins.ShouldIncludeInBuild(assetPath, Options(MacosBackend.Cocoa)));
@@ -78,14 +78,14 @@ public class MacOSNativePluginsTests
     [Test]
     public void RequiredFiles_Cocoa_IsTheCocoaLibrary()
     {
-        CollectionAssert.AreEqual(new[] { "Sentry/Sentry.dylib" }, MacOSNativePlugins.RequiredFiles(MacosBackend.Cocoa));
+        CollectionAssert.AreEqual(new[] { "Sentry.dylib" }, MacOSNativePlugins.RequiredFiles(MacosBackend.Cocoa));
     }
 
     [Test]
     public void RequiredFiles_Native_AreTheLibraryAndTheCrashHandler()
     {
         CollectionAssert.AreEqual(
-            new[] { "SentryNative/libsentry-native.dylib", "SentryNative/SentryCrash.bundle/Contents/MacOS/sentry-crash" },
+            new[] { "libsentry-native.dylib", "SentryCrash.bundle/Contents/MacOS/sentry-crash" },
             MacOSNativePlugins.RequiredFiles(MacosBackend.Native));
     }
 
@@ -95,25 +95,14 @@ public class MacOSNativePluginsTests
         CollectionAssert.IsEmpty(MacOSNativePlugins.RequiredFiles(MacOSNativePlugins.SelectedBackend(Options(MacosBackend.Native, nativeSupport: false))));
     }
 
-    [TestCase(MacosBackend.Cocoa, "BuildCocoaSDK")]
-    [TestCase(MacosBackend.Native, "BuildMacOSNativeSDK")]
-    public void MissingFileMessage_DevPackage_NamesTheBuildTargets(MacosBackend backend, string target)
-    {
-        var message = MacOSNativePlugins.MissingFileMessage(backend, "/pkg/file", isDevPackage: true);
-
-        StringAssert.Contains("/pkg/file", message);
-        StringAssert.Contains($"dotnet msbuild /t:{target} src/Sentry.Unity", message);
-        StringAssert.Contains("dotnet msbuild /t:DownloadNativeSDKs src/Sentry.Unity", message);
-    }
-
     [Test]
-    public void MissingFileMessage_Package_SaysToReinstall()
+    public void MissingFileMessage_NamesTheFileAndTheWayOut()
     {
-        var message = MacOSNativePlugins.MissingFileMessage(MacosBackend.Cocoa, "/pkg/file", isDevPackage: false);
+        var message = MacOSNativePlugins.MissingFileMessage("/pkg/file");
 
         StringAssert.Contains("/pkg/file", message);
         StringAssert.Contains("Reinstall the Sentry package", message);
-        StringAssert.DoesNotContain("dotnet", message);
+        StringAssert.Contains("turn off macOS native support", message);
     }
 
     private static string[] StaleNames(SentryUnityOptions? options) =>

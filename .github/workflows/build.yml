@@ -160,7 +160,7 @@ jobs:
       # Artifact downloads don't keep the execute bit. The mode isn't part of the signature.
       - name: Make the macOS crash handler executable
         shell: bash
-        run: chmod +x package-dev/Plugins/macOS/SentryNative/SentryCrash.bundle/Contents/MacOS/sentry-crash
+        run: chmod +x package-dev/Plugins/macOS/SentryCrash.bundle/Contents/MacOS/sentry-crash
 
       - name: Build Sentry.Unity Solution
         run: docker exec unity dotnet build -c Release -v:d

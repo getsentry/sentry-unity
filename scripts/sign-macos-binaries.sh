@@ -42,7 +42,7 @@ rcodesign="$work/rcodesign"
 
 cd "$(dirname "$0")/../package-dev/Plugins/macOS"
 
-binaries=(Sentry/Sentry.dylib SentryNative/libsentry-native.dylib SentryNative/SentryCrash.bundle)
+binaries=(Sentry.dylib libsentry-native.dylib SentryCrash.bundle)
 for binary in "${binaries[@]}"; do
   "$rcodesign" sign --for-notarization \
     --p12-file "$work/certs.p12" --p12-password-file "$work/certs.password" \
@@ -51,7 +51,7 @@ done
 
 # rcodesign verifies Mach-O files only, so the bundle is checked through its executable.
 # The signature info lists every architecture slice.
-for binary in Sentry/Sentry.dylib SentryNative/libsentry-native.dylib SentryNative/SentryCrash.bundle/Contents/MacOS/sentry-crash; do
+for binary in Sentry.dylib libsentry-native.dylib SentryCrash.bundle/Contents/MacOS/sentry-crash; do
   "$rcodesign" verify "$binary"
   "$rcodesign" print-signature-info "$binary"
 done

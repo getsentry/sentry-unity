@@ -474,15 +474,15 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 AddPath(paths, Path.Combine(buildOutputDir, executableName), logger, required: true);
 
                 // Sentry dSYM from package
+                var macOSSymbolsDir = $"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/Symbols~";
                 if (options.Experimental.MacosBackend == MacosBackend.Native)
                 {
-                    var packageMacOSDir = $"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/SentryNative~";
-                    AddPath(paths, Path.GetFullPath($"{packageMacOSDir}/libsentry-native.dylib.dSYM"), logger);
-                    AddPath(paths, Path.GetFullPath($"{packageMacOSDir}/sentry-crash.dSYM"), logger);
+                    AddPath(paths, Path.GetFullPath($"{macOSSymbolsDir}/libsentry-native.dylib.dSYM"), logger);
+                    AddPath(paths, Path.GetFullPath($"{macOSSymbolsDir}/sentry-crash.dSYM"), logger);
                 }
                 else
                 {
-                    AddPath(paths, Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/Sentry~/Sentry.dylib.dSYM"), logger);
+                    AddPath(paths, Path.GetFullPath($"{macOSSymbolsDir}/Sentry.dylib.dSYM"), logger);
                 }
 
                 if (!isMono) // IL2CPP

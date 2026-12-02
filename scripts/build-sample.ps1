@@ -104,7 +104,8 @@ else {
         "--target", $Target,
         "--execute-method", "Editor.SampleBuilder.Build",
         "--output-path", $outputPath,
-        # Beside the build: written into a macOS .app, it would break the app's signature.
+        # Keeps the provenance file out of the build output: by default it lands in the root of a macOS .app,
+        # which then fails `codesign --verify`.
         "--provenance-path", (Join-Path $buildDirectory "unity-build.provenance.json")
     )
 

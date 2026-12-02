@@ -117,16 +117,14 @@ jobs:
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
-      # The macOS plugins' .meta files ship from the checkout; the artifacts leave them out so they can't overwrite them.
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ env.TARGET == 'Cocoa' }}
         with:
           name: ${{ env.TARGET }}-sdk
           path: |
             package-dev/Plugins/iOS/SentryObjC.xcframework~
-            package-dev/Plugins/macOS/Sentry
-            package-dev/Plugins/macOS/Sentry~
-            !package-dev/Plugins/**/*.meta
+            package-dev/Plugins/macOS/Sentry.dylib
+            package-dev/Plugins/macOS/Symbols~/Sentry.dylib.dSYM
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
@@ -135,9 +133,10 @@ jobs:
         with:
           name: ${{ env.TARGET }}-sdk
           path: |
-            package-dev/Plugins/macOS/SentryNative
-            package-dev/Plugins/macOS/SentryNative~
-            !package-dev/Plugins/**/*.meta
+            package-dev/Plugins/macOS/libsentry-native.dylib
+            package-dev/Plugins/macOS/SentryCrash.bundle
+            package-dev/Plugins/macOS/Symbols~/libsentry-native.dylib.dSYM
+            package-dev/Plugins/macOS/Symbols~/sentry-crash.dSYM
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
