@@ -109,7 +109,19 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool StructuredLogOnDebugLogError { get; set; } = false;
     [field: SerializeField] public bool StructuredLogOnDebugLogException { get; set; } = false;
 
-    [field: SerializeField] public bool AddBreadcrumbsWithStructuredLogs { get; set; } = false;
+    /// <summary>
+    /// Has no effect. The <c>BreadcrumbsFor*</c> options decide on their own which log types add breadcrumbs, whether
+    /// or not they are sent as structured logs.
+    /// </summary>
+    [Obsolete("Has no effect: the BreadcrumbsFor* options decide on their own which log types add breadcrumbs, whether or not they are sent as structured logs. This property will be removed in a future version.")]
+    public bool AddBreadcrumbsWithStructuredLogs { get => true; set { } }
+
+    // Reads the "Attach logs as breadcrumbs in addition to sending them as structured logs" switch that options assets
+    // saved before carry. When it was off, the breadcrumb toggle of each log type sent as a structured log is turned off
+    // once on load, so those log types keep adding no breadcrumbs.
+    [SerializeField]
+    [FormerlySerializedAs("<AddBreadcrumbsWithStructuredLogs>k__BackingField")]
+    private bool _breadcrumbTogglesMigrated = true;
 
     [field: SerializeField] public bool BreadcrumbsForLogs { get; set; } = true;
     [field: SerializeField] public bool BreadcrumbsForWarnings { get; set; } = true;
@@ -185,7 +197,13 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
 
     void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
-    void ISerializationCallbackReceiver.OnAfterDeserialize() => MigrateStructuredLogToggles();
+    void ISerializationCallbackReceiver.OnAfterDeserialize()
+    {
+        // The structured log toggles settle first: a log type that ends up not sent as a structured log keeps its
+        // breadcrumbs.
+        MigrateStructuredLogToggles();
+        MigrateBreadcrumbToggles();
+    }
 
     internal void MigrateStructuredLogToggles()
     {
@@ -200,6 +218,20 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         StructuredLogOnDebugLogError = false;
         StructuredLogOnDebugLogException = false;
         _structuredLogTogglesMigrated = true;
+    }
+
+    internal void MigrateBreadcrumbToggles()
+    {
+        if (_breadcrumbTogglesMigrated)
+        {
+            return;
+        }
+
+        BreadcrumbsForLogs &= !StructuredLogOnDebugLog;
+        BreadcrumbsForWarnings &= !StructuredLogOnDebugLogWarning;
+        BreadcrumbsForAsserts &= !StructuredLogOnDebugLogAssertion;
+        BreadcrumbsForErrors &= !StructuredLogOnDebugLogError;
+        _breadcrumbTogglesMigrated = true;
     }
 
     /// <summary>
@@ -300,8 +332,7 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
                 [LogType.Assert] = StructuredLogOnDebugLogAssertion,
                 [LogType.Error] = StructuredLogOnDebugLogError,
                 [LogType.Exception] = StructuredLogOnDebugLogException
-            },
-            AddBreadcrumbsWithStructuredLogs = AddBreadcrumbsWithStructuredLogs
+            }
         };
 
         options.Experimental.MacosBackend = Experimental.MacosBackend;

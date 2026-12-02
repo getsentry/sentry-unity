@@ -12,11 +12,11 @@ The .NET SDK update to 7.x removes or hides these APIs:
 - `SentryOptions.CrashedLastRun` is internal, and `ScopeObserver` and `EnableScopeSync` can only be set by subclasses of `SentryOptions`. The SDK sets them for its native integrations, and `SentrySdk.GetLastRunState()` tells whether the last run crashed. ([#5631](https://github.com/getsentry/sentry-dotnet/pull/5631), [#5930](https://github.com/getsentry/sentry-dotnet/pull/5930))
 - `SentryOptions.EnableLogs` is removed, and logs written through `SentrySdk.Logger` are always sent. Drop them by returning `null` from `options.SetBeforeSendLog`. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
 
-Structured logs work per log type, as in the Godot and Unreal SDKs:
+Structured logs are chosen per log type, with no master switch:
 
-- `SentryUnityOptions.EnableLogs` is obsolete and has no effect, and so is `ScriptableSentryUnityOptions.EnableStructuredLogging`. Choose which `Debug.Log` types are sent as structured logs with `CaptureStructuredLogsForLogType`, or with the toggles under "Automatically forward logs to Sentry for:" in the Logging tab. Code that set `options.EnableLogs = true` now sets `CaptureStructuredLogsForLogType` to `true` for the log types it wants. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
-- The Logging tab has no "Enable Structured Logging" switch. The toggles for `Debug.Log`, `Debug.LogWarning`, `Debug.LogAssertion`, `Debug.LogError` and `Debug.LogException`, and `CaptureStructuredLogsForLogType`, are off by default. Existing projects keep sending what they send: a project that had the switch off has all five toggles turned off when it loads, and a project that had it on keeps its toggles. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
-- Only a log type sent as a structured log needs "Attach logs as breadcrumbs in addition to sending them as structured logs" (`AddBreadcrumbsWithStructuredLogs`) to add breadcrumbs. Every other log type adds breadcrumbs as its Breadcrumbs toggle says, so a project that had the switch on now gets breadcrumbs for the log types it doesn't send as structured logs. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- `SentryUnityOptions.EnableLogs` is obsolete and has no effect, and so is `ScriptableSentryUnityOptions.EnableStructuredLogging`. Choose which `Debug.Log` types are sent as structured logs with `CaptureStructuredLogsForLogType`, or with the Structured Logs column of the "Debug.Log forwarding" matrix in the Logging tab. Code that set `options.EnableLogs = true` now sets `CaptureStructuredLogsForLogType` to `true` for the log types it wants. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- The Logging tab shows "Debug.Log forwarding" as one matrix: `Debug.Log`, `Debug.LogWarning`, `Debug.LogAssertion`, `Debug.LogError` and `Debug.LogException` as rows, and Breadcrumbs and Structured Logs as columns. It has no "Enable Structured Logging" switch. The Structured Logs column, and `CaptureStructuredLogsForLogType`, are off by default. Existing projects keep sending the structured logs they send: a project that had the switch off has all five Structured Logs toggles turned off when it loads, and a project that had it on keeps its toggles. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- `SentryUnityOptions.AddBreadcrumbsWithStructuredLogs` and `ScriptableSentryUnityOptions.AddBreadcrumbsWithStructuredLogs` are obsolete and have no effect, and the Logging tab has no "Attach logs as breadcrumbs in addition to sending them as structured logs" switch. `AddBreadcrumbsForLogType`, the Breadcrumbs column, alone decides which log types add breadcrumbs, whether or not they are sent as structured logs. A project that had the switch off has the Breadcrumbs cell of each log type it sends as a structured log turned off once when it loads, so those log types still add no breadcrumbs; the log types it doesn't send as structured logs now add breadcrumbs as their Breadcrumbs cell says. Code that sets `CaptureStructuredLogsForLogType` sets `AddBreadcrumbsForLogType` to `false` for the log types that shouldn't also add breadcrumbs. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 - When the Unity SDK initializes the native SDKs at runtime, which is the default for `AndroidNativeInitializationType` and `IosNativeInitializationType` and how it starts the macOS SDK, they have logs enabled, so logs that native code sends go to Sentry. With build-time initialization on Android or iOS, logs stay off in the native SDK, and when the app starts the native SDK itself, its own options decide. This starts no automatic capture of native log output. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 
 ### Features
@@ -26,7 +26,7 @@ Structured logs work per log type, as in the Godot and Unreal SDKs:
 
 ### Fixes
 
-- In Android builds with minification, the Unity SDK applies all of its options to the Android SDK at runtime initialization. The Android SDK has logs enabled, and its screenshots, automatic session tracking, activity lifecycle breadcrumbs and user interaction breadcrumbs and tracing are off, as without minification. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 
 ### Dependencies
 
@@ -36,9 +36,9 @@ Structured logs work per log type, as in the Godot and Unreal SDKs:
 - Bump Java SDK from v8.64.0 to v8.66.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-5-g2e865e68 ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2e865e68)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
 
 ## 4.13.0
 

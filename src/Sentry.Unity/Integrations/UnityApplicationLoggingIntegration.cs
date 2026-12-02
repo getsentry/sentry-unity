@@ -120,12 +120,6 @@ internal class UnityApplicationLoggingIntegration : ISdkIntegration
             return;
         }
 
-        // A log type sent as a structured log adds breadcrumbs only when opted in
-        if (!_options.AddBreadcrumbsWithStructuredLogs && IsSentAsStructuredLog(logType))
-        {
-            return;
-        }
-
         if (_options.Throttler is { } throttler && !throttler.ShouldCaptureBreadcrumb(message, logType))
         {
             _options.LogDebug("Breadcrumb throttled: ({0}): {1}", logType, message);
