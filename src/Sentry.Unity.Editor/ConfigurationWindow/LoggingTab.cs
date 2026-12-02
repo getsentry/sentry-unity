@@ -6,64 +6,36 @@ namespace Sentry.Unity.Editor.ConfigurationWindow;
 
 internal static class LoggingTab
 {
+    private const float MatrixColumnWidth = 110;
+    private const float ToggleSize = 16;
+
     internal static void Display(ScriptableSentryUnityOptions options)
     {
         {
-            GUILayout.Label("Automatically forward logs to Sentry for:", EditorStyles.boldLabel);
+            GUILayout.Label("Debug.Log forwarding", EditorStyles.boldLabel);
 
             EditorGUI.indentLevel++;
 
-            options.StructuredLogOnDebugLog = EditorGUILayout.Toggle(
-                new GUIContent("Debug.Log",
-                    "Whether the SDK should forward Debug.Log messages to Sentry structured logging"),
-                options.StructuredLogOnDebugLog);
-            options.StructuredLogOnDebugLogWarning = EditorGUILayout.Toggle(
-                new GUIContent("Debug.LogWarning",
-                    "Whether the SDK should forward Debug.LogWarning messages to Sentry structured logging"),
-                options.StructuredLogOnDebugLogWarning);
-            options.StructuredLogOnDebugLogAssertion = EditorGUILayout.Toggle(
-                new GUIContent("Debug.LogAssertion",
-                    "Whether the SDK should forward Debug.LogAssertion messages to Sentry structured logging"),
-                options.StructuredLogOnDebugLogAssertion);
-            options.StructuredLogOnDebugLogError = EditorGUILayout.Toggle(
-                new GUIContent("Debug.LogError",
-                    "Whether the SDK should forward Debug.LogError messages to Sentry structured logging"),
-                options.StructuredLogOnDebugLogError);
-            options.StructuredLogOnDebugLogException = EditorGUILayout.Toggle(
-                new GUIContent("Debug.LogException",
-                    "Whether the SDK should forward Debug.LogException messages to Sentry structured logging"),
-                options.StructuredLogOnDebugLogException);
+            MatrixHeader(
+                new GUIContent("Breadcrumbs",
+                    "Adds the message as a breadcrumb, attached to the events sent after it."),
+                new GUIContent("Structured Logs", "Sends the message to Sentry as a structured log."));
 
-            EditorGUI.indentLevel--;
-        }
-
-        EditorGUILayout.Space();
-        EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
-        EditorGUILayout.Space();
-
-        {
-            GUILayout.Label("Breadcrumbs", EditorStyles.boldLabel);
-
-            options.AddBreadcrumbsWithStructuredLogs = EditorGUILayout.Toggle(
-                new GUIContent("Attach logs as breadcrumbs in addition to sending them as structured logs",
-                    "Applies only to the log types forwarded to Sentry as structured logs above: they add " +
-                    "breadcrumbs only when this is on. Every other log type follows its own toggle below."),
-                options.AddBreadcrumbsWithStructuredLogs);
-
-            EditorGUI.indentLevel++;
-
-            options.BreadcrumbsForLogs = BreadcrumbToggle(options, options.StructuredLogOnDebugLog,
-                new GUIContent("Debug.Log", "Whether the SDK automatically adds breadcrumbs 'Debug.Log'."),
-                options.BreadcrumbsForLogs);
-            options.BreadcrumbsForWarnings = BreadcrumbToggle(options, options.StructuredLogOnDebugLogWarning,
-                new GUIContent("Debug.LogWarning", "Whether the SDK automatically adds breadcrumbs for 'Debug.LogWarning'."),
-                options.BreadcrumbsForWarnings);
-            options.BreadcrumbsForAsserts = BreadcrumbToggle(options, options.StructuredLogOnDebugLogAssertion,
-                new GUIContent("Debug.LogAssertion", "Whether the SDK automatically adds breadcrumbs for 'Debug.LogAssertion'."),
-                options.BreadcrumbsForAsserts);
-            options.BreadcrumbsForErrors = BreadcrumbToggle(options, options.StructuredLogOnDebugLogError,
-                new GUIContent("Debug.LogError", "Whether the SDK automatically adds breadcrumbs for 'Debug.LogError'."),
-                options.BreadcrumbsForErrors);
+            (options.BreadcrumbsForLogs, options.StructuredLogOnDebugLog) = MatrixRow(
+                new GUIContent("Debug.Log", "How the SDK forwards 'Debug.Log' messages to Sentry."),
+                options.BreadcrumbsForLogs, options.StructuredLogOnDebugLog);
+            (options.BreadcrumbsForWarnings, options.StructuredLogOnDebugLogWarning) = MatrixRow(
+                new GUIContent("Debug.LogWarning", "How the SDK forwards 'Debug.LogWarning' messages to Sentry."),
+                options.BreadcrumbsForWarnings, options.StructuredLogOnDebugLogWarning);
+            (options.BreadcrumbsForAsserts, options.StructuredLogOnDebugLogAssertion) = MatrixRow(
+                new GUIContent("Debug.LogAssertion", "How the SDK forwards 'Debug.LogAssertion' messages to Sentry."),
+                options.BreadcrumbsForAsserts, options.StructuredLogOnDebugLogAssertion);
+            (options.BreadcrumbsForErrors, options.StructuredLogOnDebugLogError) = MatrixRow(
+                new GUIContent("Debug.LogError", "How the SDK forwards 'Debug.LogError' messages to Sentry."),
+                options.BreadcrumbsForErrors, options.StructuredLogOnDebugLogError);
+            (_, options.StructuredLogOnDebugLogException) = MatrixRow(
+                new GUIContent("Debug.LogException", "How the SDK forwards 'Debug.LogException' messages to Sentry."),
+                null, options.StructuredLogOnDebugLogException);
 
             EditorGUILayout.Space();
 
@@ -178,14 +150,53 @@ internal static class LoggingTab
         }
     }
 
-    // A log type sent as a structured log adds breadcrumbs only with "Attach logs as breadcrumbs" on, so its
-    // breadcrumb toggle is greyed out while that is off.
-    private static bool BreadcrumbToggle(ScriptableSentryUnityOptions options, bool sentAsStructuredLog,
-        GUIContent label, bool value)
+    private static void MatrixHeader(GUIContent breadcrumbs, GUIContent structuredLogs)
     {
-        EditorGUI.BeginDisabledGroup(sentAsStructuredLog && !options.AddBreadcrumbsWithStructuredLogs);
-        value = EditorGUILayout.Toggle(label, value);
-        EditorGUI.EndDisabledGroup();
-        return value;
+        var (_, breadcrumbsColumn, structuredLogsColumn) = MatrixColumns();
+        var style = new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleCenter };
+        GUI.Label(breadcrumbsColumn, breadcrumbs, style);
+        GUI.Label(structuredLogsColumn, structuredLogs, style);
     }
+
+    // Draws one log type's row. Without a breadcrumbs value, the Breadcrumbs cell is shown ticked and disabled: the
+    // .NET SDK adds the breadcrumbs for exceptions when it captures them.
+    private static (bool breadcrumbs, bool structuredLog) MatrixRow(GUIContent label, bool? breadcrumbs,
+        bool structuredLog)
+    {
+        var (labelColumn, breadcrumbsColumn, structuredLogsColumn) = MatrixColumns();
+        EditorGUI.LabelField(labelColumn, label);
+
+        var indentLevel = EditorGUI.indentLevel;
+        EditorGUI.indentLevel = 0;
+
+        if (breadcrumbs is { } value)
+        {
+            breadcrumbs = EditorGUI.Toggle(Centered(breadcrumbsColumn), value);
+        }
+        else
+        {
+            EditorGUI.BeginDisabledGroup(true);
+            EditorGUI.Toggle(Centered(breadcrumbsColumn), true);
+            EditorGUI.EndDisabledGroup();
+            GUI.Label(breadcrumbsColumn, new GUIContent(string.Empty,
+                "Breadcrumbs for exceptions are added by the .NET SDK when it captures them."));
+        }
+
+        structuredLog = EditorGUI.Toggle(Centered(structuredLogsColumn), structuredLog);
+
+        EditorGUI.indentLevel = indentLevel;
+        return (breadcrumbs ?? false, structuredLog);
+    }
+
+    private static (Rect label, Rect breadcrumbs, Rect structuredLogs) MatrixColumns()
+    {
+        var row = EditorGUILayout.GetControlRect();
+        var label = new Rect(row.x, row.y, EditorGUIUtility.labelWidth, row.height);
+        var breadcrumbs = new Rect(label.xMax, row.y, MatrixColumnWidth, row.height);
+        var structuredLogs = new Rect(breadcrumbs.xMax, row.y, MatrixColumnWidth, row.height);
+        return (label, breadcrumbs, structuredLogs);
+    }
+
+    private static Rect Centered(Rect column)
+        => new(column.x + (column.width - ToggleSize) / 2, column.y, ToggleSize, column.height);
 }

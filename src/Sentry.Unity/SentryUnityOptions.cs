@@ -201,18 +201,18 @@ public sealed class SentryUnityOptions : SentryOptions
     /// Which Unity log types the SDK captures as structured logs. Every log type is off by default.
     /// </summary>
     /// <remarks>
-    /// A log type that is sent as a structured log adds a breadcrumb only when
-    /// <see cref="AddBreadcrumbsWithStructuredLogs"/> is on.
+    /// Whether a log type also adds breadcrumbs is up to <see cref="AddBreadcrumbsForLogType"/>, whether or not it is
+    /// sent as a structured log.
     /// </remarks>
     /// <seealso href="https://develop.sentry.dev/sdk/telemetry/logs/"/>
     public Dictionary<LogType, bool> CaptureStructuredLogsForLogType { get; set; }
 
     /// <summary>
-    /// When set to true, the log types enabled in <see cref="CaptureStructuredLogsForLogType"/> also add breadcrumbs,
-    /// as <see cref="AddBreadcrumbsForLogType"/> says. Log types that aren't sent as structured logs always follow
-    /// <see cref="AddBreadcrumbsForLogType"/>. Defaults to false.
+    /// Has no effect. <see cref="AddBreadcrumbsForLogType"/> decides on its own which log types add breadcrumbs,
+    /// whether or not they are sent as structured logs.
     /// </summary>
-    public bool AddBreadcrumbsWithStructuredLogs { get; set; } = false;
+    [Obsolete("Has no effect: AddBreadcrumbsForLogType decides on its own which log types add breadcrumbs, whether or not they are sent as structured logs. This property will be removed in a future version.")]
+    public bool AddBreadcrumbsWithStructuredLogs { get; set; }
 
     /// <summary>
     /// Whether the SDK automatically captures events for 'Debug.LogError'.
@@ -220,7 +220,8 @@ public sealed class SentryUnityOptions : SentryOptions
     public bool CaptureLogErrorEvents { get; set; } = true;
 
     /// <summary>
-    /// Whether the SDK should automatically add breadcrumbs per LogType
+    /// Whether the SDK should automatically add breadcrumbs per LogType, whether or not that log type is also sent as a
+    /// structured log. Breadcrumbs for <c>LogType.Exception</c> are added by the .NET SDK when it captures the exception.
     /// </summary>
     public Dictionary<LogType, bool> AddBreadcrumbsForLogType { get; set; }
 

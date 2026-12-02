@@ -116,6 +116,69 @@ public class ScriptableSentryUnityOptionsTests
         Assert.IsFalse(reloaded.StructuredLogOnDebugLogException);
     }
 
+    [Test]
+    public void LoadLegacyAsset_AttachBreadcrumbsSwitchOff_TurnsOffBreadcrumbsOfStructuredLogTypes()
+    {
+        var options = LoadLegacyAsset(enableStructuredLogging: true, toggles: WarningAndErrorStructured(),
+            addBreadcrumbsWithStructuredLogs: false);
+
+        Assert.IsTrue(options.BreadcrumbsForLogs);
+        Assert.IsFalse(options.BreadcrumbsForWarnings);
+        Assert.IsTrue(options.BreadcrumbsForAsserts);
+        Assert.IsFalse(options.BreadcrumbsForErrors);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_AttachBreadcrumbsSwitchOn_KeepsBreadcrumbToggles()
+    {
+        var options = LoadLegacyAsset(enableStructuredLogging: true, toggles: WarningAndErrorStructured(),
+            addBreadcrumbsWithStructuredLogs: true);
+
+        AssertAllBreadcrumbsOn(options);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_StructuredLoggingSwitchOff_KeepsBreadcrumbToggles()
+    {
+        var options = LoadLegacyAsset(enableStructuredLogging: false, toggles: AllOn(),
+            addBreadcrumbsWithStructuredLogs: false);
+
+        AssertAllBreadcrumbsOn(options);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_BreadcrumbToggleChangedAfterMigration_Sticks()
+    {
+        var migrated = LoadLegacyAsset(enableStructuredLogging: true, toggles: WarningAndErrorStructured(),
+            addBreadcrumbsWithStructuredLogs: false);
+        migrated.BreadcrumbsForWarnings = true;
+        EditorUtility.SetDirty(migrated);
+        AssetDatabase.SaveAssets();
+
+        var reloaded = LoadCopy(File.ReadAllText(AssetDatabase.GetAssetPath(migrated)), "Reloaded.asset");
+
+        Assert.IsTrue(reloaded.BreadcrumbsForWarnings);
+        Assert.IsFalse(reloaded.BreadcrumbsForErrors);
+    }
+
+    private static Action<ScriptableSentryUnityOptions> WarningAndErrorStructured() => o =>
+    {
+        o.StructuredLogOnDebugLogWarning = true;
+        o.StructuredLogOnDebugLogError = true;
+        o.BreadcrumbsForLogs = true;
+        o.BreadcrumbsForWarnings = true;
+        o.BreadcrumbsForAsserts = true;
+        o.BreadcrumbsForErrors = true;
+    };
+
+    private static void AssertAllBreadcrumbsOn(ScriptableSentryUnityOptions options)
+    {
+        Assert.IsTrue(options.BreadcrumbsForLogs);
+        Assert.IsTrue(options.BreadcrumbsForWarnings);
+        Assert.IsTrue(options.BreadcrumbsForAsserts);
+        Assert.IsTrue(options.BreadcrumbsForErrors);
+    }
+
     private static Action<ScriptableSentryUnityOptions> AllOn() => o =>
     {
         o.StructuredLogOnDebugLog = true;
@@ -126,8 +189,10 @@ public class ScriptableSentryUnityOptionsTests
     };
 
     // Writes an options asset as one saved before the per-type toggles stood on their own: with the
-    // "Enable Structured Logging" switch in place of the migration marker. Then loads it fresh from disk.
-    private ScriptableSentryUnityOptions LoadLegacyAsset(bool enableStructuredLogging, Action<ScriptableSentryUnityOptions> toggles)
+    // "Enable Structured Logging" and "Attach logs as breadcrumbs" switches in place of the migration markers.
+    // Then loads it fresh from disk.
+    private ScriptableSentryUnityOptions LoadLegacyAsset(bool enableStructuredLogging, Action<ScriptableSentryUnityOptions> toggles,
+        bool addBreadcrumbsWithStructuredLogs = false)
     {
         AssetDatabase.CreateFolder("Assets", Path.GetFileName(_legacyFolder));
         var source = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
@@ -140,6 +205,10 @@ public class ScriptableSentryUnityOptionsTests
         var legacyYaml = Regex.Replace(yaml, @"_structuredLogTogglesMigrated: \d",
             $"<EnableStructuredLogging>k__BackingField: {(enableStructuredLogging ? 1 : 0)}");
         Assert.AreNotEqual(yaml, legacyYaml); // Sanity check
+        var withBreadcrumbSwitch = Regex.Replace(legacyYaml, @"_breadcrumbTogglesMigrated: \d",
+            $"<AddBreadcrumbsWithStructuredLogs>k__BackingField: {(addBreadcrumbsWithStructuredLogs ? 1 : 0)}");
+        Assert.AreNotEqual(legacyYaml, withBreadcrumbSwitch); // Sanity check
+        legacyYaml = withBreadcrumbSwitch;
 
         return LoadCopy(legacyYaml, "Legacy.asset");
     }

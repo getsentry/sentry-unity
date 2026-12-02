@@ -182,33 +182,12 @@ namespace Sentry.Unity.Tests
         [TestCase(LogType.Log)]
         [TestCase(LogType.Warning)]
         [TestCase(LogType.Error)]
-        public void OnLogMessageReceived_SentAsStructuredLogWithAttachBreadcrumbsFalse_BreadcrumbsNotAdded(LogType unityLogType)
+        public void OnLogMessageReceived_SentAsStructuredLogWithBreadcrumbsOn_AddsBreadcrumb(LogType unityLogType)
         {
             _fixture.SentryOptions.CaptureStructuredLogsForLogType[unityLogType] = true;
-            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = false;
-            _fixture.SentryOptions.AddBreadcrumbsForLogType[unityLogType] = true;
-            var sut = _fixture.GetSut();
-            var message = TestContext.CurrentContext.Test.Name;
-
-            sut.OnLogMessageReceived(message, string.Empty, unityLogType);
-
-            var scope = new Scope(_fixture.SentryOptions);
-            foreach (var configureScopeCall in _fixture.Hub.ConfigureScopeCalls)
-            {
-                configureScopeCall.Invoke(scope);
-            }
-
-            Assert.AreEqual(0, scope.Breadcrumbs.Count);
-        }
-
-        [Test]
-        [TestCase(LogType.Log)]
-        [TestCase(LogType.Warning)]
-        [TestCase(LogType.Error)]
-        public void OnLogMessageReceived_SentAsStructuredLogWithAttachBreadcrumbsTrue_BreadcrumbsAdded(LogType unityLogType)
-        {
-            _fixture.SentryOptions.CaptureStructuredLogsForLogType[unityLogType] = true;
-            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = true;
+#pragma warning disable CS0618 // Type or member is obsolete
+            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = false; // Has no effect
+#pragma warning restore CS0618 // Type or member is obsolete
             _fixture.SentryOptions.AddBreadcrumbsForLogType[unityLogType] = true;
             var sut = _fixture.GetSut();
             var message = TestContext.CurrentContext.Test.Name;
@@ -224,32 +203,6 @@ namespace Sentry.Unity.Tests
             Assert.AreEqual(1, scope.Breadcrumbs.Count);
             Assert.AreEqual(message, scope.Breadcrumbs.Single().Message);
             Assert.AreEqual("unity.logger", scope.Breadcrumbs.Single().Category);
-        }
-
-        [Test]
-        [TestCase(LogType.Log)]
-        [TestCase(LogType.Warning)]
-        [TestCase(LogType.Error)]
-        public void OnLogMessageReceived_NotSentAsStructuredLog_BreadcrumbsAddedAsNormal(LogType unityLogType)
-        {
-            // Every other log type is sent as a structured log, without attaching breadcrumbs
-            foreach (var logType in _fixture.SentryOptions.CaptureStructuredLogsForLogType.Keys.ToList())
-            {
-                _fixture.SentryOptions.CaptureStructuredLogsForLogType[logType] = logType != unityLogType;
-            }
-            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = false;
-            _fixture.SentryOptions.AddBreadcrumbsForLogType[unityLogType] = true;
-            var sut = _fixture.GetSut();
-            var message = TestContext.CurrentContext.Test.Name;
-
-            sut.OnLogMessageReceived(message, string.Empty, unityLogType);
-
-            var scope = new Scope(_fixture.SentryOptions);
-            _fixture.Hub.ConfigureScopeCalls.Single().Invoke(scope);
-            var breadcrumb = scope.Breadcrumbs.Single();
-
-            Assert.AreEqual(message, breadcrumb.Message);
-            Assert.AreEqual("unity.logger", breadcrumb.Category);
         }
 
         [Test]
