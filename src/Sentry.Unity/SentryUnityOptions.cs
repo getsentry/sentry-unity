@@ -201,12 +201,6 @@ public sealed class SentryUnityOptions : SentryOptions
     public Dictionary<LogType, bool> AddBreadcrumbsForLogType { get; set; }
 
     /// <summary>
-    /// The duration in [ms] for how long the game has to be unresponsive before an ANR event is reported.
-    /// </summary>
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    public TimeSpan AnrTimeout { get; set; } = TimeSpan.FromSeconds(5);
-
-    /// <summary>
     /// Whether the SDK should automatically filter `Bad Gateway Exceptions` caused by Unity.
     /// </summary>
     public bool FilterBadGatewayExceptions { get; set; } = true;
@@ -236,17 +230,6 @@ public sealed class SentryUnityOptions : SentryOptions
     /// reports an app hang.
     /// </summary>
     public TimeSpan AppHangTimeout { get; set; } = TimeSpan.FromSeconds(5);
-
-    // TODO: Remove with the next mayor. This is so we still support the experimental option
-    internal bool NativeAppHangTrackingEnabled
-    {
-        get
-        {
-#pragma warning disable CS0618 // Type or member is obsolete
-            return EnableAppHangTracking || Experimental.EnableNativeAppHangTracking;
-#pragma warning restore CS0618 // Type or member is obsolete
-        }
-    }
 
     /// <summary>
     /// Whether the SDK should initialize the native SDK before the game starts. This bakes the options at build-time into
@@ -285,12 +268,10 @@ public sealed class SentryUnityOptions : SentryOptions
     /// Enables ANR detection on Android through the native (sentry-java) SDK.
     /// On API ≥ 30 this uses Android's <c>ApplicationExitInfo</c> to report ANRs detected by the OS
     /// in prior runs (ANR v2). On API &lt; 30, sentry-java falls back to its in-process watchdog.
-    /// The Unity SDK's C# ANR watchdog continues to run on all API levels.
     /// </summary>
     /// <remarks>
-    /// The Java and C# watchdogs observe different threads and are complementary: the Java watchdog
-    /// monitors the Android UI (Looper) main thread, while the C# watchdog monitors the Unity engine
-    /// main thread (the player loop). A hang that blocks both threads can produce one event from each.
+    /// sentry-java monitors the Android UI (Looper) main thread. Hangs of the Unity engine main thread (the player
+    /// loop) are reported by <see cref="EnableAppHangTracking"/>.
     /// </remarks>
     public bool AndroidNativeAnrEnabled { get; set; } = true;
 
@@ -482,9 +463,6 @@ public sealed class SentryUnityOptions : SentryOptions
             }
         }
     }
-
-    // Whether components & integrations can use multi-threading.
-    internal bool MultiThreading = true;
 
     /// <summary>
     /// Used to synchronize context from .NET to the native SDK

@@ -38,11 +38,4 @@ public class ExperimentalSentryUnityOptions
     /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
     /// </summary>
     [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Breakpad;
-
-    /// <summary>
-    /// Legacy opt-in for native app hang detection. Use <see cref="SentryUnityOptions.EnableAppHangTracking"/>
-    /// instead. This property will be removed in a future version.
-    /// </summary>
-    [Obsolete("Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    [field: SerializeField] public bool EnableNativeAppHangTracking { get; set; } = false;
 }

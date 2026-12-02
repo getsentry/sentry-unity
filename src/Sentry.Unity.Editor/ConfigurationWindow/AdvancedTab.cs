@@ -40,32 +40,6 @@ internal static class AdvancedTab
             EditorGUILayout.Space();
 
             {
-                GUILayout.Label("C# Watchdog (Deprecated)", EditorStyles.boldLabel);
-                EditorGUILayout.HelpBox(
-                    "The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. " +
-                    "These settings will be removed in a future version.",
-                    MessageType.Warning);
-
-#pragma warning disable CS0618 // Type or member is obsolete
-                options.AnrDetectionEnabled = EditorGUILayout.Toggle(
-                    new GUIContent("Enable", "Whether the SDK should run the C# main-thread watchdog " +
-                                             "to report 'Application Not Responding' events."),
-                    options.AnrDetectionEnabled);
-
-                options.AnrTimeout = EditorGUILayout.IntField(
-                    new GUIContent("Watchdog Timeout [ms]",
-                        "The duration in [ms] for how long the game has to be unresponsive " +
-                        "before the C# watchdog reports an ANR event.\nDefault: 5000ms"),
-                    options.AnrTimeout);
-                options.AnrTimeout = Math.Max(0, options.AnrTimeout);
-#pragma warning restore CS0618 // Type or member is obsolete
-            }
-
-            EditorGUILayout.Space();
-            EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
-            EditorGUILayout.Space();
-
-            {
                 GUILayout.Label("App Hang Tracking (Experimental)", EditorStyles.boldLabel);
 
                 options.EnableAppHangTracking = EditorGUILayout.Toggle(

@@ -80,15 +80,6 @@ public static class SentryNativeCocoa
             options.ScopeObserver = new NativeScopeObserver("macOS", options);
         }
 
-        // With external initialization, the app's sentry-cocoa handles app hangs.
-        if (isExternal || options.EnableAppHangTracking)
-        {
-            Logger?.LogDebug("Disabling the C# ANR watchdog - sentry-cocoa handles app hang detection.");
-#pragma warning disable CS0618 // Type or member is obsolete
-            options.DisableAnrIntegration();
-#pragma warning restore CS0618 // Type or member is obsolete
-        }
-
         if (!isExternal)
         {
             SentryCocoaBridgeProxy.SetSdkName(); // Since we're not building the SDK we have to overwrite the name here

@@ -129,13 +129,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public int ShutdownTimeout { get; set; } = 2000;
     [field: SerializeField] public int MaxQueueItems { get; set; } = 30;
 
-    [field: SerializeField]
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    public bool AnrDetectionEnabled { get; set; } = false;
-
-    [field: SerializeField]
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    public int AnrTimeout { get; set; } = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
     [field: SerializeField] public bool EnableAppHangTracking { get; set; } = false;
     [field: SerializeField] public int AppHangTimeout { get; set; } = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
 
@@ -160,16 +153,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool PlayStationNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool SwitchNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool Il2CppLineNumberSupportEnabled { get; set; } = true;
-
-    /// <summary>
-    /// Metrics are always sent to Sentry.
-    /// </summary>
-    /// <remarks>
-    /// This option no longer has any effect. The getter always returns <see langword="true"/> and the
-    /// setter is ignored.
-    /// </remarks>
-    [Obsolete("Metrics are always enabled. This option is ignored and will be removed in a future version. Disable the individual Auto*Metrics options instead, or filter emitted metrics with SetBeforeSendMetric.")]
-    public bool EnableMetrics { get => true; set { } }
 
     [field: SerializeField] public ExperimentalSentryUnityOptions Experimental { get; set; } = new();
     [field: SerializeField] public SentryOptionsConfiguration? OptionsConfiguration { get; set; }
@@ -282,9 +265,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             Debug = ShouldDebug(application.IsEditor && !isBuilding),
             DiagnosticLevel = DiagnosticLevel,
             CaptureLogErrorEvents = CaptureLogErrorEvents,
-#pragma warning disable CS0618 // Type or member is obsolete
-            AnrTimeout = TimeSpan.FromMilliseconds(AnrTimeout),
-#pragma warning restore CS0618
             EnableAppHangTracking = EnableAppHangTracking,
             AppHangTimeout = TimeSpan.FromMilliseconds(AppHangTimeout),
             CaptureFailedRequests = CaptureFailedRequests,
@@ -315,9 +295,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         options.Experimental.MacosBackend = Experimental.MacosBackend;
         options.Experimental.WindowsBackend = Experimental.WindowsBackend;
         options.Experimental.LinuxBackend = Experimental.LinuxBackend;
-#pragma warning disable CS0618 // Type or member is obsolete
-        options.Experimental.EnableNativeAppHangTracking = Experimental.EnableNativeAppHangTracking;
-#pragma warning restore CS0618 // Type or member is obsolete
 
         // By default, the cacheDirectoryPath gets set on known platforms. We're overwriting this behaviour here.
         if (!EnableOfflineCaching)
@@ -348,13 +325,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             options.FailedRequestStatusCodes.Add(
                 new HttpStatusCodeRange(FailedRequestStatusCodes[i], FailedRequestStatusCodes[i + 1]));
         }
-
-#pragma warning disable CS0618 // Type or member is obsolete
-        if (AnrDetectionEnabled)
-        {
-            options.AddIntegration(new AnrIntegration(SentryMonoBehaviour.Instance));
-        }
-#pragma warning restore CS0618
 
         if (OptionsConfiguration != null)
         {
