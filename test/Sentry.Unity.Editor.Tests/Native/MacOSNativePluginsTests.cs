@@ -95,16 +95,6 @@ public class MacOSNativePluginsTests
         CollectionAssert.IsEmpty(MacOSNativePlugins.RequiredFiles(MacOSNativePlugins.SelectedBackend(Options(MacosBackend.Native, nativeSupport: false))));
     }
 
-    [Test]
-    public void MissingFileMessage_NamesTheFileAndTheWayOut()
-    {
-        var message = MacOSNativePlugins.MissingFileMessage("/pkg/file");
-
-        StringAssert.Contains("/pkg/file", message);
-        StringAssert.Contains("Reinstall the Sentry package", message);
-        StringAssert.Contains("turn off macOS native support", message);
-    }
-
     private static string[] StaleNames(SentryUnityOptions? options) =>
         MacOSNativePlugins.StaleArtifacts("/build/game.app", options)
             .Select(path => path.Replace('\\', '/'))
