@@ -380,7 +380,7 @@ internal sealed class UnityReplayRecorder
 
             if (readback.hasError)
             {
-                Drop("the GPU readback failed");
+                _logger?.LogDebug("Session replay dropped a frame: the GPU readback failed.");
                 return;
             }
 
@@ -396,7 +396,7 @@ internal sealed class UnityReplayRecorder
             var height = config.Height;
             if (readback.width != width || readback.height != height)
             {
-                Drop("its size doesn't match the replay's");
+                _logger?.LogDebug("Session replay dropped a frame: its size doesn't match the replay's.");
                 return;
             }
 
@@ -524,11 +524,6 @@ internal sealed class UnityReplayRecorder
         }
 
         throw new InvalidOperationException($"Java threw in {call}: {message}");
-    }
-
-    private void Drop(string reason)
-    {
-        _logger?.LogDebug("Session replay dropped a frame: {0}.", reason);
     }
 
     private void ReleaseFrameBuffers()
