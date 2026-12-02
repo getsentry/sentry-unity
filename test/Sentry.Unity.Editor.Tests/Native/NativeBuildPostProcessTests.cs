@@ -9,7 +9,7 @@ using UnityEditor;
 
 namespace Sentry.Unity.Editor.Tests.Native;
 
-public class BuildPostProcessTests
+public class NativeBuildPostProcessTests
 {
     private string _testDir = null!;
     private TestLogger _logger = null!;
@@ -38,7 +38,7 @@ public class BuildPostProcessTests
         var testFile = Path.Combine(_testDir, "test.exe");
         File.WriteAllText(testFile, "test");
 
-        BuildPostProcess.AddPath(paths, testFile, _logger);
+        NativeBuildPostProcess.AddPath(paths, testFile, _logger);
 
         Assert.AreEqual(1, paths.Count);
         Assert.AreEqual(testFile, paths[0]);
@@ -51,7 +51,7 @@ public class BuildPostProcessTests
         var testSubDir = Path.Combine(_testDir, "subdir");
         Directory.CreateDirectory(testSubDir);
 
-        BuildPostProcess.AddPath(paths, testSubDir, _logger);
+        NativeBuildPostProcess.AddPath(paths, testSubDir, _logger);
 
         Assert.AreEqual(1, paths.Count);
         Assert.AreEqual(testSubDir, paths[0]);
@@ -63,7 +63,7 @@ public class BuildPostProcessTests
         var paths = new List<string>();
         var nonExistentPath = Path.Combine(_testDir, "nonexistent.dll");
 
-        BuildPostProcess.AddPath(paths, nonExistentPath, _logger);
+        NativeBuildPostProcess.AddPath(paths, nonExistentPath, _logger);
 
         Assert.AreEqual(0, paths.Count);
     }
@@ -74,7 +74,7 @@ public class BuildPostProcessTests
         var paths = new List<string>();
         var nonExistentPath = Path.Combine(_testDir, "required.dll");
 
-        BuildPostProcess.AddPath(paths, nonExistentPath, _logger, required: true);
+        NativeBuildPostProcess.AddPath(paths, nonExistentPath, _logger, required: true);
 
         Assert.AreEqual(0, paths.Count);
         Assert.IsTrue(_logger.Logs.Any(l =>
@@ -92,7 +92,7 @@ public class BuildPostProcessTests
         var options = new SentryUnityOptions();
         options.Experimental.WindowsBackend = backend;
 
-        var actual = BuildPostProcess.GetWindowsBackendDir(target, options);
+        var actual = NativeBuildPostProcess.GetWindowsBackendDir(target, options);
 
         Assert.AreEqual(expectedArchDir, Path.GetFileName(actual));
         Assert.AreEqual(expectedBackendDir, Path.GetFileName(Path.GetDirectoryName(actual)));
@@ -108,7 +108,7 @@ public class BuildPostProcessTests
         var options = new SentryUnityOptions();
         options.Experimental.LinuxBackend = backend;
 
-        var actual = BuildPostProcess.GetLinuxBackendDir(options, arch);
+        var actual = NativeBuildPostProcess.GetLinuxBackendDir(options, arch);
 
         Assert.AreEqual(arch, Path.GetFileName(actual));
         Assert.AreEqual(expectedBackendDir, Path.GetFileName(Path.GetDirectoryName(actual)));

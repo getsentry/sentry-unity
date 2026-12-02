@@ -1,7 +1,7 @@
 # Asserts that the build actually invoked sentry-cli to upload debug symbols AND
 # sources.
 #
-# Symbol/source upload is silent on failure: BuildPostProcess just logs a line and
+# Symbol/source upload is silent on failure: NativeBuildPostProcess just logs a line and
 # moves on, so a misconfigured (or missing) auth token produces a green build with
 # unsymbolicated events. This turns that into a hard CI failure.
 #

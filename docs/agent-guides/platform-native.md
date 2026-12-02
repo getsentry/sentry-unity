@@ -22,7 +22,7 @@ Experimental native modes raise minimum shutdown timeout to 10 seconds.
 
 ## Post-Build Behavior
 
-`Sentry.Unity.Editor/Native/BuildPostProcess.cs` selects legacy `Sentry~` or experimental `SentryNative~`, clears stale handler artifacts when switching backend, copies runtime libraries to player locations, and leaves symbols in package for upload.
+`Sentry.Unity.Editor/Native/NativeBuildPostProcess.cs` selects legacy `Sentry~` or experimental `SentryNative~`, clears stale handler artifacts when switching backend, copies runtime libraries to player locations, and leaves symbols in package for upload.
 
 - Windows: runtime files beside player `.exe`; the library lands as `sentry-native.dll`. Both
   architectures ship, under `x86/` and `x64/` inside each backend folder, because Unity still
@@ -43,5 +43,5 @@ Experimental native modes raise minimum shutdown timeout to 10 seconds.
 
 ## Tests
 
-- `test/Sentry.Unity.Editor.Tests/Native/BuildPostProcessTests.cs`
+- `test/Sentry.Unity.Editor.Tests/Native/NativeBuildPostProcessTests.cs`
 - Platform integration coverage: `test/Scripts.Integration.Test/`

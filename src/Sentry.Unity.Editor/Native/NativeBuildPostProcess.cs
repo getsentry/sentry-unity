@@ -14,7 +14,7 @@ using System.Reflection;
 
 namespace Sentry.Unity.Editor.Native;
 
-internal class BuildPostProcess : IPostprocessBuildWithReport
+internal class NativeBuildPostProcess : IPostprocessBuildWithReport
 {
     public int callbackOrder => 1;
 
