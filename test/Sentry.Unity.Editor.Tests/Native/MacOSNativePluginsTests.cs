@@ -165,6 +165,48 @@ public class MacOSNativePluginsTests
         }
     }
 
+    [TestCase(MacosBackend.Cocoa, true, new[] { "libsentry-native.dylib", "SentryCrash.bundle" })]
+    [TestCase(MacosBackend.Native, true, new[] { "Sentry.dylib" })]
+    [TestCase(MacosBackend.Native, false, new[] { "Sentry.dylib", "libsentry-native.dylib", "SentryCrash.bundle" })]
+    public void ForeignExportedPlugins_FindsThePluginsThisBuildDoesNotShip(MacosBackend backend, bool nativeSupport, string[] expected)
+    {
+        var export = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var plugIns = Path.Combine(export, "game", "PlugIns");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(plugIns, "SentryCrash.bundle", "Contents", "MacOS"));
+            File.WriteAllText(Path.Combine(plugIns, "Sentry.dylib"), "");
+            File.WriteAllText(Path.Combine(plugIns, "libsentry-native.dylib"), "");
+
+            CollectionAssert.AreEquivalent(
+                expected.Select(plugin => Path.Combine(plugIns, plugin)),
+                MacOSNativePlugins.ForeignExportedPlugins(export, Options(backend, nativeSupport)).ToArray());
+        }
+        finally
+        {
+            Directory.Delete(export, recursive: true);
+        }
+    }
+
+    [Test]
+    public void ForeignExportedPlugins_ExportWithTheSelectedBackendOnly_IsEmpty()
+    {
+        var export = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        var plugIns = Path.Combine(export, "game", "PlugIns");
+        try
+        {
+            Directory.CreateDirectory(plugIns);
+            File.WriteAllText(Path.Combine(plugIns, "Sentry.dylib"), "");
+
+            CollectionAssert.IsEmpty(MacOSNativePlugins.ForeignExportedPlugins(export, Options(MacosBackend.Cocoa)).ToArray());
+            CollectionAssert.IsEmpty(MacOSNativePlugins.ForeignExportedPlugins(Path.Combine(export, "missing"), null).ToArray());
+        }
+        finally
+        {
+            Directory.Delete(export, recursive: true);
+        }
+    }
+
     [Test]
     public void BuiltCrashExecutables_FindsTheBundleInAnAppAndAnXcodeExport()
     {

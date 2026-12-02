@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Sentry.Extensibility;
 using UnityEditor;
 using UnityEditor.Build;
@@ -165,6 +166,34 @@ internal static class MacOSNativePlugins
     }
 
     /// <summary>
+    /// The Sentry plugins in an exported Xcode project that this build doesn't ship.
+    /// </summary>
+    internal static IEnumerable<string> ForeignExportedPlugins(string exportPath, SentryUnityOptions? options)
+    {
+        if (!Directory.Exists(exportPath))
+        {
+            yield break;
+        }
+
+        var backend = SelectedBackend(options);
+        foreach (var pluginsDir in Directory.GetDirectories(exportPath, "PlugIns", SearchOption.AllDirectories))
+        {
+            foreach (var plugin in Plugins)
+            {
+                var path = Path.Combine(pluginsDir, plugin);
+                if (BackendOf(PluginsFolder + plugin) != backend && (File.Exists(path) || Directory.Exists(path)))
+                {
+                    yield return path;
+                }
+            }
+        }
+    }
+
+    internal static string ForeignExportedPluginMessage(string path) =>
+        $"The Xcode project holds '{path}' from an export with another Sentry macOS backend. " +
+        "Export with Replace, or into an empty folder.";
+
+    /// <summary>
     /// Every copy of sentry-crash in a built app, or in an exported Xcode project.
     /// </summary>
     internal static IEnumerable<string> BuiltCrashExecutables(string outputPath)
@@ -222,6 +251,11 @@ internal class MacOSNativePluginsBuildProcess : IPreprocessBuildWithReport, IPos
         if (outputPath.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(outputPath))
         {
             MacOSNativePlugins.RemoveStaleArtifacts(logger, outputPath, options);
+        }
+        else if ((report.summary.options & BuildOptions.AcceptExternalModificationsToPlayer) != 0
+                 && MacOSNativePlugins.ForeignExportedPlugins(outputPath, options).FirstOrDefault() is { } foreign)
+        {
+            throw new BuildFailedException(MacOSNativePlugins.ForeignExportedPluginMessage(foreign));
         }
 
         if (backend == MacosBackend.Native)
