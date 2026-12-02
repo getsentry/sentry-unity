@@ -75,7 +75,7 @@ internal sealed class UnityReplayRecorder
     private bool _readbackPending;
     private float _nextCaptureTime;
 
-    public UnityReplayRecorder(SentryJava sentryJava, IDiagnosticLogger? logger)
+    private UnityReplayRecorder(SentryJava sentryJava, IDiagnosticLogger? logger)
     {
         _sentryJava = sentryJava;
         _logger = logger;
@@ -85,10 +85,87 @@ internal sealed class UnityReplayRecorder
     }
 
     /// <summary>
-    /// Hands the Android SDK's replay this recorder, through its recorder factory. Runs in the options callback of
-    /// the Android SDK's initialization, before the integrations register.
+    /// Sets up session replay with this recorder, in the options callback of the Android SDK's initialization,
+    /// before the integrations register. Returns the recorder to start once the Android SDK is initialized, or null
+    /// when replay stays off.
     /// </summary>
-    public void Install(AndroidJavaObject androidOptions)
+    /// <remarks>
+    /// A failure can't skip the options Unity relies on. Unity captures the replay's frames: when it can't, the
+    /// sample rates stay unset, so the Android SDK never starts a replay.
+    /// </remarks>
+    public static UnityReplayRecorder? Configure(AndroidJavaObject androidOptions, SessionReplayOptions replay,
+        SentryJava sentryJava, IDiagnosticLogger? logger)
+    {
+        if (!replay.IsEnabled)
+        {
+            return null;
+        }
+
+        if (!SystemInfo.supportsAsyncGPUReadback)
+        {
+            logger?.LogError(
+                "Session replay needs async GPU readback, which this device's graphics API doesn't support. " +
+                "Session replay is off.");
+            return null;
+        }
+
+        try
+        {
+            using var _ = new AndroidJavaClass(ReplayIntegrationClass);
+        }
+        catch (AndroidJavaException)
+        {
+            logger?.LogError(
+                "Session replay is enabled but the Android replay library is missing from the build. " +
+                "Set a Session Replay sample rate in the Advanced tab's Experimental section, " +
+                "or in the options configuration used at build time, and rebuild.");
+            return null;
+        }
+
+        UnityReplayRecorder recorder;
+        try
+        {
+            recorder = new UnityReplayRecorder(sentryJava, logger);
+            recorder.Install(androidOptions);
+        }
+        catch (Exception e)
+        {
+            logger?.LogError(e, "Failed to set up session replay capture by Unity. Session replay is off.");
+            return null;
+        }
+
+        try
+        {
+            using var replayOptions = androidOptions.Call<AndroidJavaObject>("getSessionReplay");
+            using var qualityClass = new AndroidJavaClass("io.sentry.SentryReplayOptions$SentryReplayQuality");
+            using var quality = qualityClass.GetStatic<AndroidJavaObject>(GetReplayQualityString(replay.Quality));
+            replayOptions.Call("setQuality", quality);
+            using var sessionSampleRate = new AndroidJavaObject("java.lang.Double", replay.SessionSampleRate);
+            replayOptions.Call("setSessionSampleRate", sessionSampleRate);
+            using var onErrorSampleRate = new AndroidJavaObject("java.lang.Double", replay.OnErrorSampleRate);
+            replayOptions.Call("setOnErrorSampleRate", onErrorSampleRate);
+
+            logger?.LogDebug(
+                "Session replay configured: session sample rate {0}, on-error sample rate {1}, quality {2}.",
+                replay.SessionSampleRate, replay.OnErrorSampleRate, replay.Quality);
+        }
+        catch (Exception e)
+        {
+            logger?.LogError(e, "Failed to configure session replay.");
+        }
+
+        return recorder;
+    }
+
+    internal static string GetReplayQualityString(SessionReplayQuality quality) => quality switch
+    {
+        SessionReplayQuality.Low => "LOW",
+        SessionReplayQuality.High => "HIGH",
+        _ => "MEDIUM"
+    };
+
+    // Hands the Android SDK's replay this recorder, through its recorder factory.
+    private void Install(AndroidJavaObject androidOptions)
     {
         using var replayIntegration = androidOptions.Call<AndroidJavaObject>("getReplayController");
         using var replayClass = new AndroidJavaClass(ReplayIntegrationClass);
@@ -113,7 +190,14 @@ internal sealed class UnityReplayRecorder
             return;
         }
 
-        SentryMonoBehaviour.Instance.StartCoroutine(Run());
+        try
+        {
+            SentryMonoBehaviour.Instance.StartCoroutine(Run());
+        }
+        catch (Exception e)
+        {
+            _logger?.LogError(e, "Failed to start session replay capture by Unity.");
+        }
     }
 
     // The recorder's calls, on Android's UI thread.

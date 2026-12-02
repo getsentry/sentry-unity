@@ -6,6 +6,9 @@
 - `SentryNativeAndroid` configures Java SDK initialization, context/scope synchronization, installation ID, and crashed-last-run state.
 - `SentryJava` owns JNI calls. Initialization status, init, installation ID, and crash state must run on Unity main thread.
 - After Unity installs signal handlers, the Android NDK backend is reinstalled to retain native scope and tag data.
+- Session replay keeps its JNI calls out of `SentryJava`: `UnityReplayRecorder` sets up the replay and hands it
+  frames, and `AndroidReplayController` reads its id, captures it and pauses it. Both run them through
+  `SentryJava`'s `RunJniSafe` and `RunJniSafeAndWait`. `AndroidReplaySession` sets up the replay for the .NET SDK.
 
 ## Initialization Modes
 
@@ -22,76 +25,29 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
 
 ## Session Replay (Experimental)
 
-- `options.Experimental.SessionReplay` is set in the Advanced tab's Experimental section
-  (`ScriptableSentryUnityOptions.ToSentryUnityOptions` copies it) and can be overridden in code.
-  Replay is enabled when `SessionSampleRate` or `OnErrorSampleRate` is above 0.
-- Packaging:
-  - `sentry-android-replay-release.aar` ships in `Sentry~` next to the other artifacts.
-  - `GradleSetup` adds it to `unityLibrary/build.gradle` only when replay is enabled in the build-time options,
-    together with `org.jetbrains.kotlin:kotlin-stdlib` from Maven, at the version sentry-android-replay builds with.
-  - That version isn't in the SDK's source: `BuildAndroidSDK` reads it from sentry-android-replay's generated POM
-    and writes `kotlin-stdlib.version` into `Sentry~`. It's copied into `unityLibrary/libs` with the AARs,
-    and the Gradle line reads it from there.
-  - `download-native-sdks.ps1` treats Android artifacts without `kotlin-stdlib.version` as missing.
-  - Without replay, the Sentry dependency block is unchanged.
-  - Adding and clearing recognize both variants of the block,
-    so a persisted Gradle project follows replay and native support being toggled.
-- Replay is runtime-init only:
-  - `SentryJava.Init` installs Unity's recorder, then sets the replay's quality and sample rates.
-  - Build-time and external initialization log that replay is ignored.
-  - A missing replay library logs an error asking to enable replay in the build-time options.
-- Frame capture:
-  - Unity captures the frames, and sentry-java encodes and sends them. sentry-java never captures them itself.
-  - Without `SystemInfo.supportsAsyncGPUReadback`, or when installing the recorder fails,
-    `SentryJava.Init` logs an error and leaves the replay's sample rates unset, so sentry-java never starts a replay.
-    Errors and sessions are reported as usual.
-  - `UnityReplayRecorder` uses sentry-android-replay's internal hooks for Hybrid SDKs.
-    In the options callback, it passes a `ReplayRecorderFactory` proxy to `ReplayIntegration.setRecorderFactory`.
-    When the replay registers, the factory gets the `ReplayFrameReceiver` and returns Unity's `Recorder` proxy.
-  - The proxies' methods carry the Java method names and `[Preserve]`, for Unity's reflection dispatch
-    and against code stripping. Unity hands their exceptions back to Java, so each recorder method logs its own.
-  - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
-  - sentry-java works out the frame config from the app's root view and hands it to `onConfigurationChanged`:
-    once the window has a size, again on each window size change (rotation included), and after each restart.
-    The recorder captures nothing until it has a config.
-  - Unity never reports a size: each config starts a new segment, so an extra call would split segments.
-  - The config follows the window, not `Screen.width/height`, which can be a lower render resolution
-    (`Screen.SetResolution`): sentry-java scales recorded touches, which are in window pixels, by it.
-    The capture texture follows `Screen.width/height`, and the blit scales it to the config's size.
-  - At the config's frame rate, Unity's main thread captures the screen at end of frame,
-    blits it top-down into an RGBA render texture at the recording size (`SentryScreenshot.BlitScreen`)
-    and reads it back with `AsyncGPUReadback.RequestIntoNativeArray` into one persistent `NativeArray`.
-    The readback callback only checks the frame and queues it.
-  - `SentryJava`'s scope sync thread, attached to the JVM, copies the frame out of the `NativeArray`
-    and hands its RGBA bytes to `onFrame`. That's one JNI call through a method ID looked up once on the
-    receiver's class, since `FindClass` doesn't see the app's classes on that thread.
-    Unity copies the bytes into a new Java array, which sentry-java keeps; the recorder deletes its local ref.
-    sentry-java copies them into its bitmap on its own executor.
-  - At most one frame waits: no capture starts while a readback is pending or a frame is queued,
-    so the readback never writes the pixels being copied.
-  - Unity's main thread allocates and frees the `NativeArray`, under a lock the copy also takes,
-    so stopping or closing frees it even with a frame queued. It's never freed during a readback.
-    In the Editor, the safety checks block any access, from any thread, until the readback completes.
-  - A started recorder captures until it's paused: sentry-java only resumes a paused one.
-- `proguard-sentry-unity.pro` keeps the replay classes Unity reaches through JNI and proxies:
-  a proxy's interface and the methods Unity calls by name must keep their names in minified builds.
-- Replays for C# errors:
-  - sentry-java samples and starts the replay itself.
-  - `AndroidReplaySession` is the .NET SDK's replay session: the replay id of the dynamic sampling context
-    comes from the Java scope.
-  - The .NET client calls `captureReplay` for each error event
-    and puts the returned replay id on that event's dynamic sampling context.
-    Other events get the Java scope's current replay id.
-- Background and foreground:
-  - Unity's pause and resume drive the replay.
-    sentry-java only pauses and resumes it from its app lifecycle watcher, which it installs only with
-    auto session tracking or app lifecycle breadcrumbs on. `SentryJava.Init` turns both off.
-  - A pause is the replay's manual pause. sentry-java resumes a replay paused for the background
-    when the device reconnects, which happens in the background too, but not a manually paused one.
-  - Resuming moves the replay's timeline to the return, so no segment covers the time away.
-  - After a background longer than `AutoSessionTrackingInterval`, the replay is resumed and then ended right away
-    (`onAppForegrounded(true)`), so it ends at the pause without a segment for the time away, and a new one starts.
-  - Frames read back or handed over after the pause are dropped, so none lands after the pause segment.
+- Replay is runtime-init only: build-time and external initialization log that it's ignored.
+  The build-time options decide whether `GradleSetup` adds sentry-android-replay to `unityLibrary/build.gradle`,
+  so replay turned on only in runtime code logs that the library is missing.
+- The Kotlin standard library's version isn't in the SDK's source. `BuildAndroidSDK` reads it from
+  sentry-android-replay's generated POM into `Sentry~/kotlin-stdlib.version`, which is copied into
+  `unityLibrary/libs` with the AARs, and the Gradle line reads it from there.
+  `download-native-sdks.ps1` treats Android artifacts without the file as missing.
+- The Kotlin standard library comes from Maven, so Gradle merges it with the Kotlin of other Maven dependencies
+  and takes the highest version. kotlin-stdlib 1.9.24's Gradle metadata constrains `kotlin-stdlib-jdk7` and `-jdk8`
+  to 1.8.0 or later, so old split artifacts don't duplicate classes. A plugin that ships Kotlin as a local jar or aar
+  in the project (e.g. External Dependency Manager copying jars into `Assets/Plugins/Android`) gives
+  duplicate-class errors when replay is on.
+- Replay stays off without async GPU readback, or when Unity's recorder fails to install: the replay's sample rates
+  stay unset, so sentry-java never starts one. Errors and sessions still report.
+- Unity captures the frames, and sentry-java encodes and sends them, through sentry-android-replay's internal hooks
+  for hybrid SDKs (`ReplayIntegration.setRecorderFactory`, `ReplayFrameReceiver.onFrame`).
+- sentry-java works out the recording's size from the window and hands it to the recorder's
+  `onConfigurationChanged`, again on each rotation. Unity never reports a size: each config starts a new segment.
+- Unity's pause and resume drive the replay through its manual pause, so no segment covers the time away.
+  sentry-java's own lifecycle watcher is off: `SentryJava.Init` turns off auto session tracking and app lifecycle
+  breadcrumbs, which it needs. After a background longer than `AutoSessionTrackingInterval`, a new replay starts.
+- `proguard-sentry-unity.pro` keeps the replay classes and methods Unity reaches by name through JNI and its proxies,
+  so minified builds keep their names.
 
 ## Constraints
 
@@ -102,5 +58,6 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
 ## Tests
 
 - `test/Sentry.Unity.Android.Tests/SentryNativeAndroidTests.cs`
+- `test/Sentry.Unity.Android.Tests/AndroidReplaySessionTests.cs`
 - `test/Sentry.Unity.Android.Tests/SentryJavaTests.cs`
 - `test/Sentry.Unity.Editor.Tests/Android/`
