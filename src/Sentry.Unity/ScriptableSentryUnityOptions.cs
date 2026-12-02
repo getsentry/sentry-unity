@@ -33,23 +33,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool EnableErrorEventThrottling { get; set; } = false;
     [field: SerializeField] public int ThrottleDedupeWindow { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
 
-    // Deprecated debouncing properties - kept for backwards compatibility
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling instead. This property will be removed in a future version.")]
-    public bool EnableLogDebouncing { get; set; } = false;
-
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling and ThrottleDedupeWindow instead. This property will be removed in a future version.")]
-    public int DebounceTimeLog { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
-
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling and ThrottleDedupeWindow instead. This property will be removed in a future version.")]
-    public int DebounceTimeWarning { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
-
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling and ThrottleDedupeWindow instead. This property will be removed in a future version.")]
-    public int DebounceTimeError { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
-
     [field: SerializeField] public double TracesSampleRate { get; set; } = 0;
     [field: SerializeField] public bool AutoStartupTraces { get; set; } = true;
     [field: SerializeField] public bool AutoSceneLoadTraces { get; set; } = true;
@@ -264,12 +247,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             Enabled = Enabled,
             Dsn = Dsn,
             CaptureInEditor = CaptureInEditor,
-#pragma warning disable CS0618 // Type or member is obsolete
-            EnableLogDebouncing = EnableLogDebouncing,
-            DebounceTimeLog = TimeSpan.FromMilliseconds(DebounceTimeLog),
-            DebounceTimeWarning = TimeSpan.FromMilliseconds(DebounceTimeWarning),
-            DebounceTimeError = TimeSpan.FromMilliseconds(DebounceTimeError),
-#pragma warning restore CS0618
             TracesSampleRate = TracesSampleRate,
             AutoStartupTraces = AutoStartupTraces,
             AutoSceneLoadTraces = AutoSceneLoadTraces,

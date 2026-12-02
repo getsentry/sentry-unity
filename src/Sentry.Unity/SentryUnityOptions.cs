@@ -58,31 +58,6 @@ public sealed class SentryUnityOptions : SentryOptions
     /// </remarks>
     public IThrottler? Throttler { get; set; }
 
-    /// <summary>
-    /// Whether the SDK debounces log messages of the same type.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public bool EnableLogDebouncing { get; set; } = false;
-
-    /// <summary>
-    /// The time that has to pass between events of LogType.Log before the SDK sends it again.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public TimeSpan DebounceTimeLog { get; set; } = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// The time that has to pass between events of LogType.Warning before the SDK sends it again.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public TimeSpan DebounceTimeWarning { get; set; } = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// The time that has to pass between events of LogType.Error, LogType.Exception and LogType.Assert
-    /// before the SDK sends it again.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public TimeSpan DebounceTimeError { get; set; } = TimeSpan.FromSeconds(1);
-
     private CompressionLevelWithAuto _requestBodyCompressionLevel = CompressionLevelWithAuto.Auto;
 
     /// <summary>
