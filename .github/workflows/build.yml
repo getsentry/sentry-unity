@@ -146,9 +146,11 @@ jobs:
 
       # Unity copies the macOS plugins into the app and signs it with the user's identity, keeping nested signatures.
       # The package ships them signed with Sentry's Developer ID and notarized. Signing on `main` too catches an expired
-      # certificate or a rejected binary before release day. Pull requests never get the certificate.
+      # certificate or a rejected binary before release day. ci.yml passes the Apple secrets only to runs that aren't
+      # pull requests.
+      # TEMPORARY: the head_ref exception lets PR #2953 prove signing once; remove it before merging.
       - name: Sign and notarize macOS binaries
-        if: startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main'
+        if: startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main' || github.head_ref == 'spire/unity-macos-signing'
         timeout-minutes: 30
         shell: bash
         env:
