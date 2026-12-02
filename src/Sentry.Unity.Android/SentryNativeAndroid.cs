@@ -18,16 +18,6 @@ public static class SentryNativeAndroid
     private static IDiagnosticLogger? Logger;
 
     /// <summary>
-    /// Configures the SDK on Android with the Mono scripting backend, where native support isn't available.
-    /// Intended for the SDK's own use: it gets called during the game's startup.
-    /// </summary>
-    /// <remarks>
-    /// On Android 7.1 and older with a sentry.io DSN, the SDK's own uploads also trust a bundled ISRG Root X1.
-    /// </remarks>
-    /// <param name="options">The Sentry Unity options to use.</param>
-    public static void ConfigureMono(SentryUnityOptions options) => IsrgRootX1Fallback.Apply(options);
-
-    /// <summary>
     /// Configures the native Android support.
     /// </summary>
     /// <param name="options">The Sentry Unity options to use.</param>

@@ -7,6 +7,7 @@ using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using NUnit.Framework;
+using Sentry.Extensibility;
 using Sentry.Unity.Tests.SharedClasses;
 
 namespace Sentry.Unity.Android.Tests;
@@ -44,12 +45,18 @@ public class IsrgRootX1FallbackTests
         "-----END CERTIFICATE-----\n";
 
     private Func<int?> _originalSdkIntReader = null!;
+    private Func<byte[], IDiagnosticLogger?, IChainVerifier> _originalVerifierFactory = null!;
+    private IChainVerifier? _originalSharedVerifier;
     private TestLogger _logger = null!;
 
     [SetUp]
     public void SetUp()
     {
         _originalSdkIntReader = IsrgRootX1Fallback.SdkIntReader;
+        _originalVerifierFactory = IsrgRootX1Fallback.TrustManagerVerifierFactory;
+        _originalSharedVerifier = IsrgRootX1Fallback.SharedVerifier;
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => new StubVerifier();
+        IsrgRootX1Fallback.SharedVerifier = null;
         _logger = new TestLogger();
     }
 
@@ -57,6 +64,8 @@ public class IsrgRootX1FallbackTests
     public void TearDown()
     {
         IsrgRootX1Fallback.SdkIntReader = _originalSdkIntReader;
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = _originalVerifierFactory;
+        IsrgRootX1Fallback.SharedVerifier = _originalSharedVerifier;
     }
 
     private static X509Certificate2 Certificate(string pem) => new(IsrgRootX1Fallback.DecodePem(pem));
@@ -178,6 +187,34 @@ public class IsrgRootX1FallbackTests
 
         Assert.True(secondLogger.Logs.Any(log => log.message == "from the verifier thread"));
         Assert.False(firstLogger.Logs.Any(log => log.message == "from the verifier thread"));
+    }
+
+    [Test]
+    public void Apply_TrustManagerSetupFails_LeavesHandlerUnsetAndLogsError()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 24;
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => throw new InvalidOperationException("No X509TrustManager");
+        var options = Options();
+
+        IsrgRootX1Fallback.Apply(options);
+
+        Assert.Null(options.CreateHttpMessageHandler);
+        Assert.True(_logger.Logs.Any(log =>
+            log.logLevel == SentryLevel.Error && log.exception?.Message == "No X509TrustManager"));
+    }
+
+    [Test]
+    public void Apply_AfterTrustManagerSetupFailed_TriesSetupAgain()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 24;
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => throw new InvalidOperationException("No X509TrustManager");
+        IsrgRootX1Fallback.Apply(Options());
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => new StubVerifier();
+        var options = Options();
+
+        IsrgRootX1Fallback.Apply(options);
+
+        Assert.NotNull(options.CreateHttpMessageHandler);
     }
 
     [Test]

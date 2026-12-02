@@ -56,7 +56,14 @@ internal static class IsrgRootX1Fallback
 
     private static readonly Lazy<byte[]?> VerifiedRootDer = new(LoadVerifiedRootDer);
     private static readonly object VerifierLock = new();
-    private static IChainVerifier? SharedVerifier;
+    internal static IChainVerifier? SharedVerifier;
+
+    /// <summary>
+    /// Builds the checker that verifies chains with Android's trust manager; it sets that up with JNI, so it gets
+    /// called on the main thread, at init. Replaced in tests.
+    /// </summary>
+    internal static Func<byte[], IDiagnosticLogger?, IChainVerifier> TrustManagerVerifierFactory =
+        (rootDer, logger) => new AndroidTrustManagerChainVerifier(rootDer, logger);
 
     /// <summary>
     /// The logger of the shared verifier's JNI thread: the latest options' logger the fallback was applied with.
@@ -195,9 +202,10 @@ internal static class IsrgRootX1Fallback
         {
             SharedVerifierLogger.Inner = logger;
 
-            // One JNI thread for the process, however often the SDK gets initialized.
+            // One JNI thread for the process, however often the SDK gets initialized. A setup that throws leaves it
+            // unset, so the next init tries again.
             return SharedVerifier ??= new JniThreadChainVerifier(
-                new AndroidTrustManagerChainVerifier(GetRootDer(logger)!, SharedVerifierLogger),
+                TrustManagerVerifierFactory(GetRootDer(logger)!, SharedVerifierLogger),
                 AndroidJNIAdapter.Instance,
                 JniThreadChainVerifier.DefaultTimeout,
                 SharedVerifierLogger);

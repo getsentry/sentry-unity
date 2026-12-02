@@ -19,9 +19,10 @@ internal interface IChainVerifier
 /// </summary>
 /// <remarks>
 /// It calls JNI directly with exact signatures, since Unity's <c>AndroidJavaObject</c> can't pick overloads for
-/// typed arrays and <c>null</c> arguments. It has to run on a thread attached to the JVM, and only ever on one
-/// thread: <see cref="JniThreadChainVerifier"/> owns it. The Java objects it keeps are global references; every
-/// call frees its local ones.
+/// typed arrays and <c>null</c> arguments. The constructor sets up the trust manager and throws when it can't; the
+/// SDK builds it on the main thread at init. <see cref="Verify"/> then runs only on the thread
+/// <see cref="JniThreadChainVerifier"/> owns. The Java objects it keeps are global references, valid on any thread;
+/// every call frees its local ones.
 /// </remarks>
 internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
 {
@@ -30,8 +31,6 @@ internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
     private readonly byte[] _rootDer;
     private readonly IDiagnosticLogger? _logger;
 
-    private bool _initialized;
-    private string? _initializationError;
     private IntPtr _x509CertificateClass;
     private IntPtr _byteArrayInputStreamClass;
     private IntPtr _byteArrayInputStreamInit;
@@ -47,6 +46,7 @@ internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
     {
         _rootDer = rootDer;
         _logger = logger;
+        Initialize();
     }
 
     public bool Verify(IReadOnlyList<byte[]> derChain)
@@ -54,25 +54,6 @@ internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
         if (derChain.Count == 0)
         {
             return false;
-        }
-
-        if (!_initialized)
-        {
-            // Setting up the trust manager is tried once: what fails there fails the same way the next time.
-            if (_initializationError is not null)
-            {
-                throw new InvalidOperationException("Android's trust manager is unavailable: " + _initializationError);
-            }
-
-            try
-            {
-                Initialize();
-            }
-            catch (Exception e)
-            {
-                _initializationError = e.Message;
-                throw;
-            }
         }
 
         PushLocalFrame(LocalFrameCapacity + derChain.Count * 4);
@@ -168,8 +149,6 @@ internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
             {
                 throw new InvalidOperationException("Android has no X509TrustManager.");
             }
-
-            _initialized = true;
         }
         finally
         {

@@ -23,7 +23,7 @@
   - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.2...3.8.4)
 ### Fixes
 
-- On Android 7.1 (API 25) and older, events, crashes and other data the C# SDK sends to sentry.io keep arriving now that sentry.io's certificates come from Let's Encrypt, whose root (ISRG Root X1) these devices may not trust. When the DSN points to sentry.io, the SDK's own uploads also trust a bundled copy of that root, with both IL2CPP and Mono. The SDK skips this when you set `CreateHttpMessageHandler`. Your game's own `HttpClient` and `UnityWebRequest` calls to servers with Let's Encrypt certificates still fail on these devices. ([#TBD](https://github.com/getsentry/sentry-unity/pull/TBD))
+- On Android 7.1 (API 25) and older, events, crashes and other data the C# SDK sends to sentry.io keep arriving now that sentry.io's certificates come from Let's Encrypt, whose root (ISRG Root X1) these devices may not trust. When the DSN points to sentry.io, the SDK's own uploads in IL2CPP builds also trust a bundled copy of that root. The SDK skips this when you set `CreateHttpMessageHandler`. Your game's own `HttpClient` and `UnityWebRequest` calls to servers with Let's Encrypt certificates still fail on these devices. ([#TBD](https://github.com/getsentry/sentry-unity/pull/TBD))
 
 ## 4.13.0
 

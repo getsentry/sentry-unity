@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using NUnit.Framework;
+using Sentry.Extensibility;
 using Sentry.Unity.Tests.SharedClasses;
 using Sentry.Unity.Tests.Stubs;
 using UnityEngine;
@@ -15,6 +17,8 @@ public class SentryNativeAndroidTests
     private Action _fakeReinstallSentryNativeBackendStrategy;
     private TestSentryJava _testSentryJava = null!;
     private Func<int?> _originalSdkIntReader = null!;
+    private Func<byte[], IDiagnosticLogger?, IChainVerifier> _originalVerifierFactory = null!;
+    private IChainVerifier? _originalSharedVerifier;
     private readonly TestLogger _logger = new();
 
     public SentryNativeAndroidTests()
@@ -32,6 +36,10 @@ public class SentryNativeAndroidTests
         SentryNativeAndroid.SentryJava = _testSentryJava;
 
         _originalSdkIntReader = IsrgRootX1Fallback.SdkIntReader;
+        _originalVerifierFactory = IsrgRootX1Fallback.TrustManagerVerifierFactory;
+        _originalSharedVerifier = IsrgRootX1Fallback.SharedVerifier;
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => new RejectingVerifier();
+        IsrgRootX1Fallback.SharedVerifier = null;
     }
 
     [TearDown]
@@ -42,6 +50,13 @@ public class SentryNativeAndroidTests
                 _originalReinstallSentryNativeBackendStrategy)!;
 
         IsrgRootX1Fallback.SdkIntReader = _originalSdkIntReader;
+        IsrgRootX1Fallback.TrustManagerVerifierFactory = _originalVerifierFactory;
+        IsrgRootX1Fallback.SharedVerifier = _originalSharedVerifier;
+    }
+
+    private sealed class RejectingVerifier : IChainVerifier
+    {
+        public bool Verify(IReadOnlyList<byte[]> derChain) => false;
     }
 
     [Test]
@@ -140,21 +155,6 @@ public class SentryNativeAndroidTests
         SentryNativeAndroid.Configure(options);
 
         Assert.NotNull(options.CreateHttpMessageHandler);
-    }
-
-    [Test]
-    public void ConfigureMono_Android7SentryIoDsn_SetsHttpMessageHandlerOnly()
-    {
-        IsrgRootX1Fallback.SdkIntReader = () => 24;
-        SentryNativeAndroid.SentryJava = null;
-        var options = new SentryUnityOptions { Dsn = "https://key@o1.ingest.sentry.io/1" };
-
-        SentryNativeAndroid.ConfigureMono(options);
-
-        Assert.NotNull(options.CreateHttpMessageHandler);
-        Assert.Null(SentryNativeAndroid.SentryJava);
-        Assert.Null(options.ScopeObserver);
-        Assert.False(_reinstallCalled);
     }
 
     [Test]
