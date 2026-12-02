@@ -35,9 +35,9 @@ Structured logs work per log type, as in the Godot and Unreal SDKs:
 - Bump Java SDK from v8.64.0 to v8.66.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-6-g5b445eaf ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...5b445eaf)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
 
 ## 4.13.0
 
