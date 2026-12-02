@@ -153,7 +153,8 @@ public class SpinningLogo : MonoBehaviour
 
     private void Update()
     {
-        // Turn about the vertical axis, like a sign on a turntable
-        _logo.Rotate(0, 90 * Time.deltaTime, 0, Space.World);
+        // Turn about the vertical axis, like a sign on a turntable. At 40 degrees a second, a session replay
+        // recording one frame a second catches the logo at nine angles per turn rather than only front, side and back.
+        _logo.Rotate(0, 40 * Time.deltaTime, 0, Space.World);
     }
 }
