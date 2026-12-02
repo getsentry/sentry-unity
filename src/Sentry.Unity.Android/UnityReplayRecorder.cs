@@ -496,6 +496,14 @@ internal sealed class UnityReplayRecorder
         var array = AndroidJNI.ToSByteArray(pixels);
         try
         {
+            // Allocating the Java array can fail, e.g. with an OutOfMemoryError, and no JNI call may run while
+            // it's pending.
+            ThrowPendingJavaException("ToSByteArray");
+            if (array == IntPtr.Zero)
+            {
+                throw new InvalidOperationException("ToSByteArray returned no Java array.");
+            }
+
             _onFrameArgs[0].l = array;
             _onFrameArgs[1].i = width;
             _onFrameArgs[2].i = height;
