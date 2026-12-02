@@ -51,12 +51,13 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
   - The proxies' methods carry the Java method names and `[Preserve]`, for Unity's reflection dispatch
     and against code stripping. Unity hands their exceptions back to Java, so each recorder method logs its own.
   - sentry-java calls the recorder on Android's UI thread, which only updates flags and the frame config.
-  - sentry-java never sends a custom recorder a frame config. After each start or reset,
-    and when Unity's screen size changes, Unity's main thread asks the UI thread to call `onWindowSizeChanged`
-    with the activity window's size, and sentry-java computes the config from it.
-    Before the window is laid out, Unity's screen size stands in once, and a later frame asks again.
-  - It gets the window's size, not `Screen.width/height`, which can be a lower render resolution:
-    sentry-java scales recorded touches, which are in window pixels, by that config.
+  - sentry-java works out the frame config from the app's root view and hands it to `onConfigurationChanged`:
+    once the window has a size, again on each window size change (rotation included), and after each restart.
+    The recorder captures nothing until it has a config.
+  - Unity never reports a size: each config starts a new segment, so an extra call would split segments.
+  - The config follows the window, not `Screen.width/height`, which can be a lower render resolution
+    (`Screen.SetResolution`): sentry-java scales recorded touches, which are in window pixels, by it.
+    The capture texture follows `Screen.width/height`, and the blit scales it to the config's size.
   - At the config's frame rate, Unity's main thread captures the screen at end of frame,
     blits it top-down into an RGBA render texture at the recording size (`SentryScreenshot.BlitScreen`)
     and reads it back with `AsyncGPUReadback.RequestIntoNativeArray` into one persistent `NativeArray`.

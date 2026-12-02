@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Threading;
 using Sentry.Extensibility;
 using Unity.Collections;
 using UnityEngine;
@@ -15,10 +14,10 @@ namespace Sentry.Unity.Android;
 /// hands it each frame as RGBA pixels.
 /// </summary>
 /// <remarks>
-/// The Android SDK calls the recorder on Android's UI thread. Those calls only update the state below; Unity's main
-/// thread reads it and captures the frames, and the SDK's scope sync thread copies them out of Unity's memory and
-/// hands them over. No thread waits on another, but for the copy: closing the SDK blocks Unity's main thread while
-/// the UI thread stops and closes the recorder.
+/// The Android SDK calls the recorder on Android's UI thread, and gives it the frame size it works out from the app's
+/// window. Those calls only update the state below; Unity's main thread reads it and captures the frames, and the
+/// SDK's scope sync thread copies them out of Unity's memory and hands them over. No thread waits on another, but for
+/// the copy: closing the SDK blocks Unity's main thread while the UI thread stops and closes the recorder.
 /// </remarks>
 internal sealed class UnityReplayRecorder
 {
@@ -49,17 +48,11 @@ internal sealed class UnityReplayRecorder
     private volatile bool _resumed;
     private volatile bool _closed;
     private volatile FrameConfig? _config;
-    // 1 when the replay needs a frame config: every (re)started replay starts without one.
-    private int _configNeeded;
-    // The window size of the current config. Android's UI thread only.
-    private int _configuredWidth;
-    private int _configuredHeight;
 
     // Set on Unity's main thread before the recorder starts.
-    private volatile AndroidJavaObject? _replayIntegration;
+    private volatile bool _installed;
     // The replay's frame receiver, which it hands the recorder factory when it registers.
     private volatile AndroidJavaObject? _frames;
-    private AndroidJavaObject? _mainHandler;
 
     // The frame the scope sync thread hands over next. The GPU readback writes it into `_pixels`, which Unity's main
     // thread allocates and frees under `_pixelsLock`. No capture starts while a frame is queued, so at most one frame
@@ -81,8 +74,6 @@ internal sealed class UnityReplayRecorder
     private RenderTexture? _frame;
     private bool _readbackPending;
     private float _nextCaptureTime;
-    private int _screenWidth;
-    private int _screenHeight;
 
     public UnityReplayRecorder(SentryJava sentryJava, IDiagnosticLogger? logger)
     {
@@ -99,17 +90,16 @@ internal sealed class UnityReplayRecorder
     /// </summary>
     public void Install(AndroidJavaObject androidOptions)
     {
-        var replayIntegration = androidOptions.Call<AndroidJavaObject>("getReplayController");
+        using var replayIntegration = androidOptions.Call<AndroidJavaObject>("getReplayController");
         using var replayClass = new AndroidJavaClass(ReplayIntegrationClass);
         if (replayIntegration is null ||
             !AndroidJNI.IsInstanceOf(replayIntegration.GetRawObject(), replayClass.GetRawClass()))
         {
-            replayIntegration?.Dispose();
             throw new InvalidOperationException("The Android SDK's replay controller isn't its replay integration.");
         }
 
         replayIntegration.Call("setRecorderFactory", _factory);
-        _replayIntegration = replayIntegration;
+        _installed = true;
         _logger?.LogDebug("Session replay records the frames Unity captures.");
     }
 
@@ -118,26 +108,23 @@ internal sealed class UnityReplayRecorder
     /// </summary>
     public void Start()
     {
-        if (_replayIntegration is null)
+        if (!_installed)
         {
             return;
         }
 
-        using var looperClass = new AndroidJavaClass("android.os.Looper");
-        using var mainLooper = looperClass.CallStatic<AndroidJavaObject>("getMainLooper");
-        _mainHandler = new AndroidJavaObject("android.os.Handler", mainLooper);
         SentryMonoBehaviour.Instance.StartCoroutine(Run());
     }
 
     // The recorder's calls, on Android's UI thread.
 
-    // A started recorder captures until it's paused: the replay only resumes a paused one.
+    // A started recorder captures until it's paused: the replay only resumes a paused one. It captures nothing until
+    // the replay gives it a frame config, once the window has a size, and again whenever that size changes.
     private void OnStart()
     {
         _config = null;
         _resumed = true;
         _recording = true;
-        Interlocked.Exchange(ref _configNeeded, 1);
     }
 
     private void OnConfigurationChanged(AndroidJavaObject config)
@@ -155,11 +142,7 @@ internal sealed class UnityReplayRecorder
 
     private void OnPause() => _resumed = false;
 
-    private void OnReset()
-    {
-        _config = null;
-        Interlocked.Exchange(ref _configNeeded, 1);
-    }
+    private void OnReset() => _config = null;
 
     private void OnStop()
     {
@@ -191,7 +174,6 @@ internal sealed class UnityReplayRecorder
                     continue;
                 }
 
-                RequestConfig();
                 if (!IsCaptureDue())
                 {
                     continue;
@@ -217,93 +199,6 @@ internal sealed class UnityReplayRecorder
         }
 
         ReleaseFrameBuffers();
-    }
-
-    // The replay computes the frame config from the window size. It doesn't send one to a recorder of its own.
-    // A change of Unity's screen size, e.g. on rotation, asks for a new one.
-    private void RequestConfig()
-    {
-        var width = Screen.width;
-        var height = Screen.height;
-        var needed = Interlocked.Exchange(ref _configNeeded, 0) == 1;
-        if (!needed && width == _screenWidth && height == _screenHeight)
-        {
-            return;
-        }
-
-        _screenWidth = width;
-        _screenHeight = height;
-        _mainHandler?.Call<bool>("post", new AndroidJavaRunnable(() => OnWindowSizeChanged(width, height)));
-    }
-
-    // On Android's UI thread, where the replay's own recorder reports the window size. Unity's screen size can be a
-    // lower render resolution than the window. The replay scales recorded touches, which are in window pixels, by the
-    // config it computes from the window size, so it gets the window's.
-    private void OnWindowSizeChanged(int screenWidth, int screenHeight)
-    {
-        try
-        {
-            var replayIntegration = _replayIntegration;
-            if (replayIntegration is null || _closed)
-            {
-                return;
-            }
-
-            // Starting or resetting the replay clears the config on this thread, so a config for this size is current.
-            if (_config is not null && screenWidth == _configuredWidth && screenHeight == _configuredHeight)
-            {
-                return;
-            }
-
-            if (replayIntegration.Call<bool>("isRecording"))
-            {
-                var windowSize = GetWindowSize();
-                if (windowSize is null)
-                {
-                    // Before the window is laid out, Unity's screen size stands in, so recording can start. A later
-                    // frame asks again for the window's. A new size starts a new segment, so it's sent only once.
-                    _configuredWidth = 0;
-                    _configuredHeight = 0;
-                    Interlocked.Exchange(ref _configNeeded, 1);
-                    if (_config is null)
-                    {
-                        replayIntegration.Call("onWindowSizeChanged", screenWidth, screenHeight);
-                    }
-
-                    return;
-                }
-
-                var (width, height) = windowSize.Value;
-                _configuredWidth = screenWidth;
-                _configuredHeight = screenHeight;
-                replayIntegration.Call("onWindowSizeChanged", width, height);
-            }
-            else if (_recording)
-            {
-                Interlocked.Exchange(ref _configNeeded, 1);
-            }
-        }
-        catch (Exception e)
-        {
-            _logger?.LogError(e, "Session replay failed to update the frame size.");
-        }
-    }
-
-    // The size of the activity's window, in pixels. Null before it's laid out.
-    private static (int Width, int Height)? GetWindowSize()
-    {
-        using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
-        using var activity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
-        using var window = activity?.Call<AndroidJavaObject>("getWindow");
-        using var decorView = window?.Call<AndroidJavaObject>("getDecorView");
-        if (decorView is null)
-        {
-            return null;
-        }
-
-        var width = decorView.Call<int>("getWidth");
-        var height = decorView.Call<int>("getHeight");
-        return width > 0 && height > 0 ? (width, height) : null;
     }
 
     private bool IsCaptureDue()
@@ -353,7 +248,9 @@ internal sealed class UnityReplayRecorder
         AsyncGPUReadback.RequestIntoNativeArray(ref _pixels, _frame, 0, OnReadback);
     }
 
-    // Runs with no readback pending and no frame queued, so nothing else uses the textures or the pixels.
+    // Runs with no readback pending and no frame queued, so nothing else uses the textures or the pixels. The screen
+    // texture follows Unity's render resolution, which can be lower than the window's, and the frame texture the
+    // config's size: the blit scales one into the other.
     private void EnsureFrameBuffers(FrameConfig config)
     {
         if (_screen is null || _screen.width != Screen.width || _screen.height != Screen.height)
