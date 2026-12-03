@@ -205,6 +205,7 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // The experimental switch settles first: App Hang Tracking it turns on counts as already on for the watchdog.
         MigrateNativeAppHangTracking();
         MigrateAnrWatchdog();
+        MigrateDesktopBackends();
     }
 
     /// <summary>
@@ -294,6 +295,21 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         EnableAppHangTracking = true;
         AddMigrationNote("Experimental native app hang tracking was removed. It was on, so App Hang Tracking is " +
                          "now on, which also covers iOS and macOS.");
+    }
+
+    internal void MigrateDesktopBackends()
+    {
+        if (!Experimental.TakeLegacyDesktopBackends())
+        {
+            return;
+        }
+
+        _migratedOnLoad = true;
+        AddMigrationNote("The desktop crash backends moved out of Experimental to Advanced → Native Support, and the " +
+                         "backends saved under Experimental no longer apply. Windows and Linux now use the Native " +
+                         "backend (sentry-native), and macOS uses Auto: Cocoa under IL2CPP, Native under Mono. To " +
+                         "switch back, set Windows Backend to Crashpad, Linux Backend to Breakpad or macOS Backend " +
+                         "to Cocoa there.");
     }
 
     internal void MigrateAnrWatchdog()

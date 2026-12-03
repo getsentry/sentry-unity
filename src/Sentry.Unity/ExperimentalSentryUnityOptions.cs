@@ -84,6 +84,21 @@ public class ExperimentalSentryUnityOptions
         }
     }
 
+    // Reads the backends that options assets saved before carry under Experimental. They no longer apply: any of them
+    // being there sets this, and the options asset says so once on load.
+    [SerializeField]
+    [FormerlySerializedAs("<MacosBackend>k__BackingField")]
+    [FormerlySerializedAs("<WindowsBackend>k__BackingField")]
+    [FormerlySerializedAs("<LinuxBackend>k__BackingField")]
+    private int _legacyDesktopBackends = -1;
+
+    internal bool TakeLegacyDesktopBackends()
+    {
+        var found = _legacyDesktopBackends >= 0;
+        _legacyDesktopBackends = -1;
+        return found;
+    }
+
     // Reads the experimental native app hang tracking switch that options assets saved before carry. The options asset
     // turns App Hang Tracking on once on load when it was on.
     [SerializeField]
