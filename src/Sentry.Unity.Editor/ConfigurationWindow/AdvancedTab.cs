@@ -52,8 +52,7 @@ internal static class AdvancedTab
                 options.AppHangTimeout = EditorGUILayout.IntField(
                     new GUIContent("App Hang Timeout [ms]",
                         "The duration in [ms] for how long the main thread has to be blocked " +
-                        "before an app hang is reported. Shared with the experimental native app hang " +
-                        "detection.\nDefault: 5000ms"),
+                        "before an app hang is reported.\nDefault: 5000ms"),
                     options.AppHangTimeout);
                 options.AppHangTimeout = Math.Max(0, options.AppHangTimeout);
             }

@@ -273,11 +273,20 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
 
     internal void MigrateNativeAppHangTracking()
     {
-        if (Experimental.TakeLegacyNativeAppHangTracking())
+        if (!Experimental.TakeLegacyNativeAppHangTracking())
         {
-            EnableAppHangTracking = true;
-            _migratedOnLoad = true;
+            return;
         }
+
+        _migratedOnLoad = true;
+        if (EnableAppHangTracking)
+        {
+            return;
+        }
+
+        EnableAppHangTracking = true;
+        AddMigrationNote("Experimental native app hang tracking was removed. It was on, so App Hang Tracking is " +
+                         "now on, which also covers iOS and macOS.");
     }
 
     internal void MigrateAnrWatchdog()

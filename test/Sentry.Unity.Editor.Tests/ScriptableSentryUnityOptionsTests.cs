@@ -243,7 +243,30 @@ public class ScriptableSentryUnityOptionsTests
 
         Assert.IsTrue(options.EnableAppHangTracking);
         Assert.AreEqual(5000, options.AppHangTimeout);
-        Assert.IsTrue(options.TakeLoadMigration(out _));
+        Assert.IsTrue(options.TakeLoadMigration(out var notes));
+        Assert.AreEqual(2, notes.Count);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_ExperimentalAppHangTrackingOn_TurnsOnAppHangTrackingWithNote()
+    {
+        var options = LoadWithLegacyKeys(_ => { },
+            ("_legacyNativeAppHangTracking: 0", "<EnableNativeAppHangTracking>k__BackingField: 1"));
+
+        Assert.IsTrue(options.EnableAppHangTracking);
+        Assert.IsTrue(options.TakeLoadMigration(out var notes));
+        Assert.AreEqual(1, notes.Count);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_ExperimentalAppHangTrackingOnWithAppHangTrackingOn_MigratesWithoutNote()
+    {
+        var options = LoadWithLegacyKeys(o => o.EnableAppHangTracking = true,
+            ("_legacyNativeAppHangTracking: 0", "<EnableNativeAppHangTracking>k__BackingField: 1"));
+
+        Assert.IsTrue(options.EnableAppHangTracking);
+        Assert.IsTrue(options.TakeLoadMigration(out var notes));
+        Assert.AreEqual(0, notes.Count);
     }
 
     [Test]
