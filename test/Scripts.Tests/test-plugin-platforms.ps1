@@ -9,6 +9,11 @@
 #    never has, because a native plugin there is always a separate shared library loaded at runtime.
 #    Such a build only survives while the UnityLinker strips the unreferenced types.
 #
+# 3. Every Sentry assembly definition and every managed Sentry plugin, the aliased third party runtime
+#    assemblies included, carries the `!SENTRY_UNITY_DISABLE` define constraint, so a platform that
+#    defines SENTRY_UNITY_DISABLE ships none of the SDK's managed code. Unity applies define
+#    constraints to managed assemblies only, so native plugins are not checked.
+#
 # Runs against `package-release.zip` when it exists, because that is what ships. The `package-dev`
 # binaries are whatever was last built there and can describe a different branch entirely. Without
 # the zip, the `package-dev` and `package` trees are checked instead, and the `__Internal` rule only
@@ -84,7 +89,8 @@ $DevOnlyPluginScopes = @{
 }
 
 # Files the package directory is allowed to override in the release, each validated against the
-# release table above.
+# release table above. The package directory also holds the importers of the aliased runtime
+# assemblies, matched by the patterns above, so their define constraint ships in the release.
 $ExpectedReleaseOverrides = @(
     "Runtime/Sentry.Unity.Android.dll"
     "Runtime/Sentry.Unity.iOS.dll"
@@ -116,6 +122,12 @@ $DevOnlyAsmdefs = @{
 
 # Platforms where Unity loads native code exclusively as a separate shared library.
 $DynamicOnlyPlatforms = @("Win", "Win64", "Linux64")
+
+# The define that switches the SDK off for a platform, and the managed plugins that keep loading
+# without it: the editor-only aliased tooling (Mono.Cecil, FileSystemGlobbing) references nothing of
+# the SDK, and the dev package's test assemblies never ship.
+$DisableConstraint = "!SENTRY_UNITY_DISABLE"
+$UnconstrainedPluginPattern = '^(Editor/Sentry\.(Microsoft|Mono)\.|Tests/)'
 
 # ---------------------------------------------------------------------------------------------------
 # Parsing
@@ -161,6 +173,23 @@ function Get-AliasedDependencyScope([string]$path) {
         if ($path -match $rule.Pattern) { return $rule.Scope }
     }
     return $null
+}
+
+# The define constraints of a plugin importer, from both the inline `[]` form and the list form.
+function Get-PluginDefineConstraints([string]$metaText) {
+    $constraints = @()
+    $inList = $false
+    foreach ($line in ($metaText -split "`r?`n")) {
+        if ($line -match '^\s*defineConstraints:\s*(.*)$') {
+            $inList = ($Matches[1].Trim() -eq '')
+            continue
+        }
+        if ($inList) {
+            if ($line -match '^\s*-\s*(.+?)\s*$') { $constraints += $Matches[1].Trim("'", '"'); continue }
+            break
+        }
+    }
+    return $constraints
 }
 
 function Get-AsmdefPlatforms([string]$asmdefText) {
@@ -216,6 +245,7 @@ function Get-PackageFiles($source, [bool]$fromZip) {
 $failures = [Collections.ArrayList]::new()
 $scopesChecked = 0
 $importsChecked = 0
+$constraintsChecked = 0
 
 function Test-Tree($label, $files, $expectedScopes, $expectedAsmdefs) {
     $seen = @{}
@@ -238,6 +268,13 @@ function Test-Tree($label, $files, $expectedScopes, $expectedAsmdefs) {
             $script:scopesChecked++
             if ($actual -ne $expected) {
                 [void]$script:failures.Add("$label : '$described' enables '$actual', expected '$expected'")
+            }
+
+            if ($described -like "*.dll" -and $described -notmatch $script:UnconstrainedPluginPattern) {
+                $script:constraintsChecked++
+                if ((Get-PluginDefineConstraints $entry.Text) -notcontains $script:DisableConstraint) {
+                    [void]$script:failures.Add("$label : '$described' lacks the '$($script:DisableConstraint)' define constraint")
+                }
             }
 
             # The rule that holds no matter what the table says. Needs the binary, which is present in
@@ -269,6 +306,10 @@ function Test-Tree($label, $files, $expectedScopes, $expectedAsmdefs) {
             }
             if ($actual.exclude -ne $want.exclude) {
                 [void]$script:failures.Add("$label : '$path' excludePlatforms is '$($actual.exclude)', expected '$($want.exclude)'")
+            }
+            $script:constraintsChecked++
+            if (@(($entry.Text | ConvertFrom-Json).defineConstraints) -notcontains $script:DisableConstraint) {
+                [void]$script:failures.Add("$label : '$path' lacks the '$($script:DisableConstraint)' define constraint")
             }
         }
     }
@@ -332,5 +373,5 @@ if ($failures.Count -gt 0) {
     exit 3
 }
 
-Write-Host "Pinned $scopesChecked platform scope(s); verified __Internal imports on $importsChecked assembly(ies)." -ForegroundColor Green
+Write-Host "Pinned $scopesChecked platform scope(s); verified __Internal imports on $importsChecked assembly(ies) and the disable constraint on $constraintsChecked." -ForegroundColor Green
 exit 0
