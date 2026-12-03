@@ -284,35 +284,35 @@ internal static class AdvancedTab
 
             using (new EditorGUI.DisabledScope(!options.MacosNativeSupportEnabled))
             {
-                options.Experimental.MacosBackend = (MacosBackend)EditorGUILayout.EnumPopup(
+                options.MacosBackend = (MacosBackend)EditorGUILayout.EnumPopup(
                     new GUIContent(
                         "macOS Backend",
                         "Cocoa: uses sentry-cocoa via the Objective-C bridge. Requires IL2CPP.\n" +
                         "Native: uses sentry-native with the new out-of-process crash daemon. " +
                         "Uploads crashes immediately and supports both IL2CPP and Mono."),
-                    options.Experimental.MacosBackend);
+                    options.MacosBackend);
             }
 
             using (new EditorGUI.DisabledScope(!options.WindowsNativeSupportEnabled))
             {
-                options.Experimental.WindowsBackend = (WindowsBackend)EditorGUILayout.EnumPopup(
+                options.WindowsBackend = (WindowsBackend)EditorGUILayout.EnumPopup(
                     new GUIContent(
                         "Windows Backend",
                         "Crashpad: ships crashpad_handler.exe as the out-of-process handler.\n" +
                         "Native: uses sentry-native's new out-of-process sentry-crash.exe daemon. " +
                         "Uploads crashes immediately."),
-                    options.Experimental.WindowsBackend);
+                    options.WindowsBackend);
             }
 
             using (new EditorGUI.DisabledScope(!options.LinuxNativeSupportEnabled))
             {
-                options.Experimental.LinuxBackend = (LinuxBackend)EditorGUILayout.EnumPopup(
+                options.LinuxBackend = (LinuxBackend)EditorGUILayout.EnumPopup(
                     new GUIContent(
                         "Linux Backend",
                         "Breakpad: in-process handler; crashes are uploaded on the next launch.\n" +
                         "Native: uses sentry-native's new out-of-process sentry-crash daemon. " +
                         "Uploads crashes immediately."),
-                    options.Experimental.LinuxBackend);
+                    options.LinuxBackend);
             }
 
         }

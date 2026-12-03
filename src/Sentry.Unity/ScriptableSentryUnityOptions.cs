@@ -7,7 +7,7 @@ using UnityEngine.Serialization;
 
 namespace Sentry.Unity;
 
-public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver
+public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver, IDesktopBackendOptions
 {
     /// <summary>
     /// Relative to Assets/Resources
@@ -169,6 +169,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool WindowsNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool MacosNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool LinuxNativeSupportEnabled { get; set; } = true;
+    [field: SerializeField] public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Native;
+    [field: SerializeField] public MacosBackend MacosBackend { get; set; } = MacosBackend.Auto;
+    [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Native;
     [field: SerializeField] public bool XboxNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool PlayStationNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool SwitchNativeSupportEnabled { get; set; } = true;
@@ -186,10 +189,14 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [NonSerialized] private bool _migratedOnLoad;
     [NonSerialized] private List<string>? _migrationNotes;
 
+    private void OnEnable() => Experimental.SetOwner(this);
+
     void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
     void ISerializationCallbackReceiver.OnAfterDeserialize()
     {
+        Experimental.SetOwner(this);
+
         // The structured log toggles settle first: a log type that ends up not sent as a structured log keeps its
         // breadcrumbs.
         MigrateStructuredLogToggles();
@@ -403,9 +410,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             }
         };
 
-        options.Experimental.MacosBackend = Experimental.MacosBackend;
-        options.Experimental.WindowsBackend = Experimental.WindowsBackend;
-        options.Experimental.LinuxBackend = Experimental.LinuxBackend;
+        options.MacosBackend = MacosBackend;
+        options.WindowsBackend = WindowsBackend;
+        options.LinuxBackend = LinuxBackend;
 
         // By default, the cacheDirectoryPath gets set on known platforms. We're overwriting this behaviour here.
         if (!EnableOfflineCaching)
@@ -455,9 +462,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // The macOS / Windows / Linux Native backends hand crash uploads to an out-of-process handler that gets
         // killed when the player exits. Raise the untouched default so the handler has time to flush, and keep a
         // value the user chose.
-        if (options.Experimental.MacosBackend == MacosBackend.Native
-            || options.Experimental.WindowsBackend == WindowsBackend.Native
-            || options.Experimental.LinuxBackend == LinuxBackend.Native)
+        if (options.MacosBackend == MacosBackend.Native
+            || options.WindowsBackend == WindowsBackend.Native
+            || options.LinuxBackend == LinuxBackend.Native)
         {
             var recommended = TimeSpan.FromSeconds(10);
             var defaultTimeout = TimeSpan.FromSeconds(2);

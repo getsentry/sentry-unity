@@ -155,7 +155,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
     // load the x64 library, so `native-sdks.targets` writes each backend into an `x86`/`x64` subfolder.
     internal static string GetWindowsBackendDir(BuildTarget target, SentryUnityOptions options)
     {
-        var backend = options.Experimental.WindowsBackend == WindowsBackend.Native ? "SentryNative~" : "Sentry~";
+        var backend = options.WindowsBackend == WindowsBackend.Native ? "SentryNative~" : "Sentry~";
         var arch = target == BuildTarget.StandaloneWindows ? "x86" : "x64";
         return Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/Windows/{backend}/{arch}");
     }
@@ -164,7 +164,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
     // so the architecture comes from the Linux build settings.
     internal static string GetLinuxBackendDir(SentryUnityOptions options, string arch)
     {
-        var backend = options.Experimental.LinuxBackend == LinuxBackend.Native ? "SentryNative~" : "Sentry~";
+        var backend = options.LinuxBackend == LinuxBackend.Native ? "SentryNative~" : "Sentry~";
         return Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/Linux/{backend}/{arch}");
     }
 
@@ -197,7 +197,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 var windowsBackendSourcePath = GetWindowsBackendDir(target, options);
                 if (!Directory.Exists(windowsBackendSourcePath))
                 {
-                    var buildTarget = options.Experimental.WindowsBackend == WindowsBackend.Native ? "BuildWindowsNativeSDK" : "BuildWindowsSDK";
+                    var buildTarget = options.WindowsBackend == WindowsBackend.Native ? "BuildWindowsNativeSDK" : "BuildWindowsSDK";
                     throw new BuildFailedException(
                         $"Sentry Windows plugin directory not found: {windowsBackendSourcePath}\n" +
                         $"Run 'dotnet msbuild /t:{buildTarget} src/Sentry.Unity' (or 'dotnet msbuild /t:DownloadNativeSDKs src/Sentry.Unity') to populate it.");
@@ -217,7 +217,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 break;
 
             case BuildTarget.StandaloneOSX:
-                var backendSourcePath = options.Experimental.MacosBackend == MacosBackend.Native
+                var backendSourcePath = options.MacosBackend == MacosBackend.Native
                     ? Path.Combine(pluginsPath, "macOS", "SentryNative~")
                     : Path.Combine(pluginsPath, "macOS", "Sentry~");
                 var contents = Path.Combine(executablePath, "Contents");
@@ -238,7 +238,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 var linuxBackendSourcePath = GetLinuxBackendDir(options, linuxArch);
                 if (!Directory.Exists(linuxBackendSourcePath))
                 {
-                    var buildTarget = options.Experimental.LinuxBackend == LinuxBackend.Native ? "BuildLinuxNativeSDK" : "BuildLinuxSDK";
+                    var buildTarget = options.LinuxBackend == LinuxBackend.Native ? "BuildLinuxNativeSDK" : "BuildLinuxSDK";
                     throw new BuildFailedException(
                         $"Sentry Linux plugin directory not found: {linuxBackendSourcePath}\n" +
                         $"Run 'dotnet msbuild /t:{buildTarget} src/Sentry.Unity' (or 'dotnet msbuild /t:DownloadNativeSDKs src/Sentry.Unity') to populate it.");
@@ -515,7 +515,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 AddPath(paths, Path.Combine(buildOutputDir, executableName), logger, required: true);
 
                 // Sentry dSYM from package
-                if (options.Experimental.MacosBackend == MacosBackend.Native)
+                if (options.MacosBackend == MacosBackend.Native)
                 {
                     var packageMacOSDir = $"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/SentryNative~";
                     AddPath(paths, Path.GetFullPath($"{packageMacOSDir}/libsentry-native.dylib.dSYM"), logger);

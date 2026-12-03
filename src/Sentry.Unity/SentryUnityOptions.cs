@@ -17,7 +17,7 @@ namespace Sentry.Unity;
 /// <remarks>
 /// Options to configure Unity while extending the Sentry .NET SDK functionality.
 /// </remarks>
-public sealed class SentryUnityOptions : SentryOptions
+public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
 {
     /// <summary>
     /// UPM name of Sentry Unity SDK (package.json)
@@ -220,8 +220,7 @@ public sealed class SentryUnityOptions : SentryOptions
     /// Enables experimental native app hang detection. This is disabled by default.
     /// On iOS and macOS with the Cocoa backend, this uses <c>sentry-cocoa</c>. On Android and native desktop
     /// backends, this uses <c>sentry-native</c>. Android requires <see cref="NdkIntegrationEnabled"/> and macOS
-    /// requires <see cref="ExperimentalSentryUnityOptions.MacosBackend"/> to be set to
-    /// <see cref="MacosBackend.Native"/> when using sentry-native.
+    /// uses sentry-native when <see cref="MacosBackend"/> resolves to <see cref="Sentry.Unity.MacosBackend.Native"/>.
     /// </summary>
     public bool EnableAppHangTracking { get; set; } = false;
 
@@ -319,7 +318,7 @@ public sealed class SentryUnityOptions : SentryOptions
 
     /// <summary>
     /// Path to the native crash handler executable. Defaults to next to the player executable.
-    /// Applies to Windows, Linux, and macOS with <see cref="MacosBackend.Native"/>.
+    /// Applies to the Native backend on Windows, Linux and macOS.
     /// </summary>
     public string? NativeHandlerPath { get; set; }
 
@@ -329,19 +328,51 @@ public sealed class SentryUnityOptions : SentryOptions
     public bool WindowsNativeSupportEnabled { get; set; } = true;
 
     /// <summary>
+    /// Selects the native backend to use on Windows. Defaults to <see cref="Sentry.Unity.WindowsBackend.Native"/>,
+    /// sentry-native's out-of-process <c>sentry-crash.exe</c> daemon, which uploads crashes immediately. Use
+    /// <see cref="Sentry.Unity.WindowsBackend.Crashpad"/> to ship <c>crashpad_handler.exe</c> as the handler instead.
+    /// With the Native backend, the default <c>ShutdownTimeout</c> of 2 seconds is raised to 10 seconds so the
+    /// out-of-process handler has time to flush before the player exits. A <c>ShutdownTimeout</c> you set yourself is
+    /// kept.
+    /// </summary>
+    public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Native;
+
+    /// <summary>
     /// Whether the SDK should add native support for MacOS
     /// </summary>
     public bool MacosNativeSupportEnabled { get; set; } = true;
 
     /// <summary>
+    /// Selects the native backend to use on macOS. Defaults to <see cref="Sentry.Unity.MacosBackend.Auto"/>, which uses
+    /// <see cref="Sentry.Unity.MacosBackend.Cocoa"/> under IL2CPP and <see cref="Sentry.Unity.MacosBackend.Native"/>
+    /// under Mono. Cocoa requires IL2CPP. Native is the out-of-process sentry-native backend, which uploads crashes
+    /// immediately and supports both IL2CPP and Mono.
+    /// With the Native backend, the default <c>ShutdownTimeout</c> of 2 seconds is raised to 10 seconds so the
+    /// out-of-process handler has time to flush before the player exits. A <c>ShutdownTimeout</c> you set yourself is
+    /// kept.
+    /// </summary>
+    public MacosBackend MacosBackend { get; set; } = MacosBackend.Auto;
+
+    /// <summary>
     /// Experimental options. APIs and defaults here may change between releases.
     /// </summary>
-    public ExperimentalSentryUnityOptions Experimental { get; } = new();
+    public ExperimentalSentryUnityOptions Experimental { get; }
 
     /// <summary>
     /// Whether the SDK should add native support for Linux
     /// </summary>
     public bool LinuxNativeSupportEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Selects the native backend to use on Linux. Defaults to <see cref="Sentry.Unity.LinuxBackend.Native"/>,
+    /// sentry-native's out-of-process <c>sentry-crash</c> daemon, which uploads crashes immediately. Use
+    /// <see cref="Sentry.Unity.LinuxBackend.Breakpad"/> for the in-process handler that uploads crashes on the next
+    /// launch.
+    /// With the Native backend, the default <c>ShutdownTimeout</c> of 2 seconds is raised to 10 seconds so the
+    /// out-of-process handler has time to flush before the player exits. A <c>ShutdownTimeout</c> you set yourself is
+    /// kept.
+    /// </summary>
+    public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Native;
 
     /// <summary>
     /// Whether the SDK should add native support for Xbox
@@ -533,6 +564,8 @@ public sealed class SentryUnityOptions : SentryOptions
         ISentryUnityInfo? unityInfo = null,
         bool isBuilding = false)
     {
+        Experimental = new ExperimentalSentryUnityOptions(this);
+
         // NOTE: 'SentryPlatformServices.UnityInfo' throws when the UnityInfo has not been set. This should not happen.
         // The PlatformServices are set through the RuntimeLoad attribute in 'SentryInitialization.cs' and are required
         // to be present.

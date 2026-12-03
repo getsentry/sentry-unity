@@ -224,67 +224,35 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
-    public void Experimental_MacosBackend_DefaultValue_IsCocoa()
+    public void DesktopBackends_DefaultValues_AreNativeAndAuto()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
 
-        Assert.AreEqual(MacosBackend.Cocoa, scriptableOptions.Experimental.MacosBackend);
+        Assert.AreEqual(WindowsBackend.Native, scriptableOptions.WindowsBackend);
+        Assert.AreEqual(LinuxBackend.Native, scriptableOptions.LinuxBackend);
+        Assert.AreEqual(MacosBackend.Auto, scriptableOptions.MacosBackend);
     }
 
     [Test]
-    public void ToSentryUnityOptions_MacosBackendNative_Propagates()
+    public void ToSentryUnityOptions_DesktopBackends_Propagate()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.MacosBackend = MacosBackend.Native;
+        scriptableOptions.WindowsBackend = WindowsBackend.Crashpad;
+        scriptableOptions.LinuxBackend = LinuxBackend.Breakpad;
+        scriptableOptions.MacosBackend = MacosBackend.Cocoa;
 
         var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
 
-        Assert.AreEqual(MacosBackend.Native, options.Experimental.MacosBackend);
-    }
-
-    [Test]
-    public void Experimental_WindowsBackend_DefaultValue_IsCrashpad()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-
-        Assert.AreEqual(WindowsBackend.Crashpad, scriptableOptions.Experimental.WindowsBackend);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_WindowsBackendNative_Propagates()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.WindowsBackend = WindowsBackend.Native;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(WindowsBackend.Native, options.Experimental.WindowsBackend);
-    }
-
-    [Test]
-    public void Experimental_LinuxBackend_DefaultValue_IsBreakpad()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-
-        Assert.AreEqual(LinuxBackend.Breakpad, scriptableOptions.Experimental.LinuxBackend);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_LinuxBackendNative_Propagates()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.LinuxBackend = LinuxBackend.Native;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(LinuxBackend.Native, options.Experimental.LinuxBackend);
+        Assert.AreEqual(WindowsBackend.Crashpad, options.WindowsBackend);
+        Assert.AreEqual(LinuxBackend.Breakpad, options.LinuxBackend);
+        Assert.AreEqual(MacosBackend.Cocoa, options.MacosBackend);
     }
 
     [Test]
     public void ToSentryUnityOptions_NativeBackendWithDefaultShutdownTimeout_RaisesToTenSeconds()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.WindowsBackend = WindowsBackend.Native;
+        scriptableOptions.WindowsBackend = WindowsBackend.Native;
 
         var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
 
@@ -295,7 +263,7 @@ public class ScriptableSentryUnityOptionsTests
     public void ToSentryUnityOptions_NativeBackendWithUserShutdownTimeout_KeepsIt()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.LinuxBackend = LinuxBackend.Native;
+        scriptableOptions.LinuxBackend = LinuxBackend.Native;
         scriptableOptions.ShutdownTimeout = 5000;
 
         var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
@@ -307,6 +275,9 @@ public class ScriptableSentryUnityOptionsTests
     public void ToSentryUnityOptions_NoNativeBackend_KeepsDefaultShutdownTimeout()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.WindowsBackend = WindowsBackend.Crashpad;
+        scriptableOptions.LinuxBackend = LinuxBackend.Breakpad;
+        scriptableOptions.MacosBackend = MacosBackend.Cocoa;
 
         var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
 

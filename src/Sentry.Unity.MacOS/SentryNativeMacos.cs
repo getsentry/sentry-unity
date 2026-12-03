@@ -9,7 +9,7 @@ public static class SentryNativeMacos
 {
     public static void Configure(SentryUnityOptions options)
     {
-        if (options.Experimental.MacosBackend == MacosBackend.Native)
+        if (options.MacosBackend == MacosBackend.Native)
         {
             SentryNative.Configure(options);
             return;
@@ -33,7 +33,7 @@ public static class SentryNativeMacos
             return;
         }
 
-        if (options.Experimental.MacosBackend == MacosBackend.Cocoa
+        if (options.MacosBackend == MacosBackend.Cocoa
             && SentryPlatformServices.UnityInfo.IL2CPP)
         {
             SentryNativeCocoa.Close(options);
