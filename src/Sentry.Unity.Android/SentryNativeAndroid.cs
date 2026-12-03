@@ -9,7 +9,7 @@ namespace Sentry.Unity.Android;
 /// <summary>
 /// Access to the Sentry native support on Android.
 /// </summary>
-public static class SentryNativeAndroid
+internal static class SentryNativeAndroid
 {
     // This is an internal static field that gets overwritten during testing. We cannot have it as optional
     // parameter on `Configure` due SentryNativeAndroid being public

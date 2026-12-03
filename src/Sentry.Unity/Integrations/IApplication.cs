@@ -23,7 +23,7 @@ internal interface IApplication
 /// <summary>
 /// Semi-internal class to be used by other Sentry.Unity assemblies
 /// </summary>
-public sealed class ApplicationAdapter : IApplication
+internal sealed class ApplicationAdapter : IApplication
 {
     public static readonly ApplicationAdapter Instance = new();
 

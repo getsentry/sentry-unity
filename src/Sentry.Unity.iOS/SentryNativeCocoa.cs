@@ -7,7 +7,7 @@ namespace Sentry.Unity.iOS;
 /// <summary>
 /// Access to the Sentry native support on iOS/macOS.
 /// </summary>
-public static class SentryNativeCocoa
+internal static class SentryNativeCocoa
 {
     private static IDiagnosticLogger? Logger;
 

@@ -9,7 +9,7 @@ namespace Sentry.Unity.NativeUtils;
 /// the MainThreadData. These are then available during both auto and manual initialization.
 /// </summary>
 /// <remarks>Consider this <c>internal</c>.</remarks>
-public static class SentryPlatformServices
+internal static class SentryPlatformServices
 {
     private static ISentryUnityInfo? _unityInfo;
 
