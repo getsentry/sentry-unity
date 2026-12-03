@@ -9,10 +9,9 @@
 #    never has, because a native plugin there is always a separate shared library loaded at runtime.
 #    Such a build only survives while the UnityLinker strips the unreferenced types.
 #
-# 3. Every Sentry assembly definition and every managed Sentry plugin, the aliased third party runtime
-#    assemblies included, carries the `!SENTRY_UNITY_DISABLE` define constraint, so a platform that
-#    defines SENTRY_UNITY_DISABLE ships none of the SDK's managed code. Unity applies define
-#    constraints to managed assemblies only, so native plugins are not checked.
+# 3. Every Sentry assembly definition and every Sentry plugin, the aliased third party runtime
+#    assemblies and the native bridge sources included, carries the `!SENTRY_UNITY_DISABLE` define
+#    constraint, so a platform that defines SENTRY_UNITY_DISABLE ships none of the SDK's code.
 #
 # Runs against `package-release.zip` when it exists, because that is what ships. The `package-dev`
 # binaries are whatever was last built there and can describe a different branch entirely. Without
@@ -123,9 +122,9 @@ $DevOnlyAsmdefs = @{
 # Platforms where Unity loads native code exclusively as a separate shared library.
 $DynamicOnlyPlatforms = @("Win", "Win64", "Linux64")
 
-# The define that switches the SDK off for a platform, and the managed plugins that keep loading
-# without it: the editor-only aliased tooling (Mono.Cecil, FileSystemGlobbing) references nothing of
-# the SDK, and the dev package's test assemblies never ship.
+# The define that switches the SDK off for a platform, and the plugins that keep loading without it:
+# the editor-only aliased tooling (Mono.Cecil, FileSystemGlobbing) references nothing of the SDK, and
+# the dev package's test assemblies never ship.
 $DisableConstraint = "!SENTRY_UNITY_DISABLE"
 $UnconstrainedPluginPattern = '^(Editor/Sentry\.(Microsoft|Mono)\.|Tests/)'
 
@@ -270,7 +269,7 @@ function Test-Tree($label, $files, $expectedScopes, $expectedAsmdefs) {
                 [void]$script:failures.Add("$label : '$described' enables '$actual', expected '$expected'")
             }
 
-            if ($described -like "*.dll" -and $described -notmatch $script:UnconstrainedPluginPattern) {
+            if ($described -notmatch $script:UnconstrainedPluginPattern) {
                 $script:constraintsChecked++
                 if ((Get-PluginDefineConstraints $entry.Text) -notcontains $script:DisableConstraint) {
                     [void]$script:failures.Add("$label : '$described' lacks the '$($script:DisableConstraint)' define constraint")

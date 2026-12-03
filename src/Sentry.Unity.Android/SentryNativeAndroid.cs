@@ -11,8 +11,7 @@ namespace Sentry.Unity.Android;
 /// </summary>
 internal static class SentryNativeAndroid
 {
-    // This is an internal static field that gets overwritten during testing. We cannot have it as optional
-    // parameter on `Configure` due SentryNativeAndroid being public
+    // Overwritten by the tests to stand in for the Java SDK.
     internal static ISentryJava? SentryJava;
 
     private static IDiagnosticLogger? Logger;
