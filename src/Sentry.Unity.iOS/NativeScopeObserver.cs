@@ -2,7 +2,7 @@ using System;
 
 namespace Sentry.Unity.iOS;
 
-public class NativeScopeObserver : ScopeObserver
+internal class NativeScopeObserver : ScopeObserver
 {
     public NativeScopeObserver(string name, SentryOptions options) : base(name, options) { }
 

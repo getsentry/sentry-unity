@@ -14,3 +14,8 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Sentry.Unity.iOS.Tests")]
 [assembly: InternalsVisibleTo("Sentry.Unity.Android")]
 [assembly: InternalsVisibleTo("Sentry.Unity.Android.Tests")]
+[assembly: InternalsVisibleTo("Sentry.Unity.MacOS")]
+[assembly: InternalsVisibleTo("io.sentry.unity.runtime")]
+[assembly: InternalsVisibleTo("io.sentry.unity.dev.runtime")]
+[assembly: InternalsVisibleTo("io.sentry.unity.editor")]
+[assembly: InternalsVisibleTo("io.sentry.unity.dev.editor")]

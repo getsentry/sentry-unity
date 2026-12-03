@@ -6,7 +6,7 @@ namespace Sentry.Unity.WebGL;
 /// <summary>
 /// Configure Sentry for WebGL
 /// </summary>
-public static class SentryWebGL
+internal static class SentryWebGL
 {
     /// <summary>
     /// Configures the WebGL support.
