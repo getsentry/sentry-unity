@@ -118,6 +118,29 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    public void ToSentryUnityOptions_NewOptions_CaptureNoStructuredLogs()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.IsTrue(options.CaptureStructuredLogsForLogType.Values.All(capture => !capture));
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_OneStructuredLogToggle_CapturesOnlyThatType()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.StructuredLogOnDebugLogWarning = true;
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        CollectionAssert.AreEquivalent(
+            new[] { LogType.Warning },
+            options.CaptureStructuredLogsForLogType.Where(pair => pair.Value).Select(pair => pair.Key));
+    }
+
+    [Test]
     public void ToSentryUnityOptions_MapsAutoMetricsOptions()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
