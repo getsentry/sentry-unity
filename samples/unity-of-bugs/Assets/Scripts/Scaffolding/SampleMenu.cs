@@ -123,9 +123,9 @@ namespace Sentry.Unity.Samples
         {
             switch (SentrySdk.GetLastRunState())
             {
-                case CrashedLastRun.Crashed:
+                case SentrySdk.CrashedLastRun.Crashed:
                     return "Last run crashed";
-                case CrashedLastRun.DidNotCrash:
+                case SentrySdk.CrashedLastRun.DidNotCrash:
                     return "Last run ended cleanly";
                 default:
                     return "Last run: unknown";

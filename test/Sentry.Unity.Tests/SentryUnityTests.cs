@@ -152,7 +152,7 @@ public class SentryUnitySelfInitializationTests
         var result = SentrySdk.GetLastRunState();
 
         // Assert
-        Assert.AreEqual(CrashedLastRun.Unknown, result);
+        Assert.AreEqual(SentrySdk.CrashedLastRun.Unknown, result);
     }
 
     [Test]
@@ -170,7 +170,7 @@ public class SentryUnitySelfInitializationTests
         var result = SentrySdk.GetLastRunState();
 
         // Assert
-        Assert.AreEqual(CrashedLastRun.Crashed, result);
+        Assert.AreEqual(SentrySdk.CrashedLastRun.Crashed, result);
     }
 
     [Test]
@@ -188,7 +188,7 @@ public class SentryUnitySelfInitializationTests
         var result = SentrySdk.GetLastRunState();
 
         // Assert
-        Assert.AreEqual(CrashedLastRun.DidNotCrash, result);
+        Assert.AreEqual(SentrySdk.CrashedLastRun.DidNotCrash, result);
     }
 
     [Test]
@@ -206,7 +206,7 @@ public class SentryUnitySelfInitializationTests
         var result = SentrySdk.GetLastRunState();
 
         // Assert
-        Assert.AreEqual(CrashedLastRun.Unknown, result);
+        Assert.AreEqual(SentrySdk.CrashedLastRun.Unknown, result);
     }
 
     [Test]

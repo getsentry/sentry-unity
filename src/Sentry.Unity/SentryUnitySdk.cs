@@ -96,7 +96,7 @@ internal class SentryUnitySdk
         }
     }
 
-    public CrashedLastRun GetLastRunState()
+    public SentrySdk.CrashedLastRun CrashedLastRun()
     {
         if (_options.CrashedLastRun is null)
         {
@@ -111,12 +111,12 @@ internal class SentryUnitySdk
                                   "This might be due to a missing or disabled native integration.");
             }
 
-            return CrashedLastRun.Unknown;
+            return SentrySdk.CrashedLastRun.Unknown;
         }
 
         return _options.CrashedLastRun.Invoke()
-            ? CrashedLastRun.Crashed
-            : CrashedLastRun.DidNotCrash;
+            ? SentrySdk.CrashedLastRun.Crashed
+            : SentrySdk.CrashedLastRun.DidNotCrash;
     }
 
     // Takes the screenshot right away, so feedback sent after the end of a frame shows the whole frame

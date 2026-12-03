@@ -66,6 +66,29 @@ public static partial class SentrySdk
     }
 
     /// <summary>
+    /// Represents the crash state of the game's previous run.
+    /// Used to determine if the last execution terminated normally or crashed.
+    /// </summary>
+    public enum CrashedLastRun
+    {
+        /// <summary>
+        /// The LastRunState is unknown. This might be due to the SDK not being initialized, native crash support
+        /// missing, or being disabled.
+        /// </summary>
+        Unknown,
+
+        /// <summary>
+        /// The application did not crash during the last run.
+        /// </summary>
+        DidNotCrash,
+
+        /// <summary>
+        /// The application crashed during the last run.
+        /// </summary>
+        Crashed
+    }
+
+    /// <summary>
     /// Retrieves the crash state of the previous application run.
     /// This indicates whether the application terminated normally or crashed.
     /// </summary>
@@ -77,7 +100,7 @@ public static partial class SentrySdk
             return CrashedLastRun.Unknown;
         }
 
-        return UnitySdk.GetLastRunState();
+        return UnitySdk.CrashedLastRun();
     }
 
     /// <summary>

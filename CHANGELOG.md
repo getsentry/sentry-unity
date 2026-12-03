@@ -22,7 +22,6 @@ Structured logs are chosen per log type, with no master switch:
 `SentrySdk` follows the .NET SDK's names:
 
 - `SentrySdk.CaptureFeedback(string message, string? email, string? name, bool addScreenshot)` is removed. `SentrySdk.CaptureFeedback(string message, string? contactEmail = null, string? name = null, ...)`, the overload from the .NET SDK, takes `addScreenshot` as its last parameter, `false` by default. Calls that passed the screenshot flag by position name it: `CaptureFeedback(message, email, name, addScreenshot: true)`, and calls that named the email `email:` name it `contactEmail:`. With `addScreenshot: true`, the screenshot is attached next to the attachments of the `hint` passed in.
-- `SentrySdk.CrashedLastRun` is the top-level `Sentry.Unity.CrashedLastRun`, which `SentrySdk.GetLastRunState()` returns. Code that named `SentrySdk.CrashedLastRun.Crashed` names `CrashedLastRun.Crashed`.
 
 ### Features
 
