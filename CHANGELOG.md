@@ -11,7 +11,7 @@ The .NET SDK update to 7.x removes or hides these APIs:
 - `SentryOptions.EnableMetrics` is removed. Drop metrics by returning `null` from `SetBeforeSendMetric`. ([#5690](https://github.com/getsentry/sentry-dotnet/pull/5690))
 - `SentryOptions.CrashedLastRun` is internal, and `ScopeObserver` and `EnableScopeSync` can only be set by subclasses of `SentryOptions`. The SDK sets them for its native integrations, and `SentrySdk.GetLastRunState()` tells whether the last run crashed. ([#5631](https://github.com/getsentry/sentry-dotnet/pull/5631), [#5930](https://github.com/getsentry/sentry-dotnet/pull/5930))
 - `SentryOptions.EnableLogs` is removed, and logs written through `SentrySdk.Logger` are always sent. Drop them by returning `null` from `options.SetBeforeSendLog`. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
-- `SentrySdk.CaptureFeedback(message, email, name, addScreenshot)` is removed. The .NET SDK's `CaptureFeedback(message, contactEmail, name, ...)` takes `addScreenshot` as its last parameter: `CaptureFeedback(message, email, name, addScreenshot: true)`. The screenshot is added to the attachments of the `hint` passed in.
+- `SentrySdk.CaptureFeedback(message, email, name, addScreenshot)` is removed. The .NET SDK's `CaptureFeedback(message, contactEmail, name, ...)` takes `addScreenshot` as its last parameter: `CaptureFeedback(message, email, name, addScreenshot: true)`. The screenshot is added to the attachments of the `hint` passed in. ([#2969](https://github.com/getsentry/sentry-unity/pull/2969))
 
 Structured logs are chosen per log type, with no master switch:
 
