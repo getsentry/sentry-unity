@@ -27,10 +27,6 @@ Options that were marked obsolete are removed. An options asset saved with them 
 - `Experimental.EnableNativeAppHangTracking` is removed. Use `EnableAppHangTracking` instead. An asset that had it on gets App Hang Tracking turned on, which also covers iOS and macOS, where the experimental switch had no effect. ([#2970](https://github.com/getsentry/sentry-unity/pull/2970))
 - `ScriptableSentryUnityOptions.EnableMetrics` is removed. Metrics are always on: turn off the individual `Auto*Metrics` options, or filter metrics with `SetBeforeSendMetric`. ([#2828](https://github.com/getsentry/sentry-unity/pull/2828), [#2970](https://github.com/getsentry/sentry-unity/pull/2970))
 
-### Features
-
-- The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
-
 ### Fixes
 
 - Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
