@@ -237,6 +237,27 @@ public class SentryUnitySelfInitializationTests
     }
 
     [Test]
+    public void CaptureFeedback_AddScreenshot_AddsScreenshotNextToHintAttachments()
+    {
+        SentryHint? sentHint = null;
+        var options = new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn };
+        options.SetBeforeSendFeedback((_, hint) =>
+        {
+            sentHint = hint;
+            return null;
+        });
+        SentrySdk.Init(options);
+
+        var hint = SentryHint.WithAttachments(new SentryAttachment(AttachmentType.Default,
+            new ByteAttachmentContent(new byte[] { 1 }), "log.txt", "text/plain"));
+        SentrySdk.CaptureFeedback("The bugs are too friendly", hint: hint, addScreenshot: true);
+
+        Assert.IsNotNull(sentHint);
+        CollectionAssert.AreEquivalent(new[] { "log.txt", "screenshot.jpg" },
+            sentHint!.Attachments.Select(attachment => attachment.FileName));
+    }
+
+    [Test]
     public void ConfigureUnsupportedPlatformFallbacks()
     {
         var options = new SentryUnityOptions(application: new TestApplication())

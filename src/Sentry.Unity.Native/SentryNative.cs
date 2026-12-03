@@ -94,24 +94,12 @@ public static class SentryNative
         }
         options.CrashedLastRun = () => crashedLastRun;
 
-        if (options.NativeAppHangTrackingEnabled)
+        if (options.EnableAppHangTracking)
         {
             Logger?.LogDebug("Starting the app-hang heartbeat coroutine.");
             SentryMonoBehaviour.Instance.StartAppHangHeartbeat(
                 SentryNativeBridge.AppHangHeartbeat,
                 SentryNativeBridge.AppHangPause);
-
-            // sentry-native handles app-hang detection on the desktop platforms. Where it is effective, skip the
-            // C# ANR watchdog so a hang isn't reported twice (mirrors the iOS/sentry-cocoa behavior).
-            if (platform is RuntimePlatform.OSXPlayer or RuntimePlatform.OSXServer
-                or RuntimePlatform.WindowsPlayer or RuntimePlatform.WindowsServer
-                or RuntimePlatform.LinuxPlayer or RuntimePlatform.LinuxServer)
-            {
-                Logger?.LogDebug("Disabling the C# ANR watchdog - sentry-native handles app hang detection.");
-#pragma warning disable CS0618 // Type or member is obsolete
-                options.DisableAnrIntegration();
-#pragma warning restore CS0618 // Type or member is obsolete
-            }
         }
 
         ShouldReinstallBackend = true;

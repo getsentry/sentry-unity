@@ -123,15 +123,13 @@ public static class SentryNativeAndroid
         // When attached, the app's native SDK decides on app hang tracking. It doesn't send heartbeats, so the game does.
         var appHangTracking = isAttached
             ? SentryJava.IsNdkAppHangTrackingEnabled() is true
-            : options.NativeAppHangTrackingEnabled && options.NdkIntegrationEnabled;
+            : options.EnableAppHangTracking && options.NdkIntegrationEnabled;
         if (appHangTracking)
         {
             Logger?.LogDebug("Starting the app-hang heartbeat coroutine.");
             SentryMonoBehaviour.Instance.StartAppHangHeartbeat(
                 SentryNative.AppHangHeartbeat,
                 SentryNative.AppHangPause);
-            Logger?.LogDebug("Disabling the C# ANR watchdog - sentry-native handles app hang detection.");
-            options.RemoveIntegration<AnrIntegration>();
         }
 
         options.CrashedLastRun = () =>
