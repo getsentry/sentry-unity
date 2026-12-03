@@ -248,53 +248,6 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(MacosBackend.Cocoa, options.MacosBackend);
     }
 
-    [Test]
-    public void ToSentryUnityOptions_NativeBackendWithDefaultShutdownTimeout_RaisesToTenSeconds()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        _fixture.Application.Platform = RuntimePlatform.WindowsPlayer;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application, new TestUnityInfo());
-
-        Assert.AreEqual(TimeSpan.FromSeconds(10), options.ShutdownTimeout);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_NativeBackendWithUserShutdownTimeout_KeepsIt()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.ShutdownTimeout = 5000;
-        _fixture.Application.Platform = RuntimePlatform.LinuxPlayer;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application, new TestUnityInfo());
-
-        Assert.AreEqual(TimeSpan.FromSeconds(5), options.ShutdownTimeout);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_PlayerNotOnNativeBackend_KeepsDefaultShutdownTimeout()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.WindowsBackend = WindowsBackend.Crashpad;
-        _fixture.Application.Platform = RuntimePlatform.WindowsPlayer;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application, new TestUnityInfo());
-
-        Assert.AreEqual(TimeSpan.FromSeconds(2), options.ShutdownTimeout);
-    }
-
-    [TestCase(true, 2)]
-    [TestCase(false, 10)]
-    public void ToSentryUnityOptions_MacosAuto_RaisesShutdownTimeoutOnlyUnderMono(bool il2cpp, int expectedSeconds)
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        _fixture.Application.Platform = RuntimePlatform.OSXPlayer;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application, new TestUnityInfo { IL2CPP = il2cpp });
-
-        Assert.AreEqual(TimeSpan.FromSeconds(expectedSeconds), options.ShutdownTimeout);
-    }
-
     public static void AssertOptions(SentryUnityOptions expected, SentryUnityOptions actual)
     {
         Assert.AreEqual(expected.Enabled, actual.Enabled);

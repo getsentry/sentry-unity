@@ -196,8 +196,6 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
         BuildTarget target, SentryUnityOptions options, string executablePath, string buildOutputDir, string linuxArch,
         bool isMono)
     {
-        var pluginsPath = Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins");
-
         switch (target)
         {
             case BuildTarget.StandaloneWindows:
