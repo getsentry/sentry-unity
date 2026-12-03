@@ -113,4 +113,19 @@ public class BuildPostProcessTests
         Assert.AreEqual(arch, Path.GetFileName(actual));
         Assert.AreEqual(expectedBackendDir, Path.GetFileName(Path.GetDirectoryName(actual)));
     }
+
+    [TestCase(MacosBackend.Auto, false, "Sentry~")]
+    [TestCase(MacosBackend.Auto, true, "SentryNative~")]
+    [TestCase(MacosBackend.Cocoa, true, "Sentry~")]
+    [TestCase(MacosBackend.Native, false, "SentryNative~")]
+    public void GetMacosBackendDir_ResolvesBackendByScriptingBackend(
+        MacosBackend backend, bool isMono, string expectedBackendDir)
+    {
+        var options = new SentryUnityOptions();
+        options.MacosBackend = backend;
+
+        var actual = BuildPostProcess.GetMacosBackendDir(options, isMono);
+
+        Assert.AreEqual(expectedBackendDir, Path.GetFileName(actual));
+    }
 }
