@@ -19,6 +19,10 @@ Structured logs are chosen per log type, with no master switch:
 - `SentryUnityOptions.AddBreadcrumbsWithStructuredLogs` and `ScriptableSentryUnityOptions.AddBreadcrumbsWithStructuredLogs` are obsolete and have no effect, and the Logging tab has no "Attach logs as breadcrumbs in addition to sending them as structured logs" switch. `AddBreadcrumbsForLogType`, the Breadcrumbs column, alone decides which log types add breadcrumbs, whether or not they are sent as structured logs. A project that had the switch off has the Breadcrumbs cell of each log type it sends as a structured log turned off once when it loads, so those log types still add no breadcrumbs; the log types it doesn't send as structured logs now add breadcrumbs as their Breadcrumbs cell says. Code that sets `CaptureStructuredLogsForLogType` sets `AddBreadcrumbsForLogType` to `false` for the log types that shouldn't also add breadcrumbs. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 - When the Unity SDK initializes the native SDKs at runtime, which is the default for `AndroidNativeInitializationType` and `IosNativeInitializationType` and how it starts the macOS SDK, they have logs enabled, so logs that native code sends go to Sentry. With build-time initialization on Android or iOS, logs stay off in the native SDK, and when the app starts the native SDK itself, its own options decide. This starts no automatic capture of native log output. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 
+### Features
+
+- Experimental session replay on Android, including replays for C# errors. Turn it on with the Session Replay sample rates in the Advanced tab's Experimental section, or through `options.Experimental.SessionReplay` in code. Session replay requires runtime initialization of the Android SDK. ([#2948](https://github.com/getsentry/sentry-unity/pull/2948))
+
 ### Fixes
 
 - Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))

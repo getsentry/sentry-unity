@@ -14,6 +14,8 @@ public static class SentryNativeAndroid
     // This is an internal static field that gets overwritten during testing. We cannot have it as optional
     // parameter on `Configure` due SentryNativeAndroid being public
     internal static ISentryJava? SentryJava;
+    // Like `SentryJava`. Created only when the replay is set up, from the `SentryJava` that `Configure` creates.
+    internal static IAndroidReplayController? ReplayController;
 
     private static IDiagnosticLogger? Logger;
 
@@ -96,6 +98,8 @@ public static class SentryNativeAndroid
         options.EnableScopeSync = true;
         options.NativeDebugImageProvider = new Native.NativeDebugImageProvider();
         options.NativeConnection = SentryJava.GetConnection;
+
+        options.ReplaySession = AndroidReplaySession.Setup(options, GetReplayController) ?? options.ReplaySession;
 
         if (isExternal)
         {
@@ -189,6 +193,9 @@ public static class SentryNativeAndroid
 
         Logger?.LogInfo("Successfully configured the Android SDK");
     }
+
+    private static IAndroidReplayController GetReplayController() =>
+        ReplayController ??= new AndroidReplayController((SentryJava)SentryJava!);
 
     // The game runs in its own process and continues the trace the app was in when it showed the game, with its user.
     private static void UseMainProcessScope(SentryUnityOptions options, ISentryJava sentryJava)

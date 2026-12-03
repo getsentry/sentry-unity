@@ -309,6 +309,21 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(LinuxBackend.Native, options.Experimental.LinuxBackend);
     }
 
+    [Test]
+    public void ToSentryUnityOptions_SessionReplay_Propagates()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.Experimental.SessionReplay.SessionSampleRate = 0.25;
+        scriptableOptions.Experimental.SessionReplay.OnErrorSampleRate = 0.75;
+        scriptableOptions.Experimental.SessionReplay.Quality = SessionReplayQuality.High;
+
+        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
+
+        Assert.AreEqual(0.25, options.Experimental.SessionReplay.SessionSampleRate);
+        Assert.AreEqual(0.75, options.Experimental.SessionReplay.OnErrorSampleRate);
+        Assert.AreEqual(SessionReplayQuality.High, options.Experimental.SessionReplay.Quality);
+    }
+
     public static void AssertOptions(SentryUnityOptions expected, SentryUnityOptions actual)
     {
         Assert.AreEqual(expected.Enabled, actual.Enabled);
