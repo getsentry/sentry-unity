@@ -56,7 +56,7 @@ dotnet msbuild /t:<Target> src/Sentry.Unity
 | `BuildAndroidSDK` | Publish local NDK and build Android Java artifacts. |
 | `BuildLinuxSDK` / `BuildLinuxNativeSDK` | Build Linux legacy/native backend artifacts. |
 | `BuildWindowsSDK` / `BuildWindowsNativeSDK` | Build Windows legacy/native backend artifacts. |
-| `BuildMacOSNativeSDK` | Build experimental macOS sentry-native backend. |
+| `BuildMacOSNativeSDK` | Build macOS sentry-native backend artifacts. |
 | `PublishNativeNdkLocal` | Publish sentry-native NDK to Maven local. |
 
 ## Android Local Development

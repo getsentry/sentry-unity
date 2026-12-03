@@ -78,14 +78,15 @@ MonoBehaviour:
   <WindowsNativeSupportEnabled>k__BackingField: 1
   <MacosNativeSupportEnabled>k__BackingField: 1
   <LinuxNativeSupportEnabled>k__BackingField: 1
+  <WindowsBackend>k__BackingField: 0
+  <MacosBackend>k__BackingField: 0
+  <LinuxBackend>k__BackingField: 0
   <XboxNativeSupportEnabled>k__BackingField: 1
   <PlayStationNativeSupportEnabled>k__BackingField: 1
   <SwitchNativeSupportEnabled>k__BackingField: 1
   <Il2CppLineNumberSupportEnabled>k__BackingField: 1
   <Experimental>k__BackingField:
-    <MacosBackend>k__BackingField: 0
-    <WindowsBackend>k__BackingField: 0
-    <LinuxBackend>k__BackingField: 0
+    _legacyDesktopBackends: -1
   <OptionsConfiguration>k__BackingField: {fileID: 11400000, guid: cea63afb7c75f429799422326f926abe, type: 2}
   <Debug>k__BackingField: 1
   <DebugOnlyInEditor>k__BackingField: 0

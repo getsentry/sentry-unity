@@ -8,9 +8,10 @@
 
 ## macOS Backends
 
-- Default: Cocoa, IL2CPP-only.
-- Experimental: sentry-native out-of-process backend, supports Mono and IL2CPP.
-- On macOS IL2CPP, both code paths compile; `Experimental.MacosBackend` chooses runtime configuration.
+- `MacosBackend` defaults to Auto: Cocoa under IL2CPP, Native under Mono.
+- Cocoa: sentry-cocoa, IL2CPP-only.
+- Native: sentry-native out-of-process backend, supports Mono and IL2CPP.
+- On macOS IL2CPP, both code paths compile; `MacosBackend`, resolved by `MacosBackendExtensions.Resolve`, chooses runtime configuration.
 
 ## Cocoa Behavior
 

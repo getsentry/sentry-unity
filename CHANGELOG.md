@@ -27,6 +27,11 @@ Options that were marked obsolete are removed. An options asset saved with them 
 - `Experimental.EnableNativeAppHangTracking` is removed. Use `EnableAppHangTracking` instead. An asset that had it on gets App Hang Tracking turned on, which also covers iOS and macOS, where the experimental switch had no effect. ([#2970](https://github.com/getsentry/sentry-unity/pull/2970))
 - `ScriptableSentryUnityOptions.EnableMetrics` is removed. Metrics are always on: turn off the individual `Auto*Metrics` options, or filter metrics with `SetBeforeSendMetric`. ([#2828](https://github.com/getsentry/sentry-unity/pull/2828), [#2970](https://github.com/getsentry/sentry-unity/pull/2970))
 
+Native is the default crash backend on Windows and Linux, and on macOS under Mono:
+
+- `SentryUnityOptions.WindowsBackend`, `MacosBackend` and `LinuxBackend` choose the desktop crash backend, and the Advanced tab shows them under Native Support. Windows and Linux use the Native backend by default: sentry-native with its out-of-process `sentry-crash` handler, which uploads a crash as it happens. macOS uses Auto: Cocoa under IL2CPP and Native under Mono, so Mono players on macOS report native crashes. To keep the earlier backend, set `WindowsBackend` to `Crashpad`, `LinuxBackend` to `Breakpad` or `MacosBackend` to `Cocoa`.
+- `Experimental.WindowsBackend`, `Experimental.MacosBackend` and `Experimental.LinuxBackend` are obsolete and set the options' backends. An options asset that saved a backend under Experimental uses the new defaults: the Editor saves it once and logs one warning that says how to switch back.
+
 ### Features
 
 - The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
