@@ -74,6 +74,27 @@ public static class SentryUnityOptionsExtensions
         };
     }
 
+    /// <summary>
+    /// Whether the player on <paramref name="platform"/> reports crashes through the out-of-process sentry-native
+    /// backend: native support is on there and its backend is, or on macOS resolves to, Native.
+    /// </summary>
+    internal static bool UsesNativeDesktopBackend(this SentryUnityOptions options, RuntimePlatform platform)
+    {
+        if (!options.IsNativeSupportEnabled(platform))
+        {
+            return false;
+        }
+
+        return platform switch
+        {
+            RuntimePlatform.WindowsPlayer or RuntimePlatform.WindowsServer => options.WindowsBackend == WindowsBackend.Native,
+            RuntimePlatform.LinuxPlayer or RuntimePlatform.LinuxServer => options.LinuxBackend == LinuxBackend.Native,
+            RuntimePlatform.OSXPlayer or RuntimePlatform.OSXServer =>
+                options.MacosBackend.Resolve(options.UnityInfo.IL2CPP) == MacosBackend.Native,
+            _ => false
+        };
+    }
+
     internal static void SetupUnityLogging(this SentryUnityOptions options)
     {
         if (options.Debug)

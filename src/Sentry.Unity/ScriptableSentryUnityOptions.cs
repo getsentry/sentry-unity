@@ -476,11 +476,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         options.SetupUnityLogging();
 
         // The macOS / Windows / Linux Native backends hand crash uploads to an out-of-process handler that gets
-        // killed when the player exits. Raise the untouched default so the handler has time to flush, and keep a
-        // value the user chose.
-        if (options.MacosBackend == MacosBackend.Native
-            || options.WindowsBackend == WindowsBackend.Native
-            || options.LinuxBackend == LinuxBackend.Native)
+        // killed when the player exits. When the player uses one, raise the untouched default so the handler has time
+        // to flush, and keep a value the user chose.
+        if (options.UsesNativeDesktopBackend(application.Platform))
         {
             var recommended = TimeSpan.FromSeconds(10);
             var defaultTimeout = TimeSpan.FromSeconds(2);

@@ -9,17 +9,18 @@ public static class SentryNativeMacos
 {
     public static void Configure(SentryUnityOptions options)
     {
-        if (options.MacosBackend == MacosBackend.Native)
+        var il2cpp = SentryPlatformServices.UnityInfo.IL2CPP;
+        if (options.MacosBackend.Resolve(il2cpp) == MacosBackend.Native)
         {
             SentryNative.Configure(options);
             return;
         }
 
-        if (!SentryPlatformServices.UnityInfo.IL2CPP)
+        if (!il2cpp)
         {
             options.DiagnosticLogger?.LogWarning(
                 "Cocoa backend requires IL2CPP on macOS. Native crash reporting is disabled. " +
-                "Set macOS Backend to Native or enable IL2CPP.");
+                "Set macOS Backend to Native or Auto, or enable IL2CPP.");
             return;
         }
 
@@ -33,8 +34,8 @@ public static class SentryNativeMacos
             return;
         }
 
-        if (options.MacosBackend == MacosBackend.Cocoa
-            && SentryPlatformServices.UnityInfo.IL2CPP)
+        var il2cpp = SentryPlatformServices.UnityInfo.IL2CPP;
+        if (il2cpp && options.MacosBackend.Resolve(il2cpp) == MacosBackend.Cocoa)
         {
             SentryNativeCocoa.Close(options);
         }
