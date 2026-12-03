@@ -54,6 +54,8 @@ using Sentry.Unity.Default;
 #endif
 
 [assembly: AlwaysLinkAssembly]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("io.sentry.unity.editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("io.sentry.unity.dev.editor")]
 
 namespace Sentry.Unity
 {
@@ -119,7 +121,7 @@ namespace Sentry.Unity
 
     }
 
-    public class SentryUnityInfo : ISentryUnityInfo
+    internal class SentryUnityInfo : ISentryUnityInfo
     {
         private readonly FrameTiming[] _frameTimings = new FrameTiming[1];
 

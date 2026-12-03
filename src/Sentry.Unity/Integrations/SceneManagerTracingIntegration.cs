@@ -30,7 +30,7 @@ internal class SceneManagerTracingIntegration : ISdkIntegration
     }
 }
 
-public class SceneManagerTracingAPI : SceneManagerAPI
+internal class SceneManagerTracingAPI : SceneManagerAPI
 {
     public const string TransactionOperation = "scene.load";
     private const string SpanOperation = "scene.load";

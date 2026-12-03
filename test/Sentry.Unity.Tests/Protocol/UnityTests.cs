@@ -64,21 +64,21 @@ public sealed class UnityTests
     }
 
     [TestCaseSource(nameof(TestCases))]
-    public void SerializeObject_TestCase_SerializesAsExpected((Unity.Protocol.Unity device, string serialized) @case)
+    public void SerializeObject_TestCase_SerializesAsExpected((object device, string serialized) @case)
     {
-        var actual = @case.device.ToJsonString();
+        var actual = ((Unity.Protocol.Unity)@case.device).ToJsonString();
 
         Assert.AreEqual(@case.serialized, actual);
     }
 
     private static object[] TestCases =
     {
-        new object[] { (new Unity.Protocol.Unity(), "{\"type\":\"unity\"}") },
-        new object[] { (new Unity.Protocol.Unity { InstallMode = "Adhoc" }, "{\"type\":\"unity\",\"install_mode\":\"Adhoc\"}") },
-        new object[] { (new Unity.Protocol.Unity { IsMainThread = false }, "{\"type\":\"unity\",\"is_main_thread\":false}") },
-        new object[] { (new Unity.Protocol.Unity { CopyTextureSupport = "TextureToRT" }, "{\"type\":\"unity\",\"copy_texture_support\":\"TextureToRT\"}") },
-        new object[] { (new Unity.Protocol.Unity { RenderingThreadingMode = "NativeGraphicsJobs" }, "{\"type\":\"unity\",\"rendering_threading_mode\":\"NativeGraphicsJobs\"}") },
-        new object[] { (new Unity.Protocol.Unity { TargetFrameRate = "30" }, "{\"type\":\"unity\",\"target_frame_rate\":\"30\"}") },
-        new object[] { (new Unity.Protocol.Unity { ActiveSceneName = "TestScene" }, "{\"type\":\"unity\",\"active_scene_name\":\"TestScene\"}") }
+        new object[] { ((object)new Unity.Protocol.Unity(), "{\"type\":\"unity\"}") },
+        new object[] { ((object)new Unity.Protocol.Unity { InstallMode = "Adhoc" }, "{\"type\":\"unity\",\"install_mode\":\"Adhoc\"}") },
+        new object[] { ((object)new Unity.Protocol.Unity { IsMainThread = false }, "{\"type\":\"unity\",\"is_main_thread\":false}") },
+        new object[] { ((object)new Unity.Protocol.Unity { CopyTextureSupport = "TextureToRT" }, "{\"type\":\"unity\",\"copy_texture_support\":\"TextureToRT\"}") },
+        new object[] { ((object)new Unity.Protocol.Unity { RenderingThreadingMode = "NativeGraphicsJobs" }, "{\"type\":\"unity\",\"rendering_threading_mode\":\"NativeGraphicsJobs\"}") },
+        new object[] { ((object)new Unity.Protocol.Unity { TargetFrameRate = "30" }, "{\"type\":\"unity\",\"target_frame_rate\":\"30\"}") },
+        new object[] { ((object)new Unity.Protocol.Unity { ActiveSceneName = "TestScene" }, "{\"type\":\"unity\",\"active_scene_name\":\"TestScene\"}") }
     };
 }
