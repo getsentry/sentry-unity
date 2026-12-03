@@ -123,10 +123,10 @@ $DevOnlyAsmdefs = @{
 $DynamicOnlyPlatforms = @("Win", "Win64", "Linux64")
 
 # The define that switches the SDK off for a platform, and the plugins that keep loading without it:
-# the editor-only aliased tooling (Mono.Cecil, FileSystemGlobbing) references nothing of the SDK, and
-# the dev package's test assemblies never ship.
+# the editor-only aliased tooling (Mono.Cecil, FileSystemGlobbing) references nothing of the SDK, the
+# dev package's test assemblies never ship, and the sample's native demo plugins are the user's own code.
 $DisableConstraint = "!SENTRY_UNITY_DISABLE"
-$UnconstrainedPluginPattern = '^(Editor/Sentry\.(Microsoft|Mono)\.|Tests/)'
+$UnconstrainedPluginPattern = '^(Editor/Sentry\.(Microsoft|Mono)\.|Tests/|Samples~/)'
 
 # ---------------------------------------------------------------------------------------------------
 # Parsing
