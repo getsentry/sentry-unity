@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## Unreleased (v5)
 
 ### Breaking Changes
 
@@ -11,6 +11,7 @@ The .NET SDK update to 7.x removes or hides these APIs:
 - `SentryOptions.EnableMetrics` is removed. Drop metrics by returning `null` from `SetBeforeSendMetric`. ([#5690](https://github.com/getsentry/sentry-dotnet/pull/5690))
 - `SentryOptions.CrashedLastRun` is internal, and `ScopeObserver` and `EnableScopeSync` can only be set by subclasses of `SentryOptions`. The SDK sets them for its native integrations, and `SentrySdk.GetLastRunState()` tells whether the last run crashed. ([#5631](https://github.com/getsentry/sentry-dotnet/pull/5631), [#5930](https://github.com/getsentry/sentry-dotnet/pull/5930))
 - `SentryOptions.EnableLogs` is removed, and logs written through `SentrySdk.Logger` are always sent. Drop them by returning `null` from `options.SetBeforeSendLog`. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
+- `SentrySdk.CaptureFeedback(message, email, name, addScreenshot)` is removed. The .NET SDK's `CaptureFeedback(message, contactEmail, name, ...)` takes `addScreenshot` as its last parameter: `CaptureFeedback(message, email, name, addScreenshot: true)`. The screenshot is added to the attachments of the `hint` passed in. ([#2969](https://github.com/getsentry/sentry-unity/pull/2969))
 
 Structured logs are chosen per log type, with no master switch:
 
@@ -36,15 +37,24 @@ Options that were marked obsolete are removed. An options asset saved with them 
 
 ### Dependencies
 
+- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+  - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
+
+## Unreleased
+
+### Features
+
+- The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
+
+### Dependencies
+
 - Bump Native SDK from v0.17.6 to v0.17.7 ([#2960](https://github.com/getsentry/sentry-unity/pull/2960))
   - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0177)
   - [diff](https://github.com/getsentry/sentry-native/compare/0.17.6...0.17.7)
 - Bump Java SDK from v8.64.0 to v8.66.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8660)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.66.0)
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
-  - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
 
 ## 4.13.0
 
