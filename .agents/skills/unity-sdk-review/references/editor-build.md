@@ -9,7 +9,7 @@ Read this when a hunk touches `src/Sentry.Unity.Editor/**`, `src/Sentry.Unity.Ed
 | `Native/{Switch,PS5,Xbox}NativePluginBuildPreProcess` | `IPreprocessBuildWithReport` | -100 |
 | `Il2CppBuildPreProcess`, `MonoLinkerProcessor` | `IPreprocessBuildWithReport` | 0 |
 | `WebGL/BuildPreProcess` | `IPreprocessBuildWithReport` | 1 |
-| `Native/NativeBuildPostProcess` (Windows, Linux, macOS, consoles) | `IPostprocessBuildWithReport` | 1 |
+| `Native/BuildPostProcess` (Windows, Linux, macOS, consoles) | `IPostprocessBuildWithReport` | 1 |
 | `Android/AndroidManifestConfiguration` | `IPostGenerateGradleAndroidProject` | `PostGenerateGradleProjectCallbackOrder` |
 | `Sentry.Unity.Editor.iOS/BuildPostProcess` | `[PostProcessBuild(1)]` | 1 |
 
