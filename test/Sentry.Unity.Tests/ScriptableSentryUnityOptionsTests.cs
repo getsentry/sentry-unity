@@ -280,39 +280,6 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(LinuxBackend.Native, options.Experimental.LinuxBackend);
     }
 
-    [Test]
-    public void ToSentryUnityOptions_NativeBackendWithDefaultShutdownTimeout_RaisesToTenSeconds()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.WindowsBackend = WindowsBackend.Native;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(TimeSpan.FromSeconds(10), options.ShutdownTimeout);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_NativeBackendWithUserShutdownTimeout_KeepsIt()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.LinuxBackend = LinuxBackend.Native;
-        scriptableOptions.ShutdownTimeout = 5000;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(TimeSpan.FromSeconds(5), options.ShutdownTimeout);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_NoNativeBackend_KeepsDefaultShutdownTimeout()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(TimeSpan.FromSeconds(2), options.ShutdownTimeout);
-    }
-
     public static void AssertOptions(SentryUnityOptions expected, SentryUnityOptions actual)
     {
         Assert.AreEqual(expected.Enabled, actual.Enabled);

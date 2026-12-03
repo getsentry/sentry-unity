@@ -18,7 +18,7 @@
 | Linux | In-process Breakpad | `sentry-crash` |
 | macOS | Cocoa | `sentry-crash` |
 
-Experimental native modes raise the default 2 s shutdown timeout to 10 seconds, and keep a user-set value, with a warning when it is below 10 seconds.
+Experimental native modes raise minimum shutdown timeout to 10 seconds.
 
 ## Post-Build Behavior
 
