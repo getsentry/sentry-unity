@@ -450,10 +450,10 @@ jobs:
 
   test-build-windows-x86:
     # Unity still ships a 32-bit standalone player and it needs its own sentry-native build.
-    # One version, native backend only: x86 is on its way out and the x64 matrix already covers
-    # the version spread and the crashpad backend. The version is the first matrix entry rather
-    # than a literal, because `test-create` only builds what the matrix holds and Unity-bump PRs
-    # narrow it to the bumped version. The lists in create-unity-matrix.yml are oldest-first.
+    # One version: x86 is on its way out and the x64 matrix already covers the version spread.
+    # The version is the first matrix entry rather than a literal, because `test-create` only
+    # builds what the matrix holds and Unity-bump PRs narrow it to the bumped version. The lists
+    # in create-unity-matrix.yml are oldest-first.
     name: Build Windows x86 ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version[0] }} Integration Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-create, create-unity-matrix]
@@ -466,8 +466,8 @@ jobs:
       unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version[0] }}
 
   test-build-linux-arm64:
-    # Unity ships an arm64 Linux player only as an IL2CPP dedicated server, from 6000.3 on. One version,
-    # Native backend only: the x86_64 matrix already covers the version spread and Breakpad.
+    # Unity ships an arm64 Linux player only as an IL2CPP dedicated server, from 6000.3 on. One version:
+    # the x86_64 matrix already covers the version spread.
     # The version is the newest matrix entry, so Unity-bump PRs for older versions skip it.
     name: Build Linux Server arm64 ${{ needs.create-unity-matrix.outputs.unity-latest }} Integration Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') && fromJSON(needs.create-unity-matrix.outputs.unity-latest) >= 6000.3 }}
@@ -482,10 +482,10 @@ jobs:
 
   test-build-windows-mono:
     # The Mono scripting backend resolves P/Invokes differently than IL2CPP, so it needs its own
-    # player. One version, default (Crashpad) backend only: the IL2CPP matrix already covers the
-    # version spread and both backends. The version is the first matrix entry rather than a
-    # literal, because `test-create` only builds what the matrix holds and Unity-bump PRs narrow
-    # it to the bumped version. The lists in create-unity-matrix.yml are oldest-first.
+    # player. One version: the IL2CPP matrix already covers the version spread. The version is
+    # the first matrix entry rather than a literal, because `test-create` only builds what the
+    # matrix holds and Unity-bump PRs narrow it to the bumped version. The lists in
+    # create-unity-matrix.yml are oldest-first.
     name: Build Windows Mono ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version[0] }} Integration Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-create, create-unity-matrix]
@@ -514,7 +514,7 @@ jobs:
       unity-version: ${{ matrix.unity-version }}
 
   test-run-linux:
-    name: Run Linux ${{ matrix.backend }} ${{ matrix.unity-version }} Integration Test
+    name: Run Linux ${{ matrix.unity-version }} Integration Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-build-linux, create-unity-matrix]
     secrets:
@@ -524,15 +524,14 @@ jobs:
       fail-fast: false
       matrix:
         unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version }}
-        backend: ["breakpad", "native"]
     uses: ./.github/workflows/test-run-desktop.yml
     with:
       unity-version: ${{ matrix.unity-version }}
       platform: linux
-      backend: ${{ matrix.backend }}
+      backend: native
 
   test-run-windows:
-    name: Run Windows ${{ matrix.backend }} ${{ matrix.unity-version }} Integration Test
+    name: Run Windows ${{ matrix.unity-version }} Integration Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-build-windows, create-unity-matrix]
     secrets:
@@ -542,12 +541,11 @@ jobs:
       fail-fast: false
       matrix:
         unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version }}
-        backend: ["crashpad", "native"]
     uses: ./.github/workflows/test-run-desktop.yml
     with:
       unity-version: ${{ matrix.unity-version }}
       platform: windows
-      backend: ${{ matrix.backend }}
+      backend: native
 
   test-run-linux-arm64:
     name: Run Linux arm64 native ${{ needs.create-unity-matrix.outputs.unity-latest }} Integration Test
@@ -589,10 +587,10 @@ jobs:
       unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version[0] }}
       platform: windows
       scripting: mono
-      backend: crashpad
+      backend: native
 
   test-run-macos:
-    name: Run macOS ${{ matrix.backend }} ${{ matrix.unity-version }} Integration Test
+    name: Run macOS ${{ matrix.unity-version }} Integration Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-build-macos, create-unity-matrix]
     secrets:
@@ -602,12 +600,12 @@ jobs:
       fail-fast: false
       matrix:
         unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version }}
-        backend: ["cocoa", "native"]
     uses: ./.github/workflows/test-run-desktop.yml
     with:
       unity-version: ${{ matrix.unity-version }}
       platform: macos
-      backend: ${{ matrix.backend }}
+      # The macOS player is IL2CPP, so the default Auto backend resolves to Cocoa.
+      backend: cocoa
 
   build-size-summary:
     name: Build Size

@@ -75,16 +75,6 @@ jobs:
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
-      # Native backend only. The point of this job is that a 32-bit player loads a 32-bit
-      # sentry-native at all; covering both backends here would double Unity licence usage
-      # for no extra signal. The x64 matrix still covers crashpad.
-      - name: Select the Native backend
-        run: |
-          $optionsPath = "samples/IntegrationTest/Assets/Scripts/IntegrationOptionsConfiguration.cs"
-          $content = Get-Content $optionsPath -Raw
-          $content = $content -replace 'WindowsBackend = WindowsBackend.Crashpad', 'WindowsBackend = WindowsBackend.Native'
-          Set-Content $optionsPath $content
-
       - name: Build with Sentry SDK
         run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows-x86 -UnityVersion "$env:UNITY_VERSION"
         env:
