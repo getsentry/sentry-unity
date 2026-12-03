@@ -51,19 +51,6 @@ void SentryNativeBridgeSetTrace(const char *traceId, const char *spanId) { }
 void SentryNativeBridgeSetEnvironment(const char *environment) { }
 
 void SentryNativeBridgeWriteScope( // clang-format off
-    // // const char *AppStartTime,
-    // const char *AppBuildType,
-    // // const char *OperatingSystemRawDescription,
-    // int DeviceProcessorCount,
-    // const char *DeviceCpuDescription,
-    // const char *DeviceTimezone,
-    // int8_t DeviceSupportsVibration,
-    // const char *DeviceName,
-    // int8_t DeviceSimulator,
-    // const char *DeviceDeviceUniqueIdentifier,
-    // const char *DeviceDeviceType,
-    // // const char *DeviceModel,
-    // // long DeviceMemorySize,
     int32_t GpuId,
     const char *GpuName,
     const char *GpuVendorName,
