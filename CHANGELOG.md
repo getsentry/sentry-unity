@@ -37,7 +37,7 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 ### Fixes
 
 - Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
-- A second `SentrySdk.Init` while the SDK runs is skipped, and the first initialization stays in place. With "Enable Sentry" checked in the Sentry options, the SDK initializes itself on startup, so a `SentrySdk.Init` call from code doesn't replace those options; uncheck it to initialize from code. With `Debug` on, the skipped call logs a warning. Initializing again after the SDK closed, such as in the next play session, works as before.
+- A second `SentrySdk.Init` while the SDK runs is skipped, and the first initialization stays in place. With "Enable Sentry" checked in the Sentry options, the SDK initializes itself on startup, so a `SentrySdk.Init` call from code doesn't replace those options; uncheck it to initialize from code. With `Debug` on, the skipped call logs a warning. Initializing again after the SDK closed, such as in the next play session, works as before. ([#2972](https://github.com/getsentry/sentry-unity/pull/2972))
 
 ### Dependencies
 
