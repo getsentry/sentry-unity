@@ -83,8 +83,17 @@ public class ScriptableSentryUnityOptionsEditor : UnityEditor.Editor
         EditorGUILayout.Toggle("NDK Scope Sync", options.NdkScopeSyncEnabled);
         EditorGUI.indentLevel--;
         EditorGUILayout.Toggle("Windows Native Support", options.WindowsNativeSupportEnabled);
+        EditorGUI.indentLevel++;
+        EditorGUILayout.EnumPopup("Windows Backend", options.WindowsBackend);
+        EditorGUI.indentLevel--;
         EditorGUILayout.Toggle("macOS Native Support", options.MacosNativeSupportEnabled);
+        EditorGUI.indentLevel++;
+        EditorGUILayout.EnumPopup("macOS Backend", options.MacosBackend);
+        EditorGUI.indentLevel--;
         EditorGUILayout.Toggle("Linux Native Support", options.LinuxNativeSupportEnabled);
+        EditorGUI.indentLevel++;
+        EditorGUILayout.EnumPopup("Linux Backend", options.LinuxBackend);
+        EditorGUI.indentLevel--;
         EditorGUILayout.Toggle("IL2CPP line numbers", options.Il2CppLineNumberSupportEnabled);
 
         EditorGUILayout.Space();
