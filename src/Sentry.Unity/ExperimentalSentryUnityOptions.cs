@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Sentry.Unity;
 
@@ -39,10 +40,16 @@ public class ExperimentalSentryUnityOptions
     /// </summary>
     [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Breakpad;
 
-    /// <summary>
-    /// Legacy opt-in for native app hang detection. Use <see cref="SentryUnityOptions.EnableAppHangTracking"/>
-    /// instead. This property will be removed in a future version.
-    /// </summary>
-    [Obsolete("Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    [field: SerializeField] public bool EnableNativeAppHangTracking { get; set; } = false;
+    // Reads the experimental native app hang tracking switch that options assets saved before carry. The options asset
+    // turns App Hang Tracking on once on load when it was on.
+    [SerializeField]
+    [FormerlySerializedAs("<EnableNativeAppHangTracking>k__BackingField")]
+    private bool _legacyNativeAppHangTracking;
+
+    internal bool TakeLegacyNativeAppHangTracking()
+    {
+        var enabled = _legacyNativeAppHangTracking;
+        _legacyNativeAppHangTracking = false;
+        return enabled;
+    }
 }

@@ -22,7 +22,6 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
 
 ## Constraints
 
-- Android native ANR and C# ANR monitor different threads; both can report one full hang.
 - Historical Android ANRs are runtime-only; no manifest metadata exists for this setting.
 - Local Android build steps and Maven-local version constraint: see `build.md`.
 

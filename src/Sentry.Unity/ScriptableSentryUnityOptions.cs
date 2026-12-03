@@ -33,22 +33,15 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool EnableErrorEventThrottling { get; set; } = false;
     [field: SerializeField] public int ThrottleDedupeWindow { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
 
-    // Deprecated debouncing properties - kept for backwards compatibility
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling instead. This property will be removed in a future version.")]
-    public bool EnableLogDebouncing { get; set; } = false;
+    // Read the log debouncing settings that options assets saved before carry. When debouncing was on, error event
+    // throttling is turned on once on load, with the debounce time for errors as its dedupe window.
+    [SerializeField]
+    [FormerlySerializedAs("<EnableLogDebouncing>k__BackingField")]
+    private bool _legacyLogDebouncing;
 
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling and ThrottleDedupeWindow instead. This property will be removed in a future version.")]
-    public int DebounceTimeLog { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
-
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling and ThrottleDedupeWindow instead. This property will be removed in a future version.")]
-    public int DebounceTimeWarning { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
-
-    [field: SerializeField]
-    [Obsolete("Use EnableThrottling and ThrottleDedupeWindow instead. This property will be removed in a future version.")]
-    public int DebounceTimeError { get; set; } = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
+    [SerializeField]
+    [FormerlySerializedAs("<DebounceTimeError>k__BackingField")]
+    private int _legacyDebounceTimeError = (int)TimeSpan.FromSeconds(1).TotalMilliseconds;
 
     [field: SerializeField] public double TracesSampleRate { get; set; } = 0;
     [field: SerializeField] public bool AutoStartupTraces { get; set; } = true;
@@ -146,13 +139,16 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public int ShutdownTimeout { get; set; } = 2000;
     [field: SerializeField] public int MaxQueueItems { get; set; } = 30;
 
-    [field: SerializeField]
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    public bool AnrDetectionEnabled { get; set; } = false;
+    // Read the C# ANR watchdog settings that options assets saved before carry. When the watchdog was on, App Hang
+    // Tracking is turned on once on load, with the watchdog's timeout when App Hang Tracking was off.
+    [SerializeField]
+    [FormerlySerializedAs("<AnrDetectionEnabled>k__BackingField")]
+    private bool _legacyAnrWatchdog;
 
-    [field: SerializeField]
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    public int AnrTimeout { get; set; } = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
+    [SerializeField]
+    [FormerlySerializedAs("<AnrTimeout>k__BackingField")]
+    private int _legacyAnrTimeout = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
+
     [field: SerializeField] public bool EnableAppHangTracking { get; set; } = false;
     [field: SerializeField] public int AppHangTimeout { get; set; } = (int)TimeSpan.FromSeconds(5).TotalMilliseconds;
 
@@ -178,22 +174,17 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool SwitchNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool Il2CppLineNumberSupportEnabled { get; set; } = true;
 
-    /// <summary>
-    /// Metrics are always sent to Sentry.
-    /// </summary>
-    /// <remarks>
-    /// This option no longer has any effect. The getter always returns <see langword="true"/> and the
-    /// setter is ignored.
-    /// </remarks>
-    [Obsolete("Metrics are always enabled. This option is ignored and will be removed in a future version. Disable the individual Auto*Metrics options instead, or filter emitted metrics with SetBeforeSendMetric.")]
-    public bool EnableMetrics { get => true; set { } }
-
     [field: SerializeField] public ExperimentalSentryUnityOptions Experimental { get; set; } = new();
     [field: SerializeField] public SentryOptionsConfiguration? OptionsConfiguration { get; set; }
 
     [field: SerializeField] public bool Debug { get; set; } = true;
     [field: SerializeField] public bool DebugOnlyInEditor { get; set; } = true;
     [field: SerializeField] public SentryLevel DiagnosticLevel { get; set; } = SentryLevel.Warning;
+
+    // Set when loading changed the options; the Editor saves the asset once and logs the notes. Nothing is logged
+    // here: this runs while the asset loads, off the main thread at times, and in players too.
+    [NonSerialized] private bool _migratedOnLoad;
+    [NonSerialized] private List<string>? _migrationNotes;
 
     void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
@@ -203,7 +194,26 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // breadcrumbs.
         MigrateStructuredLogToggles();
         MigrateBreadcrumbToggles();
+        MigrateLogDebouncing();
+        // The experimental switch settles first: App Hang Tracking it turns on counts as already on for the watchdog.
+        MigrateNativeAppHangTracking();
+        MigrateAnrWatchdog();
     }
+
+    /// <summary>
+    /// Whether loading this asset changed options saved in an older format, with a note for each change the user
+    /// should hear about. Each change is reported once.
+    /// </summary>
+    internal bool TakeLoadMigration(out IReadOnlyList<string> notes)
+    {
+        var migrated = _migratedOnLoad;
+        notes = _migrationNotes ?? (IReadOnlyList<string>)Array.Empty<string>();
+        _migratedOnLoad = false;
+        _migrationNotes = null;
+        return migrated;
+    }
+
+    private void AddMigrationNote(string note) => (_migrationNotes ??= new List<string>()).Add(note);
 
     internal void MigrateStructuredLogToggles()
     {
@@ -211,6 +221,8 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         {
             return;
         }
+
+        _migratedOnLoad = true;
 
         StructuredLogOnDebugLog = false;
         StructuredLogOnDebugLogWarning = false;
@@ -227,11 +239,76 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             return;
         }
 
+        _migratedOnLoad = true;
+
         BreadcrumbsForLogs &= !StructuredLogOnDebugLog;
         BreadcrumbsForWarnings &= !StructuredLogOnDebugLogWarning;
         BreadcrumbsForAsserts &= !StructuredLogOnDebugLogAssertion;
         BreadcrumbsForErrors &= !StructuredLogOnDebugLogError;
         _breadcrumbTogglesMigrated = true;
+    }
+
+    internal void MigrateLogDebouncing()
+    {
+        if (!_legacyLogDebouncing)
+        {
+            return;
+        }
+
+        _legacyLogDebouncing = false;
+        _migratedOnLoad = true;
+        if (EnableErrorEventThrottling)
+        {
+            AddMigrationNote("Log debouncing was removed. Error Event Throttling was already on and keeps its " +
+                             $"{ThrottleDedupeWindow} ms dedupe window.");
+            return;
+        }
+
+        EnableErrorEventThrottling = true;
+        ThrottleDedupeWindow = _legacyDebounceTimeError;
+        AddMigrationNote("Log debouncing was removed. It was on, so Error Event Throttling is now on, with the " +
+                         $"debounce time for errors as its dedupe window ({ThrottleDedupeWindow} ms). It throttles " +
+                         "repeated error events only: warnings and logs are no longer debounced.");
+    }
+
+    internal void MigrateNativeAppHangTracking()
+    {
+        if (!Experimental.TakeLegacyNativeAppHangTracking())
+        {
+            return;
+        }
+
+        _migratedOnLoad = true;
+        if (EnableAppHangTracking)
+        {
+            return;
+        }
+
+        EnableAppHangTracking = true;
+        AddMigrationNote("Experimental native app hang tracking was removed. It was on, so App Hang Tracking is " +
+                         "now on, which also covers iOS and macOS.");
+    }
+
+    internal void MigrateAnrWatchdog()
+    {
+        if (!_legacyAnrWatchdog)
+        {
+            return;
+        }
+
+        _legacyAnrWatchdog = false;
+        _migratedOnLoad = true;
+        if (EnableAppHangTracking)
+        {
+            AddMigrationNote("The C# ANR watchdog was removed. App Hang Tracking was already on and keeps its " +
+                             $"{AppHangTimeout} ms timeout.");
+            return;
+        }
+
+        EnableAppHangTracking = true;
+        AppHangTimeout = _legacyAnrTimeout;
+        AddMigrationNote("The C# ANR watchdog was removed. It was on, so App Hang Tracking is now on, with the " +
+                         $"watchdog's timeout ({AppHangTimeout} ms).");
     }
 
     /// <summary>
@@ -264,12 +341,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             Enabled = Enabled,
             Dsn = Dsn,
             CaptureInEditor = CaptureInEditor,
-#pragma warning disable CS0618 // Type or member is obsolete
-            EnableLogDebouncing = EnableLogDebouncing,
-            DebounceTimeLog = TimeSpan.FromMilliseconds(DebounceTimeLog),
-            DebounceTimeWarning = TimeSpan.FromMilliseconds(DebounceTimeWarning),
-            DebounceTimeError = TimeSpan.FromMilliseconds(DebounceTimeError),
-#pragma warning restore CS0618
             TracesSampleRate = TracesSampleRate,
             AutoStartupTraces = AutoStartupTraces,
             AutoSceneLoadTraces = AutoSceneLoadTraces,
@@ -305,9 +376,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             Debug = ShouldDebug(application.IsEditor && !isBuilding),
             DiagnosticLevel = DiagnosticLevel,
             CaptureLogErrorEvents = CaptureLogErrorEvents,
-#pragma warning disable CS0618 // Type or member is obsolete
-            AnrTimeout = TimeSpan.FromMilliseconds(AnrTimeout),
-#pragma warning restore CS0618
             EnableAppHangTracking = EnableAppHangTracking,
             AppHangTimeout = TimeSpan.FromMilliseconds(AppHangTimeout),
             CaptureFailedRequests = CaptureFailedRequests,
@@ -338,9 +406,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         options.Experimental.MacosBackend = Experimental.MacosBackend;
         options.Experimental.WindowsBackend = Experimental.WindowsBackend;
         options.Experimental.LinuxBackend = Experimental.LinuxBackend;
-#pragma warning disable CS0618 // Type or member is obsolete
-        options.Experimental.EnableNativeAppHangTracking = Experimental.EnableNativeAppHangTracking;
-#pragma warning restore CS0618 // Type or member is obsolete
 
         // By default, the cacheDirectoryPath gets set on known platforms. We're overwriting this behaviour here.
         if (!EnableOfflineCaching)
@@ -371,13 +436,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             options.FailedRequestStatusCodes.Add(
                 new HttpStatusCodeRange(FailedRequestStatusCodes[i], FailedRequestStatusCodes[i + 1]));
         }
-
-#pragma warning disable CS0618 // Type or member is obsolete
-        if (AnrDetectionEnabled)
-        {
-            options.AddIntegration(new AnrIntegration(SentryMonoBehaviour.Instance));
-        }
-#pragma warning restore CS0618
 
         if (OptionsConfiguration != null)
         {
