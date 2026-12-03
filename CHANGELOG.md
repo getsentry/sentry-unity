@@ -6,6 +6,10 @@
 
 - The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
 
+### Fixes
+
+- On macOS, Sentry's binaries no longer break the app's code signature, and "Create Xcode Project" exports now include them. Unity places them in the app as plugins before it signs it, and only the selected backend's files ship. With the Native backend the crash handler ships as `Contents/PlugIns/SentryCrash.bundle`. Release packages ship the binaries signed with Sentry's Developer ID and notarized. ([#2953](https://github.com/getsentry/sentry-unity/pull/2953))
+
 ### Dependencies
 
 - Bump Native SDK from v0.17.6 to v0.17.7 ([#2960](https://github.com/getsentry/sentry-unity/pull/2960))

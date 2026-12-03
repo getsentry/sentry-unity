@@ -57,6 +57,8 @@ jobs:
           if [[ "$TARGET" == "Cocoa" ]]; then
             cp -r package-dev/Plugins/iOS sdk-static/ || echo "never mind, no iOS files checked in..."
             cp -r package-dev/Plugins/macOS sdk-static/ || echo "never mind, no macOS files checked in..."
+          elif [[ "${{ env.TARGET }}" == "MacOSNative" ]]; then
+            cp -r package-dev/Plugins/macOS sdk-static/ || echo "never mind, no macOS files checked in..."
           else
             cp -r "package-dev/Plugins/$TARGET" sdk-static || echo "never mind, no files checked in..."
           fi
@@ -71,7 +73,7 @@ jobs:
           # hash of package/package.json for cache busting on release builds (version bump)
           path: |
             package-dev/Plugins
-          key: sdk=${{ env.ARTIFACT }}-${{ hashFiles('submodules-status', 'package/package.json', 'Directory.Build.targets', 'build/native-sdks.targets', 'sdk-static/**', 'scripts/build-cocoa-sdk.ps1', 'scripts/build-native-ndk-local.ps1') }}
+          key: sdk=${{ env.ARTIFACT }}-${{ hashFiles('submodules-status', 'package/package.json', 'Directory.Build.targets', 'build/native-sdks.targets', 'sdk-static/**', 'scripts/build-cocoa-sdk.ps1', 'scripts/build-native-ndk-local.ps1', 'build/macos/**') }}
 
       - name: Installing Linux Dependencies
         if: ${{ (env.TARGET == 'Linux' || env.TARGET == 'LinuxNative') && steps.cache.outputs.cache-hit != 'true' }}
@@ -121,7 +123,8 @@ jobs:
           name: ${{ env.TARGET }}-sdk
           path: |
             package-dev/Plugins/iOS/SentryObjC.xcframework~
-            package-dev/Plugins/macOS/Sentry~
+            package-dev/Plugins/macOS/Sentry.dylib
+            package-dev/Plugins/macOS/Symbols~/Sentry.dylib.dSYM
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
@@ -129,7 +132,11 @@ jobs:
         if: ${{ env.TARGET == 'MacOSNative' }}
         with:
           name: ${{ env.TARGET }}-sdk
-          path: package-dev/Plugins/macOS/SentryNative~
+          path: |
+            package-dev/Plugins/macOS/libsentry-native.dylib
+            package-dev/Plugins/macOS/SentryCrash.bundle
+            package-dev/Plugins/macOS/Symbols~/libsentry-native.dylib.dSYM
+            package-dev/Plugins/macOS/Symbols~/sentry-crash.dSYM
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
