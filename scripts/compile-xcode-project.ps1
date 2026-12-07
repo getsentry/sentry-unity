@@ -6,7 +6,8 @@ $XcodeArtifactPath = Join-Path $repoRoot "samples/IntegrationTest/Build"
 $ArchivePath = "$XcodeArtifactPath/archive"
 
 MakeExecutable "$XcodeArtifactPath/MapFileParser.sh"
-MakeExecutable "$XcodeArtifactPath/sentry-cli-Darwin-universal"
+MakeExecutable "$XcodeArtifactPath/sentry-darwin-arm64"
+MakeExecutable "$XcodeArtifactPath/sentry-darwin-x64"
 
 If (-not $IsMacOS)
 {

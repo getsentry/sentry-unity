@@ -29,25 +29,40 @@ internal class SentryXcodeProject : IDisposable
 
     internal static readonly string MainPath = Path.Combine("MainApp", "main.mm");
     private readonly string _optionsPath = Path.Combine("MainApp", OptionsName);
-    private readonly string _uploadScript = @"export SENTRY_PROPERTIES=sentry.properties
-if [ ""${" + SymbolUploadPropertyName + @"}"" == ""YES"" ]; then
-    echo ""Uploading debug symbols and bcsymbolmaps.""
+    // Sentry CLI v4 doesn't read sentry.properties, so its lines become environment variables.
+    // Xcode can build the project on either kind of Mac, so the script picks the CLI that runs on this one.
+    private readonly string _uploadScript = @"if [ ""${" + SymbolUploadPropertyName + @"}"" = ""YES"" ]; then
+    echo ""Uploading debug symbols.""
     echo ""Writing logs to './sentry-symbols-upload.log'""
 
-    ARGS=""--il2cpp-mapping""
+    while IFS= read -r line || [ -n ""$line"" ]; do
+        case ""$line"" in
+            SENTRY_*=*) export ""${line%%=*}=${line#*=}"" ;;
+        esac
+    done < ./" + SentryCli.PropertiesFileName + @"
 
-    if [ ""${" + IncludeSourcesPropertyName + @"}"" == ""YES"" ]; then
-        ARGS=""$ARGS --include-sources""
+    CLI=./" + SentryCli.SentryCliMacOSX64 + @"
+    ARCH=$(uname -m)
+    if [ ""$ARCH"" = ""arm64"" ]; then
+        CLI=./" + SentryCli.SentryCliMacOSArm64 + @"
     fi
 
-    if [ ""${" + AllowFailurePropertyName + @"}"" == ""YES"" ]; then
-        ARGS=""$ARGS --allow-failure""
+    # On CI, the CLI waits for Sentry to process the files unless told not to
+    set -- --no-wait --il2cpp-mapping
+    if [ ""${" + IncludeSourcesPropertyName + @"}"" = ""YES"" ]; then
+        set -- ""$@"" --include-sources
     fi
 
-    if [ ""${" + PrintLogsPropertyName + @"}"" == ""YES"" ]; then
-        ./" + SentryCli.SentryCliMacOS + @" debug-files upload $ARGS $BUILT_PRODUCTS_DIR 2>&1 | tee ./sentry-symbols-upload.log
-    else
-        ./" + SentryCli.SentryCliMacOS + @" debug-files upload $ARGS $BUILT_PRODUCTS_DIR 2> ./sentry-symbols-upload.log
+    echo ""Running: $CLI debug-files upload $* $BUILT_PRODUCTS_DIR"" > ./sentry-symbols-upload.log
+    STATUS=0
+    ""$CLI"" debug-files upload ""$@"" ""$BUILT_PRODUCTS_DIR"" >> ./sentry-symbols-upload.log 2>&1 || STATUS=$?
+    if [ ""${" + PrintLogsPropertyName + @"}"" = ""YES"" ]; then
+        cat ./sentry-symbols-upload.log
+    fi
+
+    # Sentry CLI v4 has no --allow-failure
+    if [ ""$STATUS"" -ne 0 ] && [ ""${" + AllowFailurePropertyName + @"}"" != ""YES"" ]; then
+        exit ""$STATUS""
     fi
 else
     echo ""Sentry symbol upload has been disabled via build setting '" + SymbolUploadPropertyName + @"'.""

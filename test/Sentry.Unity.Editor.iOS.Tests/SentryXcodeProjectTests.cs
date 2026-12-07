@@ -277,6 +277,7 @@ public class SentryXcodeProjectTests
         var sentryCliOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
         xcodeProject.AddBuildPhaseSymbolUpload(sentryCliOptions);
 
-        StringAssert.Contains(SentryCli.SentryCliMacOS, xcodeProject.ProjectToString());
+        StringAssert.Contains(SentryCli.SentryCliMacOSArm64, xcodeProject.ProjectToString());
+        StringAssert.Contains(SentryCli.SentryCliMacOSX64, xcodeProject.ProjectToString());
     }
 }

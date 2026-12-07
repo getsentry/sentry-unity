@@ -68,7 +68,6 @@ package-dev/Plugins/macOS/Sentry~/*
 package-dev/Plugins/macOS/SentryNative~/*
 
 # CLI
-package-dev/Editor/sentry-cli
 
 # Build output of Sentry.Unity
 sentry-unity/Assets/Plugins/Sentry/

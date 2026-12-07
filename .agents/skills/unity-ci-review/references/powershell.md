@@ -25,4 +25,4 @@ Read this when a hunk changes a `*.ps1` file or a `shell: pwsh` step. The items 
 ## Idempotency
 
 - A download or setup step that creates its target directory before it finishes must remove it on failure, or later runs must validate the contents. An "already exists, skip" check otherwise turns one failed run into a permanent failure.
-- "Skip if present" checks must also compare the version (`sentry-cli.properties`, `scripts/unity-versions.json`) when the version can change.
+- "Skip if present" checks must also compare the version (such as `scripts/unity-versions.json`) when the version can change.

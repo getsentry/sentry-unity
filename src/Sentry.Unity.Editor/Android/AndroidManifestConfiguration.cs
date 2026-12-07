@@ -381,15 +381,16 @@ public class AndroidManifestConfiguration
             // In practice, users should be able to build the project on any platform, regardless of where Unity
             // ran. In that case, we would either need to include all CLI binaries and switch in Gradle, or let
             // gradle download CLI on demand (relevant code could be taken from sentry-java repo?).
+            // We need to remove the old upload task first as the project persists across consecutive builds and the
+            // cli options might have changed. If getting the CLI fails, no task is left that runs an old one.
+            symbolsUpload.RemoveUploadFromGradleFile();
+
             var moduleDirectory = Path.Combine(gradleProjectPath, symbolsUpload.ModuleName);
-            var sentryCliPath = SentryCli.SetupSentryCli(isExporting ? moduleDirectory : null);
+            var sentryCliPath = SentryCli.SetupSentryCli(_sentryCliOptions!, _logger, isExporting ? moduleDirectory : null);
 
             SentryCli.CreateSentryProperties(moduleDirectory, _sentryCliOptions!, _options!);
 
             symbolsUpload.TryCopySymbolsToGradleProject();
-            // We need to remove the old upload task first as the project persists across consecutive builds and the
-            // cli options might have changed
-            symbolsUpload.RemoveUploadFromGradleFile();
             symbolsUpload.AppendUploadToGradleFile(sentryCliPath);
         }
         catch (Exception e)

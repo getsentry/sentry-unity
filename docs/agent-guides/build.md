@@ -18,7 +18,7 @@ dotnet build
 - Runtime assemblies are written to `package-dev/Runtime`.
 - Editor assemblies are written to `package-dev/Editor`.
 - `netstandard2.0` is the default runtime target; Unity `2022.*` and `6000.*` use `netstandard2.1`.
-- Does not download Sentry CLI or build native SDKs.
+- Does not build native SDKs. The Editor downloads Sentry CLI when a build uploads debug symbols (`src/Sentry.Unity.Editor/SentryCli.cs`).
 
 ## Bootstrap
 
@@ -28,7 +28,7 @@ Run from repository root:
 pwsh bootstrap.ps1
 ```
 
-- Checks for Git, .NET, GitHub CLI, and Unity CLI before initializing submodules, restoring workloads, downloading missing native artifacts and Sentry CLI, building the managed SDK, and configuring samples when matching environment variables are available.
+- Checks for Git, .NET, GitHub CLI, and Unity CLI before initializing submodules, restoring workloads, downloading missing native artifacts, building the managed SDK, and configuring samples when matching environment variables are available.
 - Continues past recoverable failures and prints remediation for each stage.
 - `APPLE_ID` configures both sample projects' Apple Developer Team ID. `SENTRY_AUTH_TOKEN` configures shared Sentry CLI options.
 
