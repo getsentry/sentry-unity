@@ -54,8 +54,15 @@ families = ["game-engine", "mobile-native", "native"]
 paths = ["modules/sentry-cli.properties"]
 families = ["tooling", "game-engine"]
 
-# Bundled SDKs: sentry-dotnet, sentry-java, sentry-native, sentry-cocoa and app-runner are submodules
-# (the gitlink entries match these patterns); sentry-cli is downloaded at the version in modules/sentry-cli.properties.
+# Build and release scripts: they download, build, sign and pack the native SDKs and assemblies that ship
+# (build/native-sdks.targets, scripts/pack.ps1, scripts/sign-macos-binaries.sh and the like).
+[[area]]
+paths = ["scripts/**", "build/**"]
+families = ["game-engine", "mobile-native", "native"]
+
+# Bundled SDKs: sentry-dotnet, sentry-java, sentry-native and sentry-cocoa are submodules (the gitlink entries
+# match these patterns); sentry-cli is downloaded at the version in modules/sentry-cli.properties.
+# modules/app-runner is a submodule too, but it's the CI test runner and nothing from it ships.
 [[kind]]
 paths = ["src/sentry-dotnet", "src/sentry-dotnet/**", "modules/**", "global.json"]
 kind = "dependencies"
@@ -89,10 +96,17 @@ paths = [
 ]
 kind = "samples"
 
+# CHANGELOG.md and LICENSE.md are copied into the release package, but they're text only.
 [[kind]]
-paths = ["docs/**"]
+paths = [
+  "docs/**", "CHANGELOG.md", "README.md", "CONTRIBUTING.md", "AGENTS.md", "LICENSE.md",
+  "samples/unity-of-bugs/README.md",
+]
 kind = "docs"
 
 [[kind]]
-paths = [".clang-format", "agents.toml"]
+paths = [
+  ".github/**", ".agents/**", ".claude/**", ".craft.yml", "warden.toml",
+  ".clang-format", ".editorconfig", ".gitattributes", ".gitignore",
+]
 kind = "dev-tooling"
