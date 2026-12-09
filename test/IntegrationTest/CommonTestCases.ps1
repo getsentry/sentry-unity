@@ -72,7 +72,8 @@ $CommonTestCases = @(
     }
     @{ Name = "Carries only the second Init's tags"; TestBlock = {
             param($TestSetup, $TestType, $SentryEvent, $RunResult)
-            # The app initializes the SDK again before it captures: the first initialization's scope is gone.
+            # The app initializes the SDK again before it captures: the first initialization's scope is gone. With a
+            # native SDK the build started, the app clears the first tag from it itself.
             ($SentryEvent.tags | Where-Object { $_.key -eq "test.second_init" }).value | Should -Be "true"
             $SentryEvent.tags | Where-Object { $_.key -eq "test.first_init" } | Should -BeNullOrEmpty
         }
