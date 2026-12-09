@@ -5,8 +5,14 @@
     <!-- Cocoa -->
     <SentryCocoaRoot>$(RepoRoot)modules/sentry-cocoa/</SentryCocoaRoot>
     <SentryiOSArtifactsDestination>$(SentryArtifactsDestination)iOS/SentryObjC.xcframework~/</SentryiOSArtifactsDestination>
-    <SentrymacOSArtifactsDestination>$(SentryArtifactsDestination)macOS/Sentry~/</SentrymacOSArtifactsDestination>
-    <SentryMacOSNativeArtifactsDestination>$(SentryArtifactsDestination)macOS/SentryNative~/</SentryMacOSNativeArtifactsDestination>
+    <!-- macOS binaries are Unity plugins, so Unity places them in the app before it signs it.
+         Every macOS debug symbol goes to `Symbols~`, which Unity doesn't import. -->
+    <SentryMacOSPluginsDestination>$(SentryArtifactsDestination)macOS/</SentryMacOSPluginsDestination>
+    <SentryMacOSSymbolsDestination>$(SentryMacOSPluginsDestination)Symbols~/</SentryMacOSSymbolsDestination>
+    <!-- The native backend's crash daemon ships as a bundle, so it is signed and placed like any other plugin. -->
+    <SentryMacOSCrashBundle>$(SentryMacOSPluginsDestination)SentryCrash.bundle</SentryMacOSCrashBundle>
+    <!-- Where earlier SDK builds put the macOS binaries, removed before a build -->
+    <SentryMacOSLegacyFolders>$(SentryMacOSPluginsDestination)Sentry;$(SentryMacOSPluginsDestination)Sentry~;$(SentryMacOSPluginsDestination)SentryNative;$(SentryMacOSPluginsDestination)SentryNative~</SentryMacOSLegacyFolders>
 
     <!-- Android -->
     <SentryAndroidRoot>$(RepoRoot)modules/sentry-java/</SentryAndroidRoot>
@@ -14,8 +20,11 @@
 
     <!-- Native (Windows / Linux) -->
     <SentryNativeRoot>$(RepoRoot)modules/sentry-native/</SentryNativeRoot>
-    <SentryLinuxArtifactsDestination>$(SentryArtifactsDestination)Linux/Sentry~/</SentryLinuxArtifactsDestination>
-    <SentryLinuxNativeArtifactsDestination>$(SentryArtifactsDestination)Linux/SentryNative~/</SentryLinuxNativeArtifactsDestination>
+    <!-- Linux builds for the host architecture; CI runs one job per architecture. -->
+    <SentryLinuxArch Condition="'$(SentryLinuxArch)' == '' And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">ARM64</SentryLinuxArch>
+    <SentryLinuxArch Condition="'$(SentryLinuxArch)' == ''">x86_64</SentryLinuxArch>
+    <SentryLinuxArtifactsDestination>$(SentryArtifactsDestination)Linux/Sentry~/$(SentryLinuxArch)/</SentryLinuxArtifactsDestination>
+    <SentryLinuxNativeArtifactsDestination>$(SentryArtifactsDestination)Linux/SentryNative~/$(SentryLinuxArch)/</SentryLinuxNativeArtifactsDestination>
     <SentryWindowsArtifactsDestination>$(SentryArtifactsDestination)Windows/Sentry~/</SentryWindowsArtifactsDestination>
     <SentryWindowsNativeArtifactsDestination>$(SentryArtifactsDestination)Windows/SentryNative~/</SentryWindowsNativeArtifactsDestination>
 
@@ -37,28 +46,33 @@
 
     <Message Importance="High" Text="Building Cocoa SDK from submodule." />
 
-    <Exec Command="pwsh &quot;$(RepoRoot)scripts/build-cocoa-sdk.ps1&quot; -CocoaRoot &quot;$(SentryCocoaRoot)&quot; -iOSDestination &quot;$(SentryiOSArtifactsDestination)&quot; -macOSDestination &quot;$(SentrymacOSArtifactsDestination)Sentry.dylib&quot;" />
+    <!-- Wipe prior macOS outputs, and the folders earlier SDK builds used -->
+    <RemoveDir Directories="$(SentryMacOSLegacyFolders)" ContinueOnError="true" />
+    <Delete Files="$(SentryMacOSPluginsDestination)Sentry.dylib;$(SentryMacOSSymbolsDestination)Sentry.dylib.dSYM" ContinueOnError="true" />
+
+    <Exec Command="pwsh &quot;$(RepoRoot)scripts/build-cocoa-sdk.ps1&quot; -CocoaRoot &quot;$(SentryCocoaRoot)&quot; -iOSDestination &quot;$(SentryiOSArtifactsDestination)&quot; -macOSDestination &quot;$(SentryMacOSPluginsDestination)Sentry.dylib&quot; -macOSdSYMDestination &quot;$(SentryMacOSSymbolsDestination)Sentry.dylib.dSYM&quot;" />
+
+    <!-- Ad-hoc sign every architecture slice, so the player's signature stays valid on any Mac -->
+    <Exec Command="codesign --force --sign - &quot;$(SentryMacOSPluginsDestination)Sentry.dylib&quot;" Condition="$([MSBuild]::IsOSPlatform('OSX'))" />
 
     <Error Condition="!Exists('$(SentryiOSArtifactsDestination)')" Text="Failed to set up the iOS SDK." />
-    <Error Condition="!Exists('$(SentrymacOSArtifactsDestination)Sentry.dylib') Or !Exists('$(SentrymacOSArtifactsDestination)Sentry.dylib.dSYM')" Text="Failed to set up the macOS SDK." />
+    <Error Condition="!Exists('$(SentryMacOSPluginsDestination)Sentry.dylib') Or !Exists('$(SentryMacOSSymbolsDestination)Sentry.dylib.dSYM')" Text="Failed to set up the macOS SDK." />
   </Target>
 
   <!--
     Build the Sentry Native SDK for Linux:
         dotnet msbuild /t:BuildLinuxSDK src/Sentry.Unity
-    Always wipes prior outputs and rebuilds.
+    Always wipes prior outputs and rebuilds. Artifacts land in an `x86_64/` or `ARM64/` subfolder
+    for the host architecture and the post-build step picks one based on the built player.
   -->
   <Target Name="BuildLinuxSDK" Condition="'$(MSBuildProjectName)' == 'Sentry.Unity'">
     <Error Condition="!$([MSBuild]::IsOSPlatform('Linux'))" Text="BuildLinuxSDK can only run on Linux." />
     <Error Condition="!Exists('$(SentryNativeRoot)')" Text="sentry-native submodule not checked out at $(SentryNativeRoot). Run: git submodule update --init modules/sentry-native" />
 
-    <Message Importance="High" Text="Building Sentry Native SDK for Linux (clean rebuild)." />
+    <Message Importance="High" Text="Building Sentry Native SDK for Linux $(SentryLinuxArch) (clean rebuild)." />
 
     <!-- Wipe prior outputs -->
-    <RemoveDir Directories="$(SentryNativeRoot)build" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxArtifactsDestination)libsentry.so" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxArtifactsDestination)$(SentryLinuxLibraryName)" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxArtifactsDestination)libsentry.dbg.so" ContinueOnError="true" />
+    <RemoveDir Directories="$(SentryNativeRoot)build;$(SentryLinuxArtifactsDestination)" ContinueOnError="true" />
 
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake -B build -D SENTRY_BACKEND=breakpad -D SENTRY_SDK_NAME=sentry.native.unity -D CMAKE_BUILD_TYPE=RelWithDebInfo -S ." />
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake --build build --target sentry --parallel" />
@@ -70,7 +84,7 @@
     <Copy SourceFiles="$(SentryNativeRoot)build/libsentry.so" DestinationFiles="$(SentryLinuxArtifactsDestination)libsentry.dbg.so" />
     <Exec WorkingDirectory="$(SentryLinuxArtifactsDestination)" Command="objcopy --add-gnu-debuglink=libsentry.dbg.so $(SentryLinuxLibraryName)" />
 
-    <Error Condition="!Exists('$(SentryLinuxArtifactsDestination)$(SentryLinuxLibraryName)')" Text="Failed to set up the Linux SDK." />
+    <Error Condition="!Exists('$(SentryLinuxArtifactsDestination)$(SentryLinuxLibraryName)')" Text="Failed to set up the Linux $(SentryLinuxArch) SDK." />
   </Target>
 
   <!--
@@ -78,21 +92,16 @@
         dotnet msbuild /t:BuildLinuxNativeSDK src/Sentry.Unity
     Always wipes prior outputs and rebuilds. Produces libsentry-native.so and the
     out-of-process sentry-crash daemon, plus stripped debug sidecars
-    (libsentry.dbg.so / sentry-crash.dbg) for symbol upload.
+    (libsentry.dbg.so / sentry-crash.dbg) for symbol upload, in a host architecture subfolder.
   -->
   <Target Name="BuildLinuxNativeSDK" Condition="'$(MSBuildProjectName)' == 'Sentry.Unity'">
     <Error Condition="!$([MSBuild]::IsOSPlatform('Linux'))" Text="BuildLinuxNativeSDK can only run on Linux." />
     <Error Condition="!Exists('$(SentryNativeRoot)')" Text="sentry-native submodule not checked out at $(SentryNativeRoot). Run: git submodule update --init modules/sentry-native" />
 
-    <Message Importance="High" Text="Building Sentry Native SDK for Linux (native backend, clean rebuild)." />
+    <Message Importance="High" Text="Building Sentry Native SDK for Linux $(SentryLinuxArch) (native backend, clean rebuild)." />
 
     <!-- Wipe prior outputs -->
-    <RemoveDir Directories="$(SentryNativeRoot)build_native" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxNativeArtifactsDestination)libsentry.so" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxNativeArtifactsDestination)$(SentryLinuxLibraryName)" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxNativeArtifactsDestination)libsentry.dbg.so" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxNativeArtifactsDestination)sentry-crash" ContinueOnError="true" />
-    <Delete Files="$(SentryLinuxNativeArtifactsDestination)sentry-crash.dbg" ContinueOnError="true" />
+    <RemoveDir Directories="$(SentryNativeRoot)build_native;$(SentryLinuxNativeArtifactsDestination)" ContinueOnError="true" />
 
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake -B build_native -D SENTRY_BACKEND=native -D SENTRY_SDK_NAME=sentry.native.unity -D CMAKE_BUILD_TYPE=RelWithDebInfo -S ." />
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake --build build_native --target sentry --parallel" />
@@ -110,7 +119,7 @@
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="strip -s build_native/sentry-crash -o $(SentryLinuxNativeArtifactsDestination)sentry-crash" />
     <Exec WorkingDirectory="$(SentryLinuxNativeArtifactsDestination)" Command="objcopy --add-gnu-debuglink=sentry-crash.dbg sentry-crash" />
 
-    <Error Condition="!Exists('$(SentryLinuxNativeArtifactsDestination)$(SentryLinuxLibraryName)')" Text="Failed to set up the Linux Native SDK." />
+    <Error Condition="!Exists('$(SentryLinuxNativeArtifactsDestination)$(SentryLinuxLibraryName)')" Text="Failed to set up the Linux $(SentryLinuxArch) Native SDK." />
     <Error Condition="!Exists('$(SentryLinuxNativeArtifactsDestination)sentry-crash')" Text="Failed to set up the Linux Native SDK crash daemon." />
   </Target>
 
@@ -210,9 +219,10 @@
   <!--
     Build the Sentry Native SDK for macOS:
         dotnet msbuild /t:BuildMacOSNativeSDK src/Sentry.Unity
-    Always wipes prior outputs and rebuilds. Produces a universal
-    (x86_64 + arm64) dylib and the sentry-crash out-of-process handler.
-    Debug symbols are extracted into .dSYM bundles; binaries are then stripped.
+    Always wipes prior outputs and rebuilds. Produces a universal (x86_64 + arm64)
+    libsentry-native.dylib and SentryCrash.bundle holding the sentry-crash daemon, both Unity plugins.
+    Debug symbols are extracted into .dSYM bundles in Symbols~; the shipped binaries are
+    stripped and then ad-hoc signed.
   -->
   <Target Name="BuildMacOSNativeSDK" Condition="'$(MSBuildProjectName)' == 'Sentry.Unity'">
     <Error Condition="!$([MSBuild]::IsOSPlatform('OSX'))" Text="BuildMacOSNativeSDK can only run on macOS." />
@@ -220,35 +230,33 @@
 
     <Message Importance="High" Text="Building Sentry Native SDK for macOS (clean rebuild)." />
 
-    <!-- Wipe prior outputs -->
-    <RemoveDir Directories="$(SentryNativeRoot)build_macos" ContinueOnError="true" />
-    <Delete Files="$(SentryMacOSNativeArtifactsDestination)libsentry.dylib" ContinueOnError="true" />
-    <Delete Files="$(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName)" ContinueOnError="true" />
-    <Delete Files="$(SentryMacOSNativeArtifactsDestination)sentry-crash" ContinueOnError="true" />
-    <RemoveDir Directories="$(SentryMacOSNativeArtifactsDestination)libsentry.dylib.dSYM" ContinueOnError="true" />
-    <RemoveDir Directories="$(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName).dSYM" ContinueOnError="true" />
-    <RemoveDir Directories="$(SentryMacOSNativeArtifactsDestination)sentry-crash.dSYM" ContinueOnError="true" />
+    <!-- Wipe prior outputs, and the folders earlier SDK builds used. The committed .meta files stay. -->
+    <RemoveDir Directories="$(SentryNativeRoot)build_macos;$(SentryMacOSCrashBundle);$(SentryMacOSSymbolsDestination)$(SentryMacOSLibraryName).dSYM;$(SentryMacOSSymbolsDestination)sentry-crash.dSYM;$(SentryMacOSLegacyFolders)" ContinueOnError="true" />
+    <Delete Files="$(SentryMacOSPluginsDestination)$(SentryMacOSLibraryName)" ContinueOnError="true" />
 
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake -B build_macos -D SENTRY_BACKEND=native -D SENTRY_SDK_NAME=sentry.native.unity -D SENTRY_BUILD_SHARED_LIBS=ON -D &quot;CMAKE_OSX_ARCHITECTURES=x86_64;arm64&quot; -D CMAKE_OSX_DEPLOYMENT_TARGET=10.15 -D CMAKE_BUILD_TYPE=RelWithDebInfo -S ." />
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake --build build_macos --target sentry --config RelWithDebInfo --parallel" />
     <Exec WorkingDirectory="$(SentryNativeRoot)" Command="cmake --build build_macos --target sentry-crash --config RelWithDebInfo --parallel" />
 
-    <MakeDir Directories="$(SentryMacOSNativeArtifactsDestination)" />
+    <MakeDir Directories="$(SentryMacOSSymbolsDestination);$(SentryMacOSCrashBundle)/Contents/MacOS" />
 
-    <ItemGroup>
-      <MacOSNativeSdkArtifacts Include="$(SentryNativeRoot)build_macos/sentry-crash" />
-    </ItemGroup>
-
-    <Copy SourceFiles="@(MacOSNativeSdkArtifacts)" DestinationFolder="$(SentryMacOSNativeArtifactsDestination)" />
-    <Copy SourceFiles="$(SentryNativeRoot)build_macos/libsentry.dylib" DestinationFiles="$(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName)" />
+    <Copy SourceFiles="$(SentryNativeRoot)build_macos/libsentry.dylib" DestinationFiles="$(SentryMacOSPluginsDestination)$(SentryMacOSLibraryName)" />
+    <Copy SourceFiles="$(SentryNativeRoot)build_macos/sentry-crash" DestinationFiles="$(SentryMacOSCrashBundle)/Contents/MacOS/sentry-crash" />
+    <Copy SourceFiles="$(RepoRoot)build/macos/SentryCrash-Info.plist" DestinationFiles="$(SentryMacOSCrashBundle)/Contents/Info.plist" />
 
     <!-- Generate dSYMs for symbol upload, then strip debug info from the shipped binaries -->
-    <Exec Command="dsymutil $(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName) -o $(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName).dSYM" />
-    <Exec Command="dsymutil $(SentryMacOSNativeArtifactsDestination)sentry-crash -o $(SentryMacOSNativeArtifactsDestination)sentry-crash.dSYM" />
-    <Exec Command="strip -x $(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName)" />
-    <Exec Command="strip -x $(SentryMacOSNativeArtifactsDestination)sentry-crash" />
+    <Exec Command="dsymutil &quot;$(SentryMacOSPluginsDestination)$(SentryMacOSLibraryName)&quot; -o &quot;$(SentryMacOSSymbolsDestination)$(SentryMacOSLibraryName).dSYM&quot;" />
+    <Exec Command="dsymutil &quot;$(SentryMacOSCrashBundle)/Contents/MacOS/sentry-crash&quot; -o &quot;$(SentryMacOSSymbolsDestination)sentry-crash.dSYM&quot;" />
+    <Exec Command="strip -x &quot;$(SentryMacOSPluginsDestination)$(SentryMacOSLibraryName)&quot;" />
+    <Exec Command="strip -x &quot;$(SentryMacOSCrashBundle)/Contents/MacOS/sentry-crash&quot;" />
+    <Exec Command="chmod +x &quot;$(SentryMacOSCrashBundle)/Contents/MacOS/sentry-crash&quot;" />
 
-    <Error Condition="!Exists('$(SentryMacOSNativeArtifactsDestination)$(SentryMacOSLibraryName)')" Text="Failed to set up the macOS Native SDK." />
+    <!-- Ad-hoc sign every architecture slice, so the player's signature stays valid on any Mac -->
+    <Exec Command="codesign --force --sign - &quot;$(SentryMacOSPluginsDestination)$(SentryMacOSLibraryName)&quot;" />
+    <Exec Command="codesign --force --sign - &quot;$(SentryMacOSCrashBundle)&quot;" />
+
+    <Error Condition="!Exists('$(SentryMacOSPluginsDestination)$(SentryMacOSLibraryName)')" Text="Failed to set up the macOS Native SDK." />
+    <Error Condition="!Exists('$(SentryMacOSCrashBundle)/Contents/MacOS/sentry-crash')" Text="Failed to set up the macOS Native SDK crash daemon." />
   </Target>
 
   <!--
