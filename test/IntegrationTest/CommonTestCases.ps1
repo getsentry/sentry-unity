@@ -70,6 +70,13 @@ $CommonTestCases = @(
             ($SentryEvent.tags | Where-Object { $_.key -eq "test.type" }).value | Should -Be $TestType
         }
     }
+    @{ Name = "Carries only the second Init's tags"; TestBlock = {
+            param($TestSetup, $TestType, $SentryEvent, $RunResult)
+            # The app initializes the SDK again before it captures: the first initialization's scope is gone.
+            ($SentryEvent.tags | Where-Object { $_.key -eq "test.second_init" }).value | Should -Be "true"
+            $SentryEvent.tags | Where-Object { $_.key -eq "test.first_init" } | Should -BeNullOrEmpty
+        }
+    }
     @{ Name = "Has correct environment tag"; TestBlock = {
             param($TestSetup, $TestType, $SentryEvent, $RunResult)
             ($SentryEvent.tags | Where-Object { $_.key -eq "environment" }).value | Should -Be "integration-test"
