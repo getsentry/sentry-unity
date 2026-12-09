@@ -60,13 +60,16 @@ $SDKs = @(
         Destination = $ArtifactsDestination
         CheckFiles = @(
             "iOS/SentryObjC.xcframework~/Info.plist",
-            "macOS/Sentry~/Sentry.dylib"
+            "macOS/Sentry.dylib"
         )
     },
     @{
         Name = "MacOSNative"
-        Destination = Join-Path $ArtifactsDestination "macOS/SentryNative~"
-        CheckFile = "libsentry-native.dylib"
+        Destination = Join-Path $ArtifactsDestination "macOS"
+        CheckFiles = @(
+            "libsentry-native.dylib",
+            "SentryCrash.bundle/Contents/MacOS/sentry-crash"
+        )
     }
 )
 

@@ -52,6 +52,11 @@ modules/sentry-native-ndk
 !package-dev/**/SentryNativeBridgeNoOp.m.meta
 !package-dev/**/SentryCxaThrowHook.cpp.meta
 
+# macOS plugins: the .meta files enable them for the macOS player only
+!package-dev/Plugins/macOS/Sentry.dylib.meta
+!package-dev/Plugins/macOS/libsentry-native.dylib.meta
+!package-dev/Plugins/macOS/SentryCrash.bundle.meta
+
 # Android SDK files
 package-dev/Plugins/Android/Sentry~/*
 
@@ -64,8 +69,8 @@ package-dev/Plugins/Linux/Sentry~/*
 package-dev/Plugins/Linux/SentryNative~/*
 
 # macOS SDK files
-package-dev/Plugins/macOS/Sentry~/*
-package-dev/Plugins/macOS/SentryNative~/*
+package-dev/Plugins/macOS/Symbols~/*
+package-dev/Plugins/macOS/SentryCrash.bundle/
 
 # CLI
 package-dev/Editor/sentry-cli
