@@ -29,7 +29,7 @@ Options that were marked obsolete are removed. An options asset saved with them 
 
 Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
 
-What the SDK collects about the player is set through data collection, not `SendDefaultPii`:
+What the SDK collects about the player is set through data collection, not `SendDefaultPii` ([#2977](https://github.com/getsentry/sentry-unity/pull/2977)):
 
 - `SendDefaultPii` has no effect, and a player build warns in the Editor when the options, with the options configuration script applied, set it. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
 - User info covers the device's name and ID, the environment user name (with `IsEnvironmentUser`), the user's IP address and credentials in URLs, in C# events and in the native SDKs on Android, iOS and macOS. With it off, URL credentials in breadcrumbs and spans are replaced with `[Filtered]`.
@@ -38,8 +38,8 @@ What the SDK collects about the player is set through data collection, not `Send
 
 ### Behavioral Changes
 
-- Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs.
-- A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events.
+- Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+- A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
 
 ### Features
 
@@ -52,7 +52,7 @@ What the SDK collects about the player is set through data collection, not `Send
 
 ### Dependencies
 
-- Bump .NET SDK from v6.12.1 to v7.1.0-43-g2575c3ad ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Bump .NET SDK from v6.12.1 to v7.1.0-43-g2575c3ad ([#2967](https://github.com/getsentry/sentry-unity/pull/2967), [#2977](https://github.com/getsentry/sentry-unity/pull/2977))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
   - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2575c3ad)
 
