@@ -38,7 +38,7 @@ What the SDK collects about the player is set through data collection, not `Send
 
 ### Behavioral Changes
 
-- Events and structured logs no longer carry the machine name. Set `AttachServerName = true` to send it as the server name.
+- Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs.
 - A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events.
 
 ### Features
