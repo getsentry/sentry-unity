@@ -106,7 +106,10 @@ public class CocoaReplayTests
     [Test]
     public void Setup_ReplayOff_ReturnsNullWithoutTouchingReplay()
     {
-        var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: false, _replay);
+        // Build-time init: with replay off, no warning that replay is ignored.
+        _options.IosNativeInitializationType = NativeInitializationType.BuildTime;
+
+        var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: false, canRecord: false, _replay);
 
         Assert.IsNull(session);
         CollectionAssert.IsEmpty(_replay.Calls);
