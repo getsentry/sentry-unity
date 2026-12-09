@@ -24,6 +24,8 @@ internal class TestSentryJava : ISentryJava
     public SentryUser? MainProcessUser { get; set; }
     public bool MainProcessUserReadable { get; set; } = true;
     public (SentryId TraceId, SpanId SpanId)? Trace { get; private set; }
+    public Dictionary<string, string?> Tags { get; } = new();
+    public bool BreadcrumbsCleared { get; private set; }
 
     public bool? IsEnabled() => Enabled;
 
@@ -85,9 +87,10 @@ internal class TestSentryJava : ISentryJava
     public void AddBreadcrumb(Breadcrumb breadcrumb) { }
 
     public void SetExtra(string key, string? value) { }
-    public void SetTag(string key, string? value) { }
+    public void UnsetExtra(string key) { }
+    public void SetTag(string key, string? value) => Tags[key] = value;
 
-    public void UnsetTag(string key) { }
+    public void UnsetTag(string key) => Tags.Remove(key);
 
     public void SetUser(SentryUser user) { }
 
@@ -102,4 +105,6 @@ internal class TestSentryJava : ISentryJava
     public void AddAttachmentBytes(byte[] data, string fileName, string? contentType) { }
 
     public void ClearAttachments() { }
+
+    public void ClearBreadcrumbs() => BreadcrumbsCleared = true;
 }

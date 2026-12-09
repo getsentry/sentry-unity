@@ -318,6 +318,15 @@ void SentryNativeBridgeUnsetTag(const char *key)
     });
 }
 
+void SentryNativeBridgeClearBreadcrumbs()
+{
+    SentryConfigureScope(^(id scope) {
+        if ([scope respondsToSelector:@selector(clearBreadcrumbs)]) {
+            ((void (*)(id, SEL))objc_msgSend)(scope, @selector(clearBreadcrumbs));
+        }
+    });
+}
+
 void SentryNativeBridgeSetUser(
     const char *email, const char *userId, const char *ipAddress, const char *username)
 {

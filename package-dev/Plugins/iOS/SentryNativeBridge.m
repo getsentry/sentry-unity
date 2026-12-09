@@ -208,6 +208,11 @@ void SentryNativeBridgeUnsetTag(const char *key)
     }];
 }
 
+void SentryNativeBridgeClearBreadcrumbs()
+{
+    [SentryObjCSDK configureScope:^(SentryObjCScope *scope) { [scope clearBreadcrumbs]; }];
+}
+
 void SentryNativeBridgeSetUser(
     const char *email, const char *userId, const char *ipAddress, const char *username)
 {

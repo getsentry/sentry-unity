@@ -25,6 +25,8 @@ void SentryNativeBridgeSetTag(const char *key, const char *value) { }
 
 void SentryNativeBridgeUnsetTag(const char *key) { }
 
+void SentryNativeBridgeClearBreadcrumbs() { }
+
 void SentryNativeBridgeSetUser(
 const char *email, const char *userId, const char *ipAddress, const char *username) { }
 

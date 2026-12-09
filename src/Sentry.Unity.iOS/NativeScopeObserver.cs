@@ -73,6 +73,8 @@ internal class NativeScopeObserver : ScopeObserver
         // iOS/macOS attachment sync to sentry-cocoa is not yet supported.
     }
 
+    public override void ClearBreadcrumbsImpl() => SentryCocoaBridgeProxy.ClearBreadcrumbs();
+
     internal static string GetTimestamp(DateTimeOffset timestamp) =>
         // "o": Using ISO 8601 to make sure the timestamp makes it to the bridge correctly.
         // https://docs.microsoft.com/en-gb/dotnet/standard/base-types/standard-date-and-time-format-strings#Roundtrip

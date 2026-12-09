@@ -250,6 +250,15 @@ void SentryNativeBridgeUnsetTag(const char *key)
     });
 }
 
+void SentryNativeBridgeClearBreadcrumbs()
+{
+    SentryConfigureScope(^(id scope) {
+        if ([scope respondsToSelector:@selector(clearBreadcrumbs)]) {
+            ((void (*)(id, SEL))objc_msgSend)(scope, @selector(clearBreadcrumbs));
+        }
+    });
+}
+
 // Create a null terminated C string on the heap as expected by marshalling.
 // See Tips for iOS in https://docs.unity3d.com/Manual/PluginsForIOS.html
 static char *SentryCopyString(NSString *value)

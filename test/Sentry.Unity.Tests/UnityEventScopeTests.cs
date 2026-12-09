@@ -543,6 +543,34 @@ public sealed class UnityEventProcessorTests
     }
 
     [Test]
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Reset_DropsWhatThisInitializationSynced(bool clearBreadcrumbs)
+    {
+        // arrange
+        var options = new SentryUnityOptions(application: _testApplication);
+        var observer = new TestScopeObserver(options);
+        observer.Tags["set-by-the-app"] = "kept";
+        observer.SetTag("game-tag", "value");
+        observer.SetTag("unset-tag", "value");
+        observer.UnsetTag("unset-tag");
+        observer.SetExtra("game-extra", "value");
+        observer.SetUser(new SentryUser { Id = "game-user" });
+        observer.AddAttachment(new SentryAttachment(AttachmentType.Default,
+            new ByteAttachmentContent(new byte[] { 1 }), "file.bin", null));
+
+        // act
+        observer.Reset(clearBreadcrumbs);
+
+        // assert
+        CollectionAssert.AreEquivalent(new[] { "set-by-the-app" }, observer.Tags.Keys);
+        Assert.IsEmpty(observer.Extras);
+        Assert.IsNull(observer.LastUser);
+        Assert.IsTrue(observer.AttachmentsCleared);
+        Assert.AreEqual(clearBreadcrumbs, observer.BreadcrumbsCleared);
+    }
+
+    [Test]
     public void OperatingSystemProtocol_Assigned()
     {
         // arrange
@@ -790,18 +818,33 @@ internal sealed class TestScopeObserver : ScopeObserver
 {
     public SentryUser? LastUser { get; set; }
     public string? LastEnvironment { get; set; }
+    public Dictionary<string, string> Tags { get; } = new();
+    public Dictionary<string, string> Extras { get; } = new();
+    public bool AttachmentsCleared { get; private set; }
+    public bool BreadcrumbsCleared { get; private set; }
 
     public TestScopeObserver(SentryOptions options) : base("Test", options) { }
 
     public override void AddBreadcrumbImpl(Breadcrumb breadcrumb) { }
-    public override void SetExtraImpl(string key, string? value) { }
-    public override void SetTagImpl(string key, string value) { }
-    public override void UnsetTagImpl(string key) { }
+    public override void SetExtraImpl(string key, string? value)
+    {
+        if (value is null)
+        {
+            Extras.Remove(key);
+        }
+        else
+        {
+            Extras[key] = value;
+        }
+    }
+    public override void SetTagImpl(string key, string value) => Tags[key] = value;
+    public override void UnsetTagImpl(string key) => Tags.Remove(key);
+    public override void ClearBreadcrumbsImpl() => BreadcrumbsCleared = true;
     public override void SetUserImpl(SentryUser user) => LastUser = user;
     public override void UnsetUserImpl() => LastUser = null;
     public override void SetTraceImpl(SentryId traceId, SpanId spanId) { }
     public override void SetEnvironmentImpl(string? environment) => LastEnvironment = environment;
     public override void AddFileAttachmentImpl(string filePath, string fileName, string? contentType) { }
     public override void AddByteAttachmentImpl(byte[] data, string fileName, string? contentType) { }
-    public override void ClearAttachmentsImpl() { }
+    public override void ClearAttachmentsImpl() => AttachmentsCleared = true;
 }
