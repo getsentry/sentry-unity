@@ -29,6 +29,18 @@ Options that were marked obsolete are removed. An options asset saved with them 
 
 Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
 
+What the SDK collects about the player is set through data collection, not `SendDefaultPii`:
+
+- `SendDefaultPii` has no effect, and setting it logs a warning when the SDK starts. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+- User info covers the device's name and ID, the environment user name (with `IsEnvironmentUser`), the user's IP address and credentials in URLs, in C# events and in the native SDKs on Android, iOS and macOS. With it off, URL credentials in breadcrumbs and spans are replaced with `[Filtered]`.
+- `ScriptableSentryUnityOptions.SendDefaultPii` is renamed to `CollectUserInfo`, and the Enrichment tab's "Send default PII" toggle to "Collect user info". An options asset saved with the toggle on loads with "Collect user info" on. A `SentryOptionsConfiguration` script runs after the toggle is applied and can change it.
+- Events for failed HTTP requests and GraphQL errors carry no cookies, request or response headers, bodies or GraphQL documents and variables, whether or not user info is on. Turn each on with `ConfigureDataCollection`, for example `dataCollection.Cookies = KeyValueCollectionBehavior.DenyList()` or `dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList()`. Query strings are sent with sensitive parameters filtered, as before, and URL fragments are now sent filtered the same way.
+
+### Behavioral Changes
+
+- Events and structured logs no longer carry the machine name. Set `AttachServerName = true` to send it as the server name.
+- A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events.
+
 ### Features
 
 - A platform can leave Sentry out of its players: add `SENTRY_UNITY_DISABLE` to its Scripting Define Symbols, and its player builds carry none of the SDK's assemblies or native SDKs. On a minimal macOS IL2CPP project the app is 90.4 MiB with Sentry and 46.2 MiB with the define, the same as without the package. While a platform with the define is the active build target, the Editor leaves out the SDK's editor code too: the Sentry window, the options inspector, the build-time setup and the symbol upload. Scripts that call `SentrySdk` or derive from `SentryOptionsConfiguration` need `#if !SENTRY_UNITY_DISABLE` around them; the configuration scripts the SDK generates have it. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
