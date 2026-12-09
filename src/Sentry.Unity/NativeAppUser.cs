@@ -12,7 +12,7 @@ namespace Sentry.Unity;
 /// </summary>
 internal sealed class NativeAppUser : ISentryEventProcessor, ISdkIntegration, IDisposable
 {
-    // Set on events by the SDK with `SendDefaultPii`.
+    // Set on events by the SDK when it collects user info.
     private const string AutoIpAddress = "{{auto}}";
 
     private readonly SentryUnityOptions _options;

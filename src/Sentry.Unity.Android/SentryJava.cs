@@ -206,7 +206,7 @@ internal class SentryJava : ISentryJava
 
                 androidOptions.Call("setMaxBreadcrumbs", options.MaxBreadcrumbs);
                 androidOptions.Call("setMaxCacheItems", options.MaxCacheItems);
-                androidOptions.Call("setSendDefaultPii", options.SendDefaultPii);
+                androidOptions.Call("setSendDefaultPii", options.CollectsUserInfo);
                 androidOptions.Call("setEnableNdk", options.NdkIntegrationEnabled);
                 androidOptions.Call("setEnableScopeSync", options.NdkScopeSyncEnabled);
                 androidOptions.Call("setNativeSdkName", "sentry.native.android.unity");

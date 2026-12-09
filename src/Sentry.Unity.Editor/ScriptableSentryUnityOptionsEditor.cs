@@ -41,7 +41,7 @@ public class ScriptableSentryUnityOptionsEditor : UnityEditor.Editor
         EditorGUILayout.Toggle("Attach Hierarchy", options.AttachViewHierarchy);
         EditorGUILayout.IntField("Max Breadcrumbs", options.MaxBreadcrumbs);
         EditorGUILayout.EnumPopup("Report Assemblies Mode", options.ReportAssembliesMode);
-        EditorGUILayout.Toggle("Send Default Pii", options.SendDefaultPii);
+        EditorGUILayout.Toggle("Collect User Info", options.CollectUserInfo);
         EditorGUILayout.Toggle("Auto Set UserName", options.IsEnvironmentUser);
 
         EditorGUILayout.Space();

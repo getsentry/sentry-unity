@@ -384,6 +384,10 @@ public sealed class SentryUnityOptions : SentryOptions
     internal bool AttachNativeCrashScreenshot =>
         AttachScreenshot && BeforeCaptureScreenshotInternal is null && BeforeSendScreenshotInternal is null;
 
+    // Whether the SDK collects information that identifies the player: the device's name and ID, the environment user
+    // name, and the native SDKs' user data. Set with `ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+    internal bool CollectsUserInfo => DataCollectionResolver.UserInfo;
+
     /// <summary>
     /// Configures a callback function to be invoked before capturing and attaching a screenshot to an event.
     /// </summary>
@@ -590,6 +594,22 @@ public sealed class SentryUnityOptions : SentryOptions
         AddExceptionFilter(new UnitySocketExceptionFilter());
 
         IsGlobalModeEnabled = true;
+
+        // On a player's device the machine name is the device's name: send it only when asked to.
+        AttachServerName = false;
+
+        // Nothing that identifies the player by default. Query strings keep the .NET SDK's default: collected, with
+        // sensitive keys filtered out.
+        ConfigureDataCollection(dataCollection =>
+        {
+            dataCollection.UserInfo = false;
+            dataCollection.Cookies = KeyValueCollectionBehavior.Off;
+            dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.Off;
+            dataCollection.HttpHeaders.Response = KeyValueCollectionBehavior.Off;
+            dataCollection.HttpBodies = HttpBodyTypes.None;
+            dataCollection.GraphQL.Document = false;
+            dataCollection.GraphQL.Variables = false;
+        });
 
         AutoSessionTracking = true;
         RequestBodyCompressionLevel = CompressionLevelWithAuto.NoCompression;

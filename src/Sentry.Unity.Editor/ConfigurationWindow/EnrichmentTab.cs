@@ -8,12 +8,13 @@ internal static class EnrichmentTab
     internal static void Display(ScriptableSentryUnityOptions options)
     {
         {
-            GUILayout.Label("If the SDK should include data that potentially includes PII, such as Machine Name", EditorStyles.boldLabel);
+            GUILayout.Label("If the SDK should collect information that identifies the player", EditorStyles.boldLabel);
 
-            options.SendDefaultPii = EditorGUILayout.BeginToggleGroup(
-                new GUIContent("Send default PII", "Whether to include default Personal Identifiable " +
-                                                   "Information."),
-                options.SendDefaultPii);
+            options.CollectUserInfo = EditorGUILayout.BeginToggleGroup(
+                new GUIContent("Collect user info", "Whether the SDK collects information that identifies the " +
+                                                    "player: the device's name and ID, the environment user name " +
+                                                    "and the user's IP address, in C# and native events."),
+                options.CollectUserInfo);
             EditorGUI.indentLevel++;
 
             options.IsEnvironmentUser = EditorGUILayout.Toggle(

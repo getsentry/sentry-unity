@@ -55,7 +55,7 @@ MonoBehaviour:
   <CaptureLogErrorEvents>k__BackingField: 1
   <MaxBreadcrumbs>k__BackingField: 100
   <ReportAssembliesMode>k__BackingField: 1
-  <SendDefaultPii>k__BackingField: 0
+  <CollectUserInfo>k__BackingField: 0
   <IsEnvironmentUser>k__BackingField: 0
   <EnableOfflineCaching>k__BackingField: 1
   <MaxCacheItems>k__BackingField: 30
