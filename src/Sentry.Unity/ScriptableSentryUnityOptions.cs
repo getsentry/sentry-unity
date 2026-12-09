@@ -308,8 +308,7 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         AddMigrationNote("The desktop crash backends moved out of Experimental to Advanced → Native Support, and the " +
                          "backends saved under Experimental no longer apply. Windows and Linux now use the Native " +
                          "backend (sentry-native), and macOS uses Auto: Cocoa under IL2CPP, Native under Mono. To " +
-                         "switch back, set Windows Backend to Crashpad, Linux Backend to Breakpad or macOS Backend " +
-                         "to Cocoa there.");
+                         "switch back, pick Crashpad for Windows, Breakpad for Linux or Cocoa for macOS there.");
     }
 
     internal void MigrateAnrWatchdog()
