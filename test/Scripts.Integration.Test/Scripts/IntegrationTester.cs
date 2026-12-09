@@ -32,25 +32,11 @@ public class IntegrationTester : MonoBehaviour
 
     private IEnumerator Reinitialize()
     {
-        var options = ScriptableSentryUnityOptions.LoadSentryUnityOptions();
-
-        // A native SDK the build started keeps running, with what the first initialization synced to its scope: the
-        // game clears that itself before it initializes again.
-        var nativeInitializationType = Application.platform == RuntimePlatform.Android
-            ? options.AndroidNativeInitializationType
-            : Application.platform == RuntimePlatform.IPhonePlayer
-                ? options.IosNativeInitializationType
-                : NativeInitializationType.Runtime;
-        if (nativeInitializationType != NativeInitializationType.Runtime)
-        {
-            SentrySdk.ConfigureScope(scope => scope.UnsetTag("test.first_init"));
-        }
-
         // Wait for the scope sync to reach the native SDK on platforms that use a background thread (e.g. Android JNI)
         yield return new WaitForSeconds(0.5f);
 
         Logger.Log("Initializing the SDK again");
-        SentrySdk.Init(options);
+        SentrySdk.Init(ScriptableSentryUnityOptions.LoadSentryUnityOptions());
         Logger.Log("SDK re-initialized");
     }
 

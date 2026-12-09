@@ -31,14 +31,14 @@ public static partial class SentrySdk
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Init(SentryUnityOptions options)
     {
+        options.SetupUnityLogging();
+
         // The latest initialization wins: the running SDK closes first, so the native SDK it started is closed
         // before the platform configuration below decides whether to start it again.
         if (UnitySdk is not null)
         {
             if (!UnitySdk.IsClosed)
             {
-                // Options built in code have no logger yet: set it up so the message shows with Debug on.
-                options.SetupUnityLogging();
                 options.LogInfo("The SDK is already initialized. Closing it to initialize again with the new options.");
             }
 
@@ -47,7 +47,6 @@ public static partial class SentrySdk
         }
 
         // Disabled options leave the native SDK closed too: it would otherwise run with no Unity SDK to close it.
-        options.SetupUnityLogging();
         if (!options.ShouldInitializeSdk())
         {
             return;
