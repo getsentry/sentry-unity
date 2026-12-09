@@ -6,7 +6,7 @@ namespace Sentry.Unity;
 /// <summary>
 /// Sentry Unity Scope Observer wrapper for the common behaviour across platforms.
 /// </summary>
-public abstract class ScopeObserver : IScopeObserver
+internal abstract class ScopeObserver : IScopeObserver
 {
     private readonly SentryOptions _options;
     private readonly string _name;

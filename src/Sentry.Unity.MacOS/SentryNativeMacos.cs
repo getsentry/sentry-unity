@@ -5,7 +5,7 @@ using Sentry.Unity.NativeUtils;
 
 namespace Sentry.Unity.MacOS;
 
-public static class SentryNativeMacos
+internal static class SentryNativeMacos
 {
     public static void Configure(SentryUnityOptions options)
     {

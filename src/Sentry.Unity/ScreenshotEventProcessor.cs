@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Sentry.Unity;
 
-public class ScreenshotEventProcessor : ISentryEventProcessorWithHint
+internal class ScreenshotEventProcessor : ISentryEventProcessorWithHint
 {
     private readonly SentryUnityOptions _options;
     private readonly ISentryMonoBehaviour _sentryMonoBehaviour;
