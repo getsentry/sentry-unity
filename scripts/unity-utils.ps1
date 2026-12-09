@@ -84,7 +84,7 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
             }
             else
             {
-                $msg = "Unity: no license acquired after $try tries in $([int]($licenseWaitSeconds / 60)) minutes; seats exhausted or license server unreachable."
+                $msg = "Unity: no license acquired after $try tries; seats exhausted or license server unreachable."
                 Write-Host "::error::$msg"
                 Throw $msg
             }
