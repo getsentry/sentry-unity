@@ -94,63 +94,45 @@ internal static class AdvancedTab
         {
             GUILayout.Label("Desktop", EditorStyles.boldLabel);
 
-            options.WindowsNativeSupportEnabled = EditorGUILayout.Toggle(
-                new GUIContent("Windows", "Whether to enable native crashes support on Windows."),
-                options.WindowsNativeSupportEnabled);
-            EditorGUI.indentLevel++;
-            using (new EditorGUI.DisabledScope(!options.WindowsNativeSupportEnabled))
-            {
-                options.WindowsBackend = (WindowsBackend)EditorGUILayout.EnumPopup(
-                    new GUIContent(
-                        "Windows Backend",
-                        "Native: sentry-native with its out-of-process sentry-crash.exe handler. Uploads crashes " +
-                        "as they happen.\n" +
-                        "Crashpad: sentry-native with crashpad_handler.exe as the out-of-process handler."),
-                    options.WindowsBackend);
-            }
-            EditorGUI.indentLevel--;
+            (options.WindowsNativeSupportEnabled, options.WindowsBackend) = DesktopBackendPopup(
+                new GUIContent(
+                    "Windows",
+                    "The native crash backend on Windows.\n" +
+                    "Disabled: no native crash support.\n" +
+                    "Native: sentry-native with its out-of-process sentry-crash.exe handler. Uploads crashes " +
+                    "as they happen.\n" +
+                    "Crashpad: sentry-native with crashpad_handler.exe as the out-of-process handler."),
+                options.WindowsNativeSupportEnabled, options.WindowsBackend);
 
-            options.MacosNativeSupportEnabled = EditorGUILayout.Toggle(
-                new GUIContent("macOS", "Whether to enable native crashes support on macOS."),
-                options.MacosNativeSupportEnabled);
-            EditorGUI.indentLevel++;
-            using (new EditorGUI.DisabledScope(!options.MacosNativeSupportEnabled))
+            (options.MacosNativeSupportEnabled, options.MacosBackend) = DesktopBackendPopup(
+                new GUIContent(
+                    "macOS",
+                    "The native crash backend on macOS.\n" +
+                    "Disabled: no native crash support.\n" +
+                    "Auto: Cocoa under IL2CPP, Native under Mono.\n" +
+                    "Cocoa: sentry-cocoa via the Objective-C bridge. Requires IL2CPP.\n" +
+                    "Native: sentry-native with its out-of-process sentry-crash handler. Uploads crashes as " +
+                    "they happen and supports both IL2CPP and Mono."),
+                options.MacosNativeSupportEnabled, options.MacosBackend);
+            if (options.MacosNativeSupportEnabled && options.MacosBackend == MacosBackend.Auto)
             {
-                options.MacosBackend = (MacosBackend)EditorGUILayout.EnumPopup(
-                    new GUIContent(
-                        "macOS Backend",
-                        "Auto: Cocoa under IL2CPP, Native under Mono.\n" +
-                        "Cocoa: sentry-cocoa via the Objective-C bridge. Requires IL2CPP.\n" +
-                        "Native: sentry-native with its out-of-process sentry-crash handler. Uploads crashes as " +
-                        "they happen and supports both IL2CPP and Mono."),
-                    options.MacosBackend);
-                if (options.MacosBackend == MacosBackend.Auto)
-                {
-                    var il2cpp = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) == ScriptingImplementation.IL2CPP;
-                    EditorGUILayout.LabelField(" ", il2cpp
-                            ? "Uses Cocoa: the scripting backend is IL2CPP."
-                            : "Uses Native: the scripting backend is Mono.",
-                        EditorStyles.miniLabel);
-                }
+                var il2cpp = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) == ScriptingImplementation.IL2CPP;
+                EditorGUILayout.LabelField(" ", il2cpp
+                        ? "Uses Cocoa: the scripting backend is IL2CPP."
+                        : "Uses Native: the scripting backend is Mono.",
+                    EditorStyles.miniLabel);
             }
-            EditorGUI.indentLevel--;
 
-            options.LinuxNativeSupportEnabled = EditorGUILayout.Toggle(
-                new GUIContent("Linux", "Whether to enable native crashes support on Linux."),
-                options.LinuxNativeSupportEnabled);
-            EditorGUI.indentLevel++;
-            using (new EditorGUI.DisabledScope(!options.LinuxNativeSupportEnabled))
-            {
-                options.LinuxBackend = (LinuxBackend)EditorGUILayout.EnumPopup(
-                    new GUIContent(
-                        "Linux Backend",
-                        "Native: sentry-native with its out-of-process sentry-crash handler. Uploads crashes as " +
-                        "they happen.\n" +
-                        "Breakpad: sentry-native with the in-process Breakpad handler. Crashes upload on the next " +
-                        "launch."),
-                    options.LinuxBackend);
-            }
-            EditorGUI.indentLevel--;
+            (options.LinuxNativeSupportEnabled, options.LinuxBackend) = DesktopBackendPopup(
+                new GUIContent(
+                    "Linux",
+                    "The native crash backend on Linux.\n" +
+                    "Disabled: no native crash support.\n" +
+                    "Native: sentry-native with its out-of-process sentry-crash handler. Uploads crashes as " +
+                    "they happen.\n" +
+                    "Breakpad: sentry-native with the in-process Breakpad handler. Crashes upload on the next " +
+                    "launch."),
+                options.LinuxNativeSupportEnabled, options.LinuxBackend);
 
             GUILayout.Label("Mobile", EditorStyles.boldLabel);
 
@@ -313,5 +295,23 @@ internal static class AdvancedTab
             EditorGUI.indentLevel--;
             EditorGUILayout.EndToggleGroup();
         }
+    }
+
+    // One popup for a desktop platform's native support: Disabled, or the backend to use. Disabled turns
+    // support off and keeps the backend, so turning it back on restores the earlier pick.
+    private static (bool Enabled, T Backend) DesktopBackendPopup<T>(GUIContent label, bool enabled, T backend)
+        where T : struct, Enum
+    {
+        var backends = (T[])Enum.GetValues(typeof(T));
+        var choices = new GUIContent[backends.Length + 1];
+        choices[0] = new GUIContent("Disabled");
+        for (var i = 0; i < backends.Length; i++)
+        {
+            choices[i + 1] = new GUIContent(backends[i].ToString());
+        }
+
+        var selected = enabled ? Array.IndexOf(backends, backend) + 1 : 0;
+        var picked = EditorGUILayout.Popup(label, selected, choices);
+        return picked == 0 ? (false, backend) : (true, backends[picked - 1]);
     }
 }
