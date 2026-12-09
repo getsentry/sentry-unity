@@ -46,6 +46,13 @@ public static partial class SentrySdk
             UnitySdk = null;
         }
 
+        // Disabled options leave the native SDK closed too: it would otherwise run with no Unity SDK to close it.
+        options.SetupUnityLogging();
+        if (!options.ShouldInitializeSdk())
+        {
+            return;
+        }
+
         try
         {
             // Since this mutates the options (i.e. adding scope observer) we have to invoke before initializing the SDK

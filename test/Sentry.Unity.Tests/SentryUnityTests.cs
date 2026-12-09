@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Debug = UnityEngine.Debug;
 using Sentry.Extensibility;
 using Sentry.Unity.Integrations;
+using Sentry.Unity.NativeUtils;
 using Sentry.Unity.Tests.SharedClasses;
 using Sentry.Unity.Tests.Stubs;
 using UnityEngine;
@@ -176,6 +177,31 @@ public class SentryUnitySelfInitializationTests
         SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
 
         Assert.AreEqual(true, restarting);
+    }
+
+    [Test]
+    public void Init_WhileRunningWithDisabledOptions_LeavesTheNativeSdkClosed()
+    {
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+
+        var platformConfigured = false;
+        var originalPlatformConfiguration = SentryPlatformServices.PlatformConfiguration;
+        SentryPlatformServices.PlatformConfiguration = _ => platformConfigured = true;
+        try
+        {
+            SentrySdk.Init(new SentryUnityOptions(application: new TestApplication())
+            {
+                Dsn = SentryTests.TestDsn,
+                Enabled = false
+            });
+        }
+        finally
+        {
+            SentryPlatformServices.PlatformConfiguration = originalPlatformConfiguration;
+        }
+
+        Assert.IsFalse(platformConfigured);
+        Assert.IsFalse(SentrySdk.IsEnabled);
     }
 
     [Test]
