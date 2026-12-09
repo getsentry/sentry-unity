@@ -509,8 +509,6 @@ public sealed class SentryUnityOptions : SentryOptions
     /// </summary>
     internal Action<bool>? NativeSupportCloseCallback { get; set; } = null;
 
-    internal bool UnityIntegrationsAdded { get; set; }
-
     internal Func<bool>? NetworkAvailabilityProbe { get; set; } = null;
 
     internal List<string> SdkIntegrationNames { get; set; } = new();
