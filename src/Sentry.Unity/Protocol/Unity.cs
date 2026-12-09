@@ -6,7 +6,7 @@ using Sentry.Unity.Extensions;
 
 namespace Sentry.Unity.Protocol;
 
-internal sealed class Unity : ISentryJsonSerializable
+public sealed class Unity : ISentryJsonSerializable
 {
     /// <summary>
     /// Tells Sentry which type of context this is.
