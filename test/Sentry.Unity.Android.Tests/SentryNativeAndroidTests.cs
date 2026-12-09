@@ -263,8 +263,10 @@ public class SentryNativeAndroidTests
 
         Assert.False(_testSentryJava.InitCalled);
         Assert.IsInstanceOf<ExternalAndroidJavaScopeObserver>(options.ScopeObserver);
-        Assert.IsNull(options.NativeSupportCloseCallback);
         Assert.False(options.AutoSessionTracking);
+
+        options.NativeSupportCloseCallback?.Invoke(false);
+        Assert.False(_testSentryJava.CloseCalled);
     }
 
     [Test]
@@ -420,6 +422,61 @@ public class SentryNativeAndroidTests
 
         Assert.AreEqual("game@2.0", options.Release);
         Assert.AreEqual("game-env", options.Environment);
+    }
+
+    [Test]
+    public void CloseCallback_RestartingAnSdkUnityStarted_ClosesItAndDropsTheBridge()
+    {
+        var options = new SentryUnityOptions();
+        _testSentryJava.Enabled = false;
+
+        SentryNativeAndroid.Configure(options);
+        options.NativeSupportCloseCallback!.Invoke(true);
+
+        Assert.True(_testSentryJava.CloseCalled);
+        Assert.IsNull(SentryNativeAndroid.SentryJava);
+    }
+
+    [Test]
+    public void CloseCallback_RestartingAnSdkTheBuildStarted_KeepsItWithoutTheGamesScope()
+    {
+        var options = new SentryUnityOptions();
+        _testSentryJava.Enabled = true;
+
+        SentryNativeAndroid.Configure(options);
+        options.ScopeObserver!.SetTag("game-tag", "value");
+        options.NativeSupportCloseCallback!.Invoke(true);
+
+        Assert.False(_testSentryJava.CloseCalled);
+        Assert.False(_testSentryJava.Tags.ContainsKey("game-tag"));
+        Assert.True(_testSentryJava.BreadcrumbsCleared);
+    }
+
+    [Test]
+    public void CloseCallback_ClosingAnSdkTheBuildStarted_ClosesIt()
+    {
+        var options = new SentryUnityOptions();
+        _testSentryJava.Enabled = true;
+
+        SentryNativeAndroid.Configure(options);
+        options.NativeSupportCloseCallback!.Invoke(false);
+
+        Assert.True(_testSentryJava.CloseCalled);
+    }
+
+    [Test]
+    public void CloseCallback_RestartingAttachedToTheApp_KeepsTheAppsBreadcrumbs()
+    {
+        var options = new SentryUnityOptions { AndroidNativeInitializationType = NativeInitializationType.External };
+        _testSentryJava.Enabled = true;
+
+        SentryNativeAndroid.Configure(options);
+        options.ScopeObserver!.SetTag("game-tag", "value");
+        options.NativeSupportCloseCallback!.Invoke(true);
+
+        Assert.False(_testSentryJava.CloseCalled);
+        Assert.False(_testSentryJava.Tags.ContainsKey("game-tag"));
+        Assert.False(_testSentryJava.BreadcrumbsCleared);
     }
 
     [Test]
