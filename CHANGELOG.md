@@ -31,7 +31,7 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 
 What the SDK collects about the player is set through data collection, not `SendDefaultPii`:
 
-- `SendDefaultPii` has no effect, and setting it logs a warning when the SDK starts. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+- `SendDefaultPii` has no effect, and a player build warns in the Editor when the options, with the options configuration script applied, set it. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
 - User info covers the device's name and ID, the environment user name (with `IsEnvironmentUser`), the user's IP address and credentials in URLs, in C# events and in the native SDKs on Android, iOS and macOS. With it off, URL credentials in breadcrumbs and spans are replaced with `[Filtered]`.
 - `ScriptableSentryUnityOptions.SendDefaultPii` is renamed to `CollectUserInfo`, and the Enrichment tab's "Send default PII" toggle to "Collect user info". An options asset saved with the toggle on loads with "Collect user info" on. A `SentryOptionsConfiguration` script runs after the toggle is applied and can change it.
 - Events for failed HTTP requests and GraphQL errors carry no cookies, request or response headers, bodies or GraphQL documents and variables, whether or not user info is on. Turn each on with `ConfigureDataCollection`, for example `dataCollection.Cookies = KeyValueCollectionBehavior.DenyList()` or `dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList()`. Query strings are sent with sensitive parameters filtered, as before, and URL fragments are now sent filtered the same way.
@@ -52,11 +52,9 @@ What the SDK collects about the player is set through data collection, not `Send
 
 ### Dependencies
 
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Bump .NET SDK from v6.12.1 to v7.1.0-43-g2575c3ad ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
-- Bump .NET SDK from v7.1.0-26-g9907cb7b to v7.1.0-43-g2575c3ad
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/9907cb7b...2575c3ad)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2575c3ad)
 
 ## Unreleased
 
