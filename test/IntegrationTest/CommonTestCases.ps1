@@ -76,6 +76,7 @@ $CommonTestCases = @(
             # SDK the build started keeps what the first initialization synced to its scope.
             ($SentryEvent.tags | Where-Object { $_.key -eq "test.second_init" }).value | Should -Be "true"
             if ($TestSetup.InitType -eq "buildtime") {
+                Set-ItResult -Skipped -Because "a native SDK the build started keeps the first initialization's scope"
                 return
             }
             $SentryEvent.tags | Where-Object { $_.key -eq "test.first_init" } | Should -BeNullOrEmpty
