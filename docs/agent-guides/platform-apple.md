@@ -29,7 +29,7 @@
   `SentryCocoaBridgeProxy.Init` passes the sample rates and quality to sentry-cocoa's `sessionReplay` options.
 - Unity always captures the frames, and sentry-cocoa encodes and sends them, through sentry-cocoa's
   `SentryObjCReplayScreenshotProvider` hook for hybrid SDKs
-  ([getsentry/sentry-cocoa#9739](https://github.com/getsentry/sentry-cocoa/pull/9739), on its `v9.x` branch).
+  ([getsentry/sentry-cocoa#9739](https://github.com/getsentry/sentry-cocoa/pull/9739), released in 9.36.1).
   sentry-cocoa's own capture costs a Unity game tens of milliseconds of main thread per frame, so it's never used.
 - Without async GPU readback, `CocoaReplaySession.CanRecord` logs an error before init and sentry-cocoa gets no replay
   options. When the frame provider fails to install, `CocoaReplayLifecycle.Use` logs an error and starts no replay.
