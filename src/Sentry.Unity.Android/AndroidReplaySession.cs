@@ -83,7 +83,7 @@ internal sealed class AndroidReplaySession : IReplaySession
         var monoBehaviour = SentryMonoBehaviour.Instance;
         monoBehaviour.ApplicationPausing += Pause;
         monoBehaviour.ApplicationResuming += Resume;
-        options.NativeSupportCloseCallback += () =>
+        options.NativeSupportCloseCallback += _ =>
         {
             monoBehaviour.ApplicationPausing -= Pause;
             monoBehaviour.ApplicationResuming -= Resume;

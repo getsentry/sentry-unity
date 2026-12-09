@@ -23,7 +23,7 @@ public class CocoaReplayTests
     }
 
     [TearDown]
-    public void TearDown() => _options.NativeSupportCloseCallback?.Invoke();
+    public void TearDown() => _options.NativeSupportCloseCallback?.Invoke(false);
 
     [Test]
     public void Use_SessionSampled_InstallsUnityCaptureAndStartsSessionReplay()
@@ -195,7 +195,7 @@ public class CocoaReplayTests
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
         CocoaReplayLifecycle.Use(_options, _replay, () => 0);
 
-        _options.NativeSupportCloseCallback?.Invoke();
+        _options.NativeSupportCloseCallback?.Invoke(false);
         _options.NativeSupportCloseCallback = null;
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
@@ -208,7 +208,7 @@ public class CocoaReplayTests
     public void SdkStartedAgainAfterClose_InstallsUnityCaptureAgainBeforeTheReplayStarts()
     {
         UseUnityCapture();
-        _options.NativeSupportCloseCallback?.Invoke();
+        _options.NativeSupportCloseCallback?.Invoke(false);
         _options.NativeSupportCloseCallback = null;
         _replay.Calls.Clear();
 

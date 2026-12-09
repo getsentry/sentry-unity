@@ -123,7 +123,7 @@ public class AndroidReplaySessionTests
         options.AutoSessionTrackingInterval = TimeSpan.Zero;
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
-        options.NativeSupportCloseCallback?.Invoke();
+        options.NativeSupportCloseCallback?.Invoke(false);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
@@ -144,7 +144,7 @@ public class AndroidReplaySessionTests
         SentryMonoBehaviour.Instance.OnApplicationPause(true);
         SentryMonoBehaviour.Instance.OnApplicationPause(false);
         SentryMonoBehaviour.Instance.OnApplicationFocus(true);
-        options.NativeSupportCloseCallback?.Invoke();
+        options.NativeSupportCloseCallback?.Invoke(false);
 
         CollectionAssert.AreEqual(new[] { "pause", "resume:False" }, _controller.LifecycleCalls);
     }

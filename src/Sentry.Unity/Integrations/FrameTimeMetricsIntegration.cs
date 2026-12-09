@@ -5,7 +5,7 @@ using Sentry.Unity.Metrics;
 
 namespace Sentry.Unity.Integrations;
 
-internal class FrameTimeMetricsIntegration : ISdkIntegration
+internal class FrameTimeMetricsIntegration : ISdkIntegration, IDisposable
 {
     private readonly SentryMonoBehaviour _monoBehaviour;
 
@@ -13,6 +13,8 @@ internal class FrameTimeMetricsIntegration : ISdkIntegration
     {
         _monoBehaviour = monoBehaviour;
     }
+
+    private bool _started;
 
     public void Register(IHub hub, SentryOptions sentryOptions)
     {
@@ -29,7 +31,17 @@ internal class FrameTimeMetricsIntegration : ISdkIntegration
             ? TimeSpan.FromSeconds(1)
             : options.FrameMetricsInterval;
         _monoBehaviour.StartMetricsMonitor(monitor, interval);
+        _started = true;
 
         options.DiagnosticLogger?.LogInfo("Frame-time metrics enabled (sampling every {0}s).", interval.TotalSeconds);
+    }
+
+    public void Dispose()
+    {
+        if (_started)
+        {
+            _monoBehaviour.StopMetricsMonitor(typeof(FrameTimeMonitor));
+            _started = false;
+        }
     }
 }

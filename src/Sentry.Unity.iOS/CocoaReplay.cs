@@ -117,7 +117,7 @@ internal sealed class CocoaReplayLifecycle
 
         lifecycle._monoBehaviour.ApplicationPausing += lifecycle.OnPausing;
         lifecycle._monoBehaviour.ApplicationResuming += lifecycle.OnResuming;
-        options.NativeSupportCloseCallback += lifecycle.Close;
+        options.NativeSupportCloseCallback += _ => lifecycle.Close();
         return new CocoaReplaySession(replay);
     }
 

@@ -6,7 +6,7 @@ namespace Sentry.Unity.WebGL;
 /// <summary>
 /// Configure Sentry for WebGL
 /// </summary>
-public static class SentryWebGL
+internal static class SentryWebGL
 {
     /// <summary>
     /// Configures the WebGL support.
@@ -44,8 +44,5 @@ public static class SentryWebGL
             options.Il2CppLineNumberSupportEnabled = false;
             options.LogWarning("IL2CPP line number support is unsupported on WebGL - disabling.");
         }
-
-        // Indicate that this platform doesn't support running background threads.
-        options.MultiThreading = false;
     }
 }

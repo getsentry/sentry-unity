@@ -12,7 +12,7 @@ namespace Sentry.Unity.Android;
 /// </remarks>
 /// <see href="https://github.com/getsentry/sentry-java"/>
 /// <see href="https://github.com/getsentry/sentry-native"/>
-public static class SentryNative
+internal static class SentryNative
 {
     /// <summary>
     /// Re-installs the sentry-native backend essentially retaking the signal handlers.

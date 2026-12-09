@@ -263,8 +263,10 @@ public class SentryNativeAndroidTests
 
         Assert.False(_testSentryJava.InitCalled);
         Assert.IsInstanceOf<ExternalAndroidJavaScopeObserver>(options.ScopeObserver);
-        Assert.IsNull(options.NativeSupportCloseCallback);
         Assert.False(options.AutoSessionTracking);
+
+        options.NativeSupportCloseCallback?.Invoke(false);
+        Assert.False(_testSentryJava.CloseCalled);
     }
 
     [Test]
@@ -348,7 +350,7 @@ public class SentryNativeAndroidTests
         _testSentryJava.MainProcessTraceHeader = "75302ac48a024bde9a3b3734a82e36c8-1000000000000000";
 
         SentryNativeAndroid.Configure(options);
-        options.NativeSupportCloseCallback?.Invoke();
+        options.NativeSupportCloseCallback?.Invoke(false);
         _testSentryJava.MainProcessTraceHeader = "b6ee9f3a1c0d4e2f8a7b6c5d4e3f2a1b-2000000000000000";
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
@@ -420,6 +422,43 @@ public class SentryNativeAndroidTests
 
         Assert.AreEqual("game@2.0", options.Release);
         Assert.AreEqual("game-env", options.Environment);
+    }
+
+    [Test]
+    public void CloseCallback_RestartingAnSdkUnityStarted_ClosesItAndDropsTheBridge()
+    {
+        var options = new SentryUnityOptions();
+        _testSentryJava.Enabled = false;
+
+        SentryNativeAndroid.Configure(options);
+        options.NativeSupportCloseCallback!.Invoke(true);
+
+        Assert.True(_testSentryJava.CloseCalled);
+        Assert.IsNull(SentryNativeAndroid.SentryJava);
+    }
+
+    [Test]
+    public void CloseCallback_RestartingAnSdkTheBuildStarted_KeepsIt()
+    {
+        var options = new SentryUnityOptions();
+        _testSentryJava.Enabled = true;
+
+        SentryNativeAndroid.Configure(options);
+        options.NativeSupportCloseCallback!.Invoke(true);
+
+        Assert.False(_testSentryJava.CloseCalled);
+    }
+
+    [Test]
+    public void CloseCallback_ClosingAnSdkTheBuildStarted_ClosesIt()
+    {
+        var options = new SentryUnityOptions();
+        _testSentryJava.Enabled = true;
+
+        SentryNativeAndroid.Configure(options);
+        options.NativeSupportCloseCallback!.Invoke(false);
+
+        Assert.True(_testSentryJava.CloseCalled);
     }
 
     [Test]

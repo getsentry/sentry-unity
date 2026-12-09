@@ -9,10 +9,9 @@ namespace Sentry.Unity.Android;
 /// <summary>
 /// Access to the Sentry native support on Android.
 /// </summary>
-public static class SentryNativeAndroid
+internal static class SentryNativeAndroid
 {
-    // This is an internal static field that gets overwritten during testing. We cannot have it as optional
-    // parameter on `Configure` due SentryNativeAndroid being public
+    // Overwritten by the tests to stand in for the Java SDK.
     internal static ISentryJava? SentryJava;
     // Like `SentryJava`. Created only when the replay is set up, from the `SentryJava` that `Configure` creates.
     internal static IAndroidReplayController? ReplayController;
@@ -61,6 +60,7 @@ public static class SentryNativeAndroid
         Logger?.LogDebug("Checking whether the Android SDK has already been initialized");
 
         var isAttached = false;
+        var startedByUnity = false;
 
         if (SentryJava.IsEnabled() is true)
         {
@@ -79,6 +79,7 @@ public static class SentryNativeAndroid
             Logger?.LogInfo("Initializing the Android SDK");
 
             SentryJava.Init(options);
+            startedByUnity = true;
 
             Logger?.LogDebug("Validating Android SDK initialization");
 
@@ -127,15 +128,13 @@ public static class SentryNativeAndroid
         // When attached, the app's native SDK decides on app hang tracking. It doesn't send heartbeats, so the game does.
         var appHangTracking = isAttached
             ? SentryJava.IsNdkAppHangTrackingEnabled() is true
-            : options.NativeAppHangTrackingEnabled && options.NdkIntegrationEnabled;
+            : options.EnableAppHangTracking && options.NdkIntegrationEnabled;
         if (appHangTracking)
         {
             Logger?.LogDebug("Starting the app-hang heartbeat coroutine.");
             SentryMonoBehaviour.Instance.StartAppHangHeartbeat(
                 SentryNative.AppHangHeartbeat,
                 SentryNative.AppHangPause);
-            Logger?.LogDebug("Disabling the C# ANR watchdog - sentry-native handles app hang detection.");
-            options.RemoveIntegration<AnrIntegration>();
         }
 
         options.CrashedLastRun = () =>
@@ -173,11 +172,17 @@ public static class SentryNativeAndroid
                 e, "Failed to reinstall backend. Captured native crashes will miss scope data and tag.");
         }
 
-        // When attached, the app owns the SDK's lifetime.
-        if (!isAttached)
+        options.NativeSupportCloseCallback += restarting =>
         {
-            options.NativeSupportCloseCallback += () => Close(options);
-        }
+            // When attached, the app owns the SDK's lifetime. An SDK the build started keeps running when the game
+            // initializes again, and the next Init attaches to it as it is.
+            if (isAttached || (restarting && !startedByUnity))
+            {
+                return;
+            }
+
+            CloseSentryJava();
+        };
 
         Logger?.LogDebug("Fetching installation ID");
 
@@ -223,7 +228,7 @@ public static class SentryNativeAndroid
         Refresh();
         var monoBehaviour = SentryMonoBehaviour.Instance;
         monoBehaviour.ApplicationResuming += Refresh;
-        options.NativeSupportCloseCallback += () => monoBehaviour.ApplicationResuming -= Refresh;
+        options.NativeSupportCloseCallback += _ => monoBehaviour.ApplicationResuming -= Refresh;
         NativePropagationContext.Use(options, () => traceHeader, () => null);
         NativeAppUser.Use(options, () => appUser);
     }
@@ -257,7 +262,14 @@ public static class SentryNativeAndroid
             return;
         }
 
+        CloseSentryJava();
+    }
+
+    private static void CloseSentryJava()
+    {
         Logger?.LogDebug("Closing the Android SDK");
-        SentryJava.Close();
+        SentryJava?.Close();
+        // A closed bridge no longer syncs the scope, so the next Init creates a new one.
+        SentryJava = null;
     }
 }

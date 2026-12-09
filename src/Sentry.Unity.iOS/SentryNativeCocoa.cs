@@ -7,7 +7,7 @@ namespace Sentry.Unity.iOS;
 /// <summary>
 /// Access to the Sentry native support on iOS/macOS.
 /// </summary>
-public static class SentryNativeCocoa
+internal static class SentryNativeCocoa
 {
     private static IDiagnosticLogger? Logger;
 
@@ -32,10 +32,10 @@ public static class SentryNativeCocoa
 
         var isExternal = platform == RuntimePlatform.IPhonePlayer &&
                          options.IosNativeInitializationType is NativeInitializationType.External;
+        var startedByUnity = false;
 
         if (platform == RuntimePlatform.IPhonePlayer)
         {
-            var initialized = false;
             var recordReplay = false;
             if (SentryCocoaBridgeProxy.IsEnabled())
             {
@@ -56,10 +56,10 @@ public static class SentryNativeCocoa
                     return;
                 }
 
-                initialized = true;
+                startedByUnity = true;
             }
 
-            options.ReplaySession = CocoaReplaySession.Setup(options, initialized, recordReplay,
+            options.ReplaySession = CocoaReplaySession.Setup(options, startedByUnity, recordReplay,
                 new CocoaReplayBridge()) ?? options.ReplaySession;
 
             options.ScopeObserver = isExternal
@@ -88,16 +88,8 @@ public static class SentryNativeCocoa
                 Logger?.LogWarning("Failed to initialize the native SDK");
                 return;
             }
+            startedByUnity = true;
             options.ScopeObserver = new NativeScopeObserver("macOS", options);
-        }
-
-        // With external initialization, the app's sentry-cocoa handles app hangs.
-        if (isExternal || options.EnableAppHangTracking)
-        {
-            Logger?.LogDebug("Disabling the C# ANR watchdog - sentry-cocoa handles app hang detection.");
-#pragma warning disable CS0618 // Type or member is obsolete
-            options.DisableAnrIntegration();
-#pragma warning restore CS0618 // Type or member is obsolete
         }
 
         if (!isExternal)
@@ -118,11 +110,17 @@ public static class SentryNativeCocoa
             return crashedLastRun;
         };
 
-        // The app owns the SDK's lifetime.
-        if (!isExternal)
+        options.NativeSupportCloseCallback += restarting =>
         {
-            options.NativeSupportCloseCallback += () => Close(options);
-        }
+            // The app owns the SDK's lifetime. An SDK the build started keeps running when the game initializes again,
+            // and the next Init attaches to it as it is.
+            if (isExternal || (restarting && !startedByUnity))
+            {
+                return;
+            }
+
+            Close(options);
+        };
 
         if (options.UnityInfo.IL2CPP)
         {
