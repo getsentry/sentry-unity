@@ -1,9 +1,9 @@
+using System;
 using NUnit.Framework;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Debug = UnityEngine.Debug;
 using Sentry.Extensibility;
@@ -11,7 +11,6 @@ using Sentry.Unity.Integrations;
 using Sentry.Unity.Tests.SharedClasses;
 using Sentry.Unity.Tests.Stubs;
 using UnityEngine;
-using UnityEngine.TestTools;
 
 namespace Sentry.Unity.Tests;
 
@@ -126,31 +125,76 @@ public class SentryUnitySelfInitializationTests
     }
 
     [Test]
-    public void Init_MultipleTimes_LogsWarning()
+    public void Init_WhileRunning_ReplacesTheRunningSdk()
     {
-        var testLogger = new TestLogger();
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+        var firstHub = Sentry.SentrySdk.CurrentHub;
+
+        var secondHandler = new TestHttpClientHandler("SecondInit");
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication())
+        {
+            Dsn = SentryTests.TestDsn,
+            CreateHttpMessageHandler = () => secondHandler
+        });
+
+        Assert.IsTrue(SentrySdk.IsEnabled);
+        Assert.IsFalse(firstHub.IsEnabled);
+
+        SentrySdk.CaptureMessage("sent by the second init");
+
+        Assert.That(secondHandler.GetEvent("sent by the second init", TimeSpan.FromSeconds(5)),
+            Does.Contain("sent by the second init"));
+    }
+
+    [Test]
+    public void Init_WhileRunning_DropsTheScope()
+    {
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+        SentrySdk.ConfigureScope(scope => scope.SetTag("first_init", "true"));
+
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+
+        SentrySdk.ConfigureScope(scope => Assert.IsFalse(scope.Tags.ContainsKey("first_init")));
+    }
+
+    [Test]
+    public void Init_WhileRunning_ClosesTheNativeSdkForARestart()
+    {
+        bool? restarting = null;
+        var options = new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn };
+        options.NativeSupportCloseCallback = r => restarting = r;
+        SentrySdk.Init(options);
+
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+
+        Assert.AreEqual(true, restarting);
+    }
+
+    [Test]
+    public void Init_SameOptionsTwice_AddsTheProcessorsOnce()
+    {
         var options = new SentryUnityOptions(application: new TestApplication())
         {
             Dsn = SentryTests.TestDsn,
-            Debug = true,
-            DiagnosticLogger = testLogger
+            AttachViewHierarchy = true
         };
 
         SentrySdk.Init(options);
         SentrySdk.Init(options);
 
-        Assert.IsTrue(testLogger.Logs.Any(log =>
-            log.logLevel == SentryLevel.Warning &&
-            log.message.Contains("The SDK has already been initialized.")));
+        Assert.AreEqual(1, options.EventProcessors.Count(p => p.Type == typeof(ViewHierarchyEventProcessor)));
     }
 
     [Test]
-    public void Init_SecondCallWithNewDebugOptions_LogsWarning()
+    public void Init_AfterClose_InitializesAgain()
     {
         SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+        SentrySdk.Close();
+        Assert.IsFalse(SentrySdk.IsEnabled);
 
-        LogAssert.Expect(LogType.Warning, new Regex("The SDK has already been initialized"));
-        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn, Debug = true });
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+
+        Assert.IsTrue(SentrySdk.IsEnabled);
     }
 
     [Test]

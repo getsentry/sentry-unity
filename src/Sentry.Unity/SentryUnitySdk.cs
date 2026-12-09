@@ -66,14 +66,28 @@ internal class SentryUnitySdk
         return unitySdk;
     }
 
-    public void Close()
+    internal bool IsClosed { get; private set; }
+
+    public void Close() => Close(restarting: false);
+
+    /// <param name="restarting">
+    /// The SDK closes to initialize again: native SDKs that Unity didn't start keep running.
+    /// </param>
+    internal void Close(bool restarting)
     {
+        if (IsClosed)
+        {
+            return;
+        }
+
+        IsClosed = true;
+
         _options.LogDebug("Closing the sentry-dotnet SDK");
         try
         {
             ApplicationAdapter.Instance.Quitting -= Close;
             _options.DisposeGameMetricAttributes();
-            _options.NativeSupportCloseCallback?.Invoke();
+            _options.NativeSupportCloseCallback?.Invoke(restarting);
             _options.NativeSupportCloseCallback = null;
 
             _dotnetSdk.Dispose();
@@ -182,6 +196,14 @@ internal class SentryUnitySdk
 
     internal static void AddIntegrations(SentryUnityOptions options)
     {
+        // The same options can initialize the SDK again: their processors are already in place.
+        if (options.UnityIntegrationsAdded)
+        {
+            return;
+        }
+
+        options.UnityIntegrationsAdded = true;
+
         if (options.AttachViewHierarchy)
         {
             options.AddEventProcessor(new ViewHierarchyEventProcessor(options));

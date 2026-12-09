@@ -348,7 +348,7 @@ public class SentryNativeAndroidTests
         _testSentryJava.MainProcessTraceHeader = "75302ac48a024bde9a3b3734a82e36c8-1000000000000000";
 
         SentryNativeAndroid.Configure(options);
-        options.NativeSupportCloseCallback?.Invoke();
+        options.NativeSupportCloseCallback?.Invoke(false);
         _testSentryJava.MainProcessTraceHeader = "b6ee9f3a1c0d4e2f8a7b6c5d4e3f2a1b-2000000000000000";
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);

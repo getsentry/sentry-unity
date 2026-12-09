@@ -178,14 +178,14 @@ public sealed class IntegrationTests
     }
 
     [UnityTest]
-    public IEnumerator BugFarmScene_MultipleSentryInit_SendEventForTheFirst()
+    public IEnumerator BugFarmScene_MultipleSentryInit_SendEventForTheLatest()
     {
         yield return SetupSceneCoroutine("BugFarm");
 
         // Uses the default test DSN and HTTP handler
         using var firstDisposable = InitSentrySdk();
 
-        var secondHttpClientHandler = new TestHttpClientHandler("NotSupposedToBeCalled_TestHttpClientHandler");
+        var secondHttpClientHandler = new TestHttpClientHandler("SecondInit_TestHttpClientHandler");
         using var secondDisposable = InitSentrySdk(o =>
         {
             o.Dsn = "http://publickey@localhost:8000/12345";
@@ -195,8 +195,8 @@ public sealed class IntegrationTests
         var testBehaviour = new GameObject("TestHolder").AddComponent<TestMonoBehaviour>();
         testBehaviour.gameObject.SendMessage(nameof(testBehaviour.ThrowException), _eventMessage);
 
-        Assert.AreNotEqual(string.Empty, _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
-        Assert.AreEqual(string.Empty, secondHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
+        Assert.AreNotEqual(string.Empty, secondHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
+        Assert.AreEqual(string.Empty, _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
     }
 
     [UnityTest]

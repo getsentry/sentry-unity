@@ -101,7 +101,7 @@ internal static class SentryNativeCocoa
         // The app owns the SDK's lifetime.
         if (!isExternal)
         {
-            options.NativeSupportCloseCallback += () => Close(options);
+            options.NativeSupportCloseCallback += _ => Close(options);
         }
 
         if (options.UnityInfo.IL2CPP)

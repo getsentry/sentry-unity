@@ -31,14 +31,19 @@ public static partial class SentrySdk
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Init(SentryUnityOptions options)
     {
-        // The SDK is still running only while its hub is enabled: closing it on quit leaves the field set, and with
-        // domain reload off in the Editor the next play session must initialize again.
-        if (UnitySdk is not null && Sentry.SentrySdk.IsEnabled)
+        // The latest initialization wins: the running SDK closes first, so the native SDK it started is closed
+        // before the platform configuration below decides whether to start it again.
+        if (UnitySdk is not null)
         {
-            // Options built in code have no logger yet: set it up so the warning shows with Debug on.
-            options.SetupUnityLogging();
-            options.LogWarning("The SDK has already been initialized. Skipping initialization.");
-            return;
+            if (!UnitySdk.IsClosed)
+            {
+                // Options built in code have no logger yet: set it up so the message shows with Debug on.
+                options.SetupUnityLogging();
+                options.LogInfo("The SDK is already initialized. Closing it to initialize again with the new options.");
+            }
+
+            UnitySdk.Close(restarting: true);
+            UnitySdk = null;
         }
 
         try
