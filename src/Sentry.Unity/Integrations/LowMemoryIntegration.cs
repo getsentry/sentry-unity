@@ -1,14 +1,16 @@
+using System;
 using System.Collections.Generic;
 using Sentry.Integrations;
 
 namespace Sentry.Unity.Integrations;
 
-internal class LowMemoryIntegration : ISdkIntegration
+internal class LowMemoryIntegration : ISdkIntegration, IDisposable
 {
     private static readonly Dictionary<string, string> lowMemoryData = new() { { "action", "LOW_MEMORY" } };
 
     private IHub _hub = null!;
     private IApplication _application;
+    private Action? _onLowMemory;
 
     public LowMemoryIntegration(IApplication? application = null)
     {
@@ -19,7 +21,7 @@ internal class LowMemoryIntegration : ISdkIntegration
     {
         _hub = hub;
 
-        _application.LowMemory += () =>
+        _onLowMemory = () =>
         {
             if (!_hub.IsEnabled)
             {
@@ -33,5 +35,15 @@ internal class LowMemoryIntegration : ISdkIntegration
                 category: "device.event",
                 level: BreadcrumbLevel.Warning));
         };
+        _application.LowMemory += _onLowMemory;
+    }
+
+    public void Dispose()
+    {
+        if (_onLowMemory is not null)
+        {
+            _application.LowMemory -= _onLowMemory;
+            _onLowMemory = null;
+        }
     }
 }

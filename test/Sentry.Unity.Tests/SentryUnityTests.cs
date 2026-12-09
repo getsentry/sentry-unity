@@ -127,23 +127,31 @@ public class SentryUnitySelfInitializationTests
     [Test]
     public void Init_WhileRunning_ReplacesTheRunningSdk()
     {
-        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+        var sentByFirst = 0;
+        var firstOptions = new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn };
+        firstOptions.SetBeforeSend((e, _) =>
+        {
+            sentByFirst++;
+            return null;
+        });
+        SentrySdk.Init(firstOptions);
         var firstHub = Sentry.SentrySdk.CurrentHub;
 
-        var secondHandler = new TestHttpClientHandler("SecondInit");
-        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication())
+        var sentBySecond = 0;
+        var secondOptions = new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn };
+        secondOptions.SetBeforeSend((e, _) =>
         {
-            Dsn = SentryTests.TestDsn,
-            CreateHttpMessageHandler = () => secondHandler
+            sentBySecond++;
+            return null;
         });
+        SentrySdk.Init(secondOptions);
+
+        SentrySdk.CaptureMessage("sent after the second init");
 
         Assert.IsTrue(SentrySdk.IsEnabled);
         Assert.IsFalse(firstHub.IsEnabled);
-
-        SentrySdk.CaptureMessage("sent by the second init");
-
-        Assert.That(secondHandler.GetEvent("sent by the second init", TimeSpan.FromSeconds(5)),
-            Does.Contain("sent by the second init"));
+        Assert.AreEqual(0, sentByFirst);
+        Assert.AreEqual(1, sentBySecond);
     }
 
     [Test]

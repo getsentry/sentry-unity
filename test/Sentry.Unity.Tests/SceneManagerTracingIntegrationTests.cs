@@ -57,6 +57,31 @@ namespace Sentry.Unity
             Assert.IsNull(SceneManagerAPI.overrideAPI);
         }
 
+        [Test]
+        public void SceneManagerTracingIntegration_Dispose_RemovesItsSceneManagerApi()
+        {
+            var sut = new SceneManagerTracingIntegration();
+            sut.Register(new TestHub(), _options);
+            Assert.IsInstanceOf<SceneManagerTracingAPI>(SceneManagerAPI.overrideAPI); // sanity check
+
+            sut.Dispose();
+
+            Assert.IsNull(SceneManagerAPI.overrideAPI);
+        }
+
+        [Test]
+        public void SceneManagerTracingIntegration_DisposeAfterAnotherApiReplacedIt_KeepsTheOtherApi()
+        {
+            var sut = new SceneManagerTracingIntegration();
+            sut.Register(new TestHub(), _options);
+            var otherApi = new SceneManagerTracingAPI(null);
+            SceneManagerAPI.overrideAPI = otherApi;
+
+            sut.Dispose();
+
+            Assert.AreSame(otherApi, SceneManagerAPI.overrideAPI);
+        }
+
         [TestCase(1.0f, true, true)]
         [TestCase(1.0f, false, false)]
         [TestCase(0.0f, true, false)]

@@ -9,7 +9,7 @@ namespace Sentry.Unity.Integrations;
 /// WebGL-specific exception handler that captures exceptions through Application.LogMessageReceived.
 /// Required because UnityLogHandlerIntegration (Debug.unityLogger.logHandler) doesn't work on WebGL.
 /// </summary>
-internal sealed class UnityWebGLExceptionHandler : ISdkIntegration
+internal sealed class UnityWebGLExceptionHandler : ISdkIntegration, IDisposable
 {
     private readonly IApplication _application;
     private IHub _hub = null!;
@@ -61,4 +61,10 @@ internal sealed class UnityWebGLExceptionHandler : ISdkIntegration
     }
 
     private void OnQuitting() => _application.LogMessageReceived -= OnLogMessageReceived;
+
+    public void Dispose()
+    {
+        _application.LogMessageReceived -= OnLogMessageReceived;
+        _application.Quitting -= OnQuitting;
+    }
 }

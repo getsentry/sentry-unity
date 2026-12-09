@@ -109,6 +109,21 @@ public class SceneManagerIntegrationTests
         Assert.Null(actualCrumb.Data);
     }
 
+    [Test]
+    public void SceneEvents_AfterDispose_NoCrumbAdded()
+    {
+        var fixture = new Fixture();
+        var sut = fixture.GetSut();
+
+        sut.Register(fixture.TestHub, fixture.SentryOptions);
+        sut.Dispose();
+        fixture.SceneManager.OnSceneLoaded(new SceneAdapter("scene"), LoadSceneMode.Single);
+        fixture.SceneManager.OnSceneUnloaded(new SceneAdapter("scene"));
+        fixture.SceneManager.OnActiveSceneChanged(new SceneAdapter("from"), new SceneAdapter("to"));
+
+        Assert.Zero(fixture.TestHub.ConfigureScopeCalls.Count);
+    }
+
     private class Fixture
     {
         public FakeSceneManager SceneManager { get; set; } = new();
