@@ -1,4 +1,5 @@
-$RunUnityLicenseRetryTimeoutSeconds = 1800
+# Caps only the time spent waiting for a license (failed license attempts and the sleeps between them), not Unity's run time.
+$RunUnityLicenseRetryTimeoutSeconds = 2700
 $RunUnityLicenseRetryIntervalMinSeconds = 20
 $RunUnityLicenseRetryIntervalMaxSeconds = 90
 $ClearUnityLogTimeoutSeconds = 30
@@ -43,6 +44,7 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
     $stopwatchTotal.Start()
     $stopwatch = [System.Diagnostics.Stopwatch]::new()
     $stdout = ""
+    $licenseWaitSeconds = 0
     $try = 1
     $retriedKilled = $false
     do
@@ -69,18 +71,20 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
         if ($hasLicenseError)
         {
             $msg = "Unity failed because it couldn't acquire a license."
-            $timeRemaining = $RunUnityLicenseRetryTimeoutSeconds - $stopwatchTotal.Elapsed.TotalSeconds
+            $licenseWaitSeconds += $stopwatch.Elapsed.TotalSeconds
+            $timeRemaining = [int]($RunUnityLicenseRetryTimeoutSeconds - $licenseWaitSeconds)
             $interval = Get-Random -Minimum $RunUnityLicenseRetryIntervalMinSeconds -Maximum ($RunUnityLicenseRetryIntervalMaxSeconds + 1)
             $timeToSleep = $timeRemaining -gt $interval ? $interval : $timeRemaining - 1
             if ($timeToSleep -gt 0)
             {
-                Write-Host -ForegroundColor Yellow "$msg Sleeping for $timeToSleep seconds before retrying. Total time remaining: $timeRemaining seconds."
+                Write-Host -ForegroundColor Yellow "$msg Sleeping for $timeToSleep seconds before retrying. License wait time remaining: $timeRemaining seconds."
                 Start-Sleep -Seconds $timeToSleep
+                $licenseWaitSeconds += $timeToSleep
                 $try = $try + 1
             }
             else
             {
-                $msg = "Unity couldn't acquire a license after $try tries in $RunUnityLicenseRetryTimeoutSeconds seconds. The floating license entitlements are likely exhausted (no free Unity license seat)."
+                $msg = "Unity: no license acquired after $try tries in $([int]($licenseWaitSeconds / 60)) minutes; seats exhausted or license server unreachable."
                 Write-Host "::error::$msg"
                 Throw $msg
             }
