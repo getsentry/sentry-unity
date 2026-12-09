@@ -21,7 +21,7 @@ Structured logs are chosen per log type, with no master switch:
 
 ### Features
 
-- Experimental session replay on Android, including replays for C# errors. Turn it on with the Session Replay sample rates in the Advanced tab's Experimental section, or through `options.Experimental.SessionReplay` in code. Session replay requires runtime initialization of the Android SDK. ([#2948](https://github.com/getsentry/sentry-unity/pull/2948))
+- Experimental session replay on Android and iOS, including replays for C# errors. Turn it on with the Session Replay sample rates in the Advanced tab's Experimental section, or through `options.Experimental.SessionReplay` in code. Session replay requires runtime initialization of the Android or iOS SDK. ([#2948](https://github.com/getsentry/sentry-unity/pull/2948), [#2951](https://github.com/getsentry/sentry-unity/pull/2951))
 
 ### Fixes
 

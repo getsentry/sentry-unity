@@ -58,13 +58,13 @@ public class CocoaReplayTests
     }
 
     [Test]
-    public void Use_SetsCocoaReplaySession()
+    public void Use_ReturnsCocoaReplaySession()
     {
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        var session = CocoaReplayLifecycle.Use(_options, _replay, () => 0);
 
-        Assert.IsInstanceOf<CocoaReplaySession>(_options.ReplaySession);
+        Assert.IsInstanceOf<CocoaReplaySession>(session);
     }
 
     [Test]
@@ -72,12 +72,12 @@ public class CocoaReplayTests
     {
         _replay.Installed = false;
 
-        UseUnityCapture();
+        var session = UseUnityCapture();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
         CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
-        Assert.IsNull(_options.ReplaySession);
+        Assert.IsNull(session);
         Assert.IsNull(_options.NativeSupportCloseCallback);
         Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
     }
@@ -87,20 +87,72 @@ public class CocoaReplayTests
     {
         _replay.UseUnityCaptureThrows = true;
 
-        UseUnityCapture();
+        var session = UseUnityCapture();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
         CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
-        Assert.IsNull(_options.ReplaySession);
+        Assert.IsNull(session);
         Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error && log.exception is not null));
     }
 
     [Test]
-    public void CanUnityCapture_WithoutAsyncGPUReadback_LogsError()
+    public void CanRecord_ReplayOff_ReturnsFalseWithoutLogging()
     {
-        Assert.IsFalse(CocoaReplayLifecycle.CanUnityCapture(_options, supportsAsyncGPUReadback: false));
-        Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
+        Assert.IsFalse(CocoaReplaySession.CanRecord(_options, supportsAsyncGPUReadback: true));
+        Assert.IsEmpty(_logger.Logs);
+    }
+
+    [Test]
+    public void Setup_ReplayOff_ReturnsNullWithoutTouchingReplay()
+    {
+        var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: false, _replay);
+
+        Assert.IsNull(session);
+        CollectionAssert.IsEmpty(_replay.Calls);
+        Assert.IsEmpty(_logger.Logs);
+    }
+
+    [Test]
+    public void Setup_NotInitializedAtRuntime_LogsWarningAndReturnsNull()
+    {
+        _options.IosNativeInitializationType = NativeInitializationType.BuildTime;
+        _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+
+        var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: false, canRecord: false, _replay);
+
+        Assert.IsNull(session);
+        CollectionAssert.IsEmpty(_replay.Calls);
+        Assert.IsTrue(_logger.Logs.Any(log =>
+            log.logLevel == SentryLevel.Warning &&
+            log.message.Contains("Session replay requires the iOS SDK to be initialized at runtime")));
+    }
+
+    [Test]
+    public void Setup_WithoutAsyncGPUReadback_LogsErrorAndInstallsNothing()
+    {
+        _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+
+        var canRecord = CocoaReplaySession.CanRecord(_options, supportsAsyncGPUReadback: false);
+        var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord, _replay);
+
+        Assert.IsFalse(canRecord);
+        Assert.IsNull(session);
+        CollectionAssert.IsEmpty(_replay.Calls);
+        Assert.IsTrue(_logger.Logs.Any(log =>
+            log.logLevel == SentryLevel.Error && log.message.Contains("async GPU readback")));
+    }
+
+    [Test]
+    public void Setup_RuntimeInitWithReadback_InstallsUnityCaptureAndReturnsSession()
+    {
+        _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+
+        var canRecord = CocoaReplaySession.CanRecord(_options, supportsAsyncGPUReadback: true);
+        var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord, _replay, () => 0.5);
+
+        Assert.IsInstanceOf<CocoaReplaySession>(session);
+        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "StartBuffering" }, _replay.Calls);
     }
 
     [Test]
@@ -258,10 +310,10 @@ public class CocoaReplayTests
         Assert.IsNull(sut.ActiveReplayId);
     }
 
-    private void UseUnityCapture()
+    private CocoaReplaySession? UseUnityCapture()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        return CocoaReplayLifecycle.Use(_options, _replay, () => 0);
     }
 
     private class FakeCocoaReplay : ICocoaReplay

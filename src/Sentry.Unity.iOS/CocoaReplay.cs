@@ -97,39 +97,28 @@ internal sealed class CocoaReplayLifecycle
     }
 
     /// <summary>
-    /// Whether Unity can capture the replay's frames on this device. Logs why not.
+    /// Installs Unity's frame capture, starts the replay and drives it with the Unity application's lifecycle. Returns
+    /// the replay session for the events captured in C#, or null when the capture doesn't install.
     /// </summary>
-    public static bool CanUnityCapture(SentryUnityOptions options, bool supportsAsyncGPUReadback)
-    {
-        if (!supportsAsyncGPUReadback)
-        {
-            options.DiagnosticLogger?.LogError(
-                "Session replay needs async GPU readback, which this device's graphics API doesn't support. " +
-                "Session replay is off.");
-            return false;
-        }
-
-        return true;
-    }
-
-    public static void Use(SentryUnityOptions options, ICocoaReplay replay, Func<double>? random = null)
+    public static CocoaReplaySession? Use(SentryUnityOptions options, ICocoaReplay replay,
+        Func<double>? random = null)
     {
         if (!InstallUnityCapture(options, replay))
         {
-            return;
+            return null;
         }
 
         var recorder = new UnityReplayRecorder(replay, options.DiagnosticLogger);
         var randomGenerator = new Random();
         var lifecycle = new CocoaReplayLifecycle(options, replay, random ?? randomGenerator.NextDouble,
             SentryMonoBehaviour.Instance, recorder);
-        options.ReplaySession = new CocoaReplaySession(replay);
         recorder.Start(lifecycle._monoBehaviour);
         lifecycle.Start();
 
         lifecycle._monoBehaviour.ApplicationPausing += lifecycle.OnPausing;
         lifecycle._monoBehaviour.ApplicationResuming += lifecycle.OnResuming;
         options.NativeSupportCloseCallback += lifecycle.Close;
+        return new CocoaReplaySession(replay);
     }
 
     private static bool InstallUnityCapture(SentryUnityOptions options, ICocoaReplay replay)
@@ -152,6 +141,7 @@ internal sealed class CocoaReplayLifecycle
 
         return false;
     }
+
     private void Start()
     {
         var replayOptions = _options.Experimental.SessionReplay;

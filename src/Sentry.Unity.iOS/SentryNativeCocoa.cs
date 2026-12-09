@@ -49,9 +49,7 @@ public static class SentryNativeCocoa
             }
             else
             {
-                // When Unity can't capture the frames, sentry-cocoa gets no replay options and sets up no replay.
-                recordReplay = options.Experimental.SessionReplay.IsEnabled &&
-                               CocoaReplayLifecycle.CanUnityCapture(options, SystemInfo.supportsAsyncGPUReadback);
+                recordReplay = CocoaReplaySession.CanRecord(options, SystemInfo.supportsAsyncGPUReadback);
                 if (!SentryCocoaBridgeProxy.Init(options, platform, recordReplay))
                 {
                     Logger?.LogWarning("Failed to initialize the native SDK");
@@ -61,20 +59,8 @@ public static class SentryNativeCocoa
                 initialized = true;
             }
 
-            if (options.Experimental.SessionReplay.IsEnabled)
-            {
-                if (recordReplay)
-                {
-                    CocoaReplayLifecycle.Use(options, new CocoaReplayBridge());
-                }
-                else if (!initialized)
-                {
-                    Logger?.LogWarning(
-                        "Session replay requires the iOS SDK to be initialized at runtime. " +
-                        "Ignoring it with initialization type '{0}'.",
-                        options.IosNativeInitializationType);
-                }
-            }
+            options.ReplaySession = CocoaReplaySession.Setup(options, initialized, recordReplay,
+                new CocoaReplayBridge()) ?? options.ReplaySession;
 
             options.ScopeObserver = isExternal
                 ? new ExternalNativeScopeObserver("iOS", options)
