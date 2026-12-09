@@ -217,6 +217,36 @@ public class CocoaReplayTests
         CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start" }, _replay.Calls);
     }
 
+    [Test]
+    public void SecondInit_ClosesTheReplayAndSetsItUpAgainWithTheNewOptions()
+    {
+        _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+        _options.AutoSessionTrackingInterval = TimeSpan.FromHours(1);
+        _options.ReplaySession = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: true,
+            _replay, () => 0.5);
+
+        _options.NativeSupportCloseCallback!.Invoke(true);
+        _options.NativeSupportCloseCallback = null;
+        Assert.IsNull(_options.ReplaySession);
+
+        _options.Experimental.SessionReplay.SessionSampleRate = 1;
+        _options.ReplaySession = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: true,
+            _replay, () => 0.5);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
+
+        Assert.IsInstanceOf<CocoaReplaySession>(_options.ReplaySession);
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "UseUnityCapture", "StartBuffering", "CancelFrameRequest", "Stop",
+                "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Resume",
+            },
+            _replay.Calls);
+        Assert.AreEqual(1, SentryMonoBehaviour.Instance.GetComponents<UnityReplayRecorderHost>()
+            .Count(host => host.Recorder is not null));
+    }
+
     [UnityTest]
     public IEnumerator UnityCapture_TakingFrameRequestFails_CancelsItAndStopsCapturing()
     {

@@ -84,6 +84,7 @@ internal sealed class CocoaReplayLifecycle
     private readonly Func<double> _random;
     private readonly SentryMonoBehaviour _monoBehaviour;
     private readonly UnityReplayRecorder _recorder;
+    private readonly CocoaReplaySession _session;
     private DateTime? _pausedAt;
 
     private CocoaReplayLifecycle(SentryUnityOptions options, ICocoaReplay replay, Func<double> random,
@@ -94,12 +95,17 @@ internal sealed class CocoaReplayLifecycle
         _random = random;
         _monoBehaviour = monoBehaviour;
         _recorder = recorder;
+        _session = new CocoaReplaySession(replay);
     }
 
     /// <summary>
     /// Installs Unity's frame capture, starts the replay and drives it with the Unity application's lifecycle. Returns
     /// the replay session for the events captured in C#, or null when the capture doesn't install.
     /// </summary>
+    /// <remarks>
+    /// Closing the SDK, also to initialize it again, stops the replay and Unity's capture, and unhooks them from the
+    /// application's lifecycle: the next initialization sets the replay up again with its own options.
+    /// </remarks>
     public static CocoaReplaySession? Use(SentryUnityOptions options, ICocoaReplay replay,
         Func<double>? random = null)
     {
@@ -118,7 +124,7 @@ internal sealed class CocoaReplayLifecycle
         lifecycle._monoBehaviour.ApplicationPausing += lifecycle.OnPausing;
         lifecycle._monoBehaviour.ApplicationResuming += lifecycle.OnResuming;
         options.NativeSupportCloseCallback += _ => lifecycle.Close();
-        return new CocoaReplaySession(replay);
+        return lifecycle._session;
     }
 
     private static bool InstallUnityCapture(SentryUnityOptions options, ICocoaReplay replay)
@@ -192,5 +198,10 @@ internal sealed class CocoaReplayLifecycle
         _monoBehaviour.ApplicationResuming -= OnResuming;
         _recorder.Stop();
         _replay.Stop();
+        // The same options can initialize the SDK again, with replay off: errors then link to no replay.
+        if (ReferenceEquals(_options.ReplaySession, _session))
+        {
+            _options.ReplaySession = null;
+        }
     }
 }

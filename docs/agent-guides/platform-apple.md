@@ -44,6 +44,9 @@
   background longer than `AutoSessionTrackingInterval`, a new replay starts.
 - `CocoaReplaySession` links C# errors to the replay. Its capture runs on the main thread: from another thread, the
   bridge waits up to 500 ms and treats a timeout as no replay.
+- Closing the SDK, also for a second `SentrySdk.Init`, stops the replay and Unity's capture, unhooks them from pause and
+  resume, and clears the replay session it set on the options. The next init sets the replay up again with its own
+  options: Unity restarts the sentry-cocoa it started, while one the build started keeps running without replay.
 - Keep the provider's entry points in the no-op, external and macOS bridges in sync.
 
 ## iOS Export
