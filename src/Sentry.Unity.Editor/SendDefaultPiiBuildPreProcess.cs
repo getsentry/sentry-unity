@@ -25,9 +25,10 @@ internal class SendDefaultPiiBuildPreProcess : IPreprocessBuildWithReport
         }
 
         (logger ?? Debug.unityLogger).Log(LogType.Warning, UnityLogger.LogTag,
-            "SendDefaultPii has no effect, and the build collects no user info from it. To collect user info, call " +
-            "options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true) in your options " +
-            "configuration, or turn on 'Collect user info' in the Sentry window's Enrichment tab.");
+            "SendDefaultPii has no effect, and the build collects no user info from it. Remove SendDefaultPii from " +
+            "your options configuration. To collect user info, call " +
+            "options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true) there instead, or turn " +
+            "on 'Collect user info' in the Sentry window's Enrichment tab.");
         return true;
     }
 }
