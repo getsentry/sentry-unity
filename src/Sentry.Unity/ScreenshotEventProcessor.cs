@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Sentry.Unity;
 
-public class ScreenshotEventProcessor : ISentryEventProcessorWithHint
+internal class ScreenshotEventProcessor : ISentryEventProcessorWithHint
 {
     private readonly SentryUnityOptions _options;
     private readonly ISentryMonoBehaviour _sentryMonoBehaviour;
@@ -31,7 +31,7 @@ public class ScreenshotEventProcessor : ISentryEventProcessorWithHint
 
     public SentryEvent? Process(SentryEvent @event, SentryHint hint)
     {
-        // Feedback attaches a screenshot only when asked to, see SentryUnitySdk.CaptureFeedback
+        // Feedback attaches a screenshot only when asked to, see SentrySdk.CaptureFeedback
         if (@event.Contexts.Feedback is not null)
         {
             return @event;

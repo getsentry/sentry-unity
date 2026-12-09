@@ -31,9 +31,25 @@ public static partial class SentrySdk
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Init(SentryUnityOptions options)
     {
+        options.SetupUnityLogging();
+
+        // The latest initialization wins: the running SDK closes first, so the native SDK it started is closed
+        // before the platform configuration below decides whether to start it again.
         if (UnitySdk is not null)
         {
-            options.LogWarning("The SDK has already been initialized. Skipping initialization.");
+            if (!UnitySdk.IsClosed)
+            {
+                options.LogInfo("The SDK is already initialized. Closing it to initialize again with the new options.");
+            }
+
+            UnitySdk.Close(restarting: true);
+            UnitySdk = null;
+        }
+
+        // Disabled options leave the native SDK closed too: it would otherwise run with no Unity SDK to close it.
+        if (!options.ShouldInitializeSdk())
+        {
+            return;
         }
 
         try
@@ -104,8 +120,33 @@ public static partial class SentrySdk
     }
 
     /// <summary>
-    /// Captures a User Feedback
+    /// Captures feedback from the user.
     /// </summary>
-    public static SentryId CaptureFeedback(string message, string? email, string? name, bool addScreenshot) =>
-        UnitySdk?.CaptureFeedback(message, email, name, addScreenshot) ?? SentryId.Empty;
+    /// <param name="message">The feedback message.</param>
+    /// <param name="contactEmail">The contact email of the user submitting the feedback.</param>
+    /// <param name="name">The name of the user submitting the feedback.</param>
+    /// <param name="replayId">The ID of the replay associated with the feedback.</param>
+    /// <param name="url">The URL of the page or screen the feedback relates to.</param>
+    /// <param name="associatedEventId">The ID of the event the feedback is associated with.</param>
+    /// <param name="scope">The scope to apply to the feedback.</param>
+    /// <param name="hint">An optional hint providing high-level context for the source of the event.</param>
+    /// <param name="addScreenshot">
+    /// Whether to attach a screenshot of the screen to the feedback, next to the hint's attachments. The screenshot is
+    /// taken when this is called: call it after <c>yield return new WaitForEndOfFrame()</c> so it shows the whole frame,
+    /// and hide your feedback form before then to keep it out of the screenshot.
+    /// </param>
+    /// <returns>The Id of the captured feedback. Returns <see cref="SentryId.Empty"/> when capture failed.</returns>
+    public static SentryId CaptureFeedback(string message, string? contactEmail = null, string? name = null,
+        string? replayId = null, string? url = null, SentryId? associatedEventId = null, Scope? scope = null,
+        SentryHint? hint = null, bool addScreenshot = false)
+    {
+        // Feedback without a message gets dropped, so it needs no screenshot
+        if (addScreenshot && !string.IsNullOrEmpty(message) && UnitySdk is not null)
+        {
+            hint = UnitySdk.AddFeedbackScreenshot(hint);
+        }
+
+        return Sentry.SentrySdk.CaptureFeedback(
+            new SentryFeedback(message, contactEmail, name, replayId, url, associatedEventId), scope, hint);
+    }
 }

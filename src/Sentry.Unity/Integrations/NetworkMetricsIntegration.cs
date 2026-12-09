@@ -5,7 +5,7 @@ using Sentry.Unity.Metrics;
 
 namespace Sentry.Unity.Integrations;
 
-internal class NetworkMetricsIntegration : ISdkIntegration
+internal class NetworkMetricsIntegration : ISdkIntegration, IDisposable
 {
     private readonly SentryMonoBehaviour _monoBehaviour;
 
@@ -13,6 +13,8 @@ internal class NetworkMetricsIntegration : ISdkIntegration
     {
         _monoBehaviour = monoBehaviour;
     }
+
+    private bool _started;
 
     public void Register(IHub hub, SentryOptions sentryOptions)
     {
@@ -34,7 +36,17 @@ internal class NetworkMetricsIntegration : ISdkIntegration
             ? TimeSpan.FromSeconds(1)
             : options.NetworkMetricsInterval;
         _monoBehaviour.StartMetricsMonitor(monitor, interval);
+        _started = true;
 
         options.DiagnosticLogger?.LogInfo("Network metrics sampling every {0}s.", interval.TotalSeconds);
+    }
+
+    public void Dispose()
+    {
+        if (_started)
+        {
+            _monoBehaviour.StopMetricsMonitor(typeof(NetworkMetricsMonitor));
+            _started = false;
+        }
     }
 }
