@@ -73,6 +73,7 @@ jobs:
       runsOn: ${{ matrix.host }}
 
   build-unity-sdk:
+    # The package waits in the test-build workflows stop once a job whose name starts with "Build Unity SDK" has failed.
     name: Build Unity SDK
     needs: [changes]
     if: ${{ needs.changes.outputs.run == 'true' }}

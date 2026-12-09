@@ -123,6 +123,7 @@ jobs:
         with:
           name: LinuxArm64-sdk
           path: package-dev/Plugins/Linux/Sentry~
+          producer: sdk (Linux, Arm64,
 
       - name: Download LinuxNative SDK
         uses: ./.github/actions/wait-for-artifact
@@ -136,6 +137,7 @@ jobs:
         with:
           name: LinuxNativeArm64-sdk
           path: package-dev/Plugins/Linux/SentryNative~
+          producer: sdk (LinuxNative, Arm64,
 
       - name: Download Windows SDK
         uses: ./.github/actions/wait-for-artifact
