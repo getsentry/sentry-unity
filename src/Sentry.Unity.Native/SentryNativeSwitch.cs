@@ -128,7 +128,8 @@ internal static class SentryNativeSwitch
             return;
         }
 
-        ApplicationAdapter.Instance.Quitting += () =>
+        // Closes with the Unity SDK: on quit, on SentrySdk.Close, and before a later Init starts it again.
+        options.NativeSupportCloseCallback += _ =>
         {
             Logger?.LogDebug("Closing the sentry-switch SDK.");
             SentryNativeBridge.Close();

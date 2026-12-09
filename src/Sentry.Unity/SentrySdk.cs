@@ -31,9 +31,25 @@ public static partial class SentrySdk
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static void Init(SentryUnityOptions options)
     {
+        options.SetupUnityLogging();
+
+        // The latest initialization wins: the running SDK closes first, so the native SDK it started is closed
+        // before the platform configuration below decides whether to start it again.
         if (UnitySdk is not null)
         {
-            options.LogWarning("The SDK has already been initialized. Skipping initialization.");
+            if (!UnitySdk.IsClosed)
+            {
+                options.LogInfo("The SDK is already initialized. Closing it to initialize again with the new options.");
+            }
+
+            UnitySdk.Close(restarting: true);
+            UnitySdk = null;
+        }
+
+        // Disabled options leave the native SDK closed too: it would otherwise run with no Unity SDK to close it.
+        if (!options.ShouldInitializeSdk())
+        {
+            return;
         }
 
         try
