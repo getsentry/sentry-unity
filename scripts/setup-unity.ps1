@@ -36,7 +36,18 @@ if (-not $IsWindows) { chmod +x $cli }
 
 $installArgs = @('install', $unity.version, '--changeset', $unity.changeset, '--child-modules', '--accept-eula', '--yes')
 if ($moduleList) { $installArgs += @('--module') + $moduleList }
-& $cli @installArgs
+# The editor and modules download from Unity's CDN, which drops a download now and then.
+$attempts = 3
+for ($attempt = 1; ; $attempt++) {
+    try {
+        & $cli @installArgs
+        break
+    } catch {
+        if ($attempt -ge $attempts) { throw }
+        Write-Host "::warning::Unity $($unity.version) install failed (attempt $attempt of $attempts), retrying in 30 seconds: $_"
+        Start-Sleep -Seconds 30
+    }
+}
 
 $editor = (& $cli editors --installed --verbose --json | ConvertFrom-Json).data | Where-Object version -EQ $unity.version | Select-Object -First 1
 if (-not $editor) { throw "Unity $($unity.version) not listed after install" }
