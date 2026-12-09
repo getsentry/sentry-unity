@@ -31,11 +31,16 @@ $ExpectedPluginScopes = @{
     # the same symbol from its own stubs or from sentry-switch, and Xbox goes through msvcrt.
     "Plugins/PS5/sentry_utils.c"                  = "PS5"
     "Plugins/iOS/SentryCxaThrowHook.cpp"          = "iOS"
-    # The two bridge sources target nothing on purpose. BuildPostProcess copies whichever one applies
+    # The bridge sources target nothing on purpose. BuildPostProcess copies whichever one applies
     # into the generated Xcode project, so enabling a platform here would collide with that copy.
     "Plugins/iOS/SentryNativeBridge.m"            = ""
+    "Plugins/iOS/SentryNativeBridgeExternal.m"    = ""
     "Plugins/iOS/SentryNativeBridgeNoOp.m"        = ""
     "Plugins/macOS/SentryNativeBridge.m"          = "OSXUniversal"
+    # One backend's binaries each. MacOSNativePlugins leaves out the backend that isn't selected.
+    "Plugins/macOS/Sentry.dylib"                  = "OSXUniversal"
+    "Plugins/macOS/libsentry-native.dylib"        = "OSXUniversal"
+    "Plugins/macOS/SentryCrash.bundle"            = "OSXUniversal"
     "Runtime/Sentry.dll"                          = "Any"
     "Runtime/Sentry.Unity.Android.dll"            = "Android"
     "Runtime/Sentry.Unity.MacOS.dll"              = "OSXUniversal"
@@ -53,11 +58,11 @@ $ExpectedPluginScopes = @{
 
 # Demo sources rather than SDK plugins, but they ship inside the package, so they are pinned too.
 $ExpectedSampleScopes = @{
-    "Samples~/unity-of-bugs/Scripts/NativeSupport/CPlugin.c"              = "Android, Any, iOS, Linux64, Lumin, OSXUniversal, tvOS, WebGL, Win, Win64"
-    "Samples~/unity-of-bugs/Scripts/NativeSupport/CppPlugin.cpp"          = "Android, Any, iOS, Linux64, Lumin, OSXUniversal, tvOS, WebGL, Win, Win64"
-    "Samples~/unity-of-bugs/Scripts/NativeSupport/JavaScriptPlugin.jslib" = "WebGL"
-    "Samples~/unity-of-bugs/Scripts/NativeSupport/KotlinPlugin.kt"        = "Android"
-    "Samples~/unity-of-bugs/Scripts/NativeSupport/ObjectiveCPlugin.m"     = "iOS, tvOS"
+    "Samples~/unity-of-bugs/Scripts/Samples/NativePlugins/CPlugin.c"              = "Android, Any, iOS, Linux64, Lumin, OSXUniversal, tvOS, WebGL, Win, Win64"
+    "Samples~/unity-of-bugs/Scripts/Samples/NativePlugins/CppPlugin.cpp"          = "Android, Any, iOS, Linux64, Lumin, OSXUniversal, tvOS, WebGL, Win, Win64"
+    "Samples~/unity-of-bugs/Scripts/Samples/NativePlugins/JavaScriptPlugin.jslib" = "WebGL"
+    "Samples~/unity-of-bugs/Scripts/Samples/NativePlugins/KotlinPlugin.kt"        = "Android"
+    "Samples~/unity-of-bugs/Scripts/Samples/NativePlugins/ObjectiveCPlugin.m"     = "iOS, tvOS"
 }
 
 # The third party assemblies scripts/alias-assemblies.ps1 renames into the `Sentry.` namespace. They
@@ -70,9 +75,10 @@ $AliasedDependencyScopes = @(
 )
 
 # How package-dev deviates. The dev package keeps the test assemblies, which scripts/pack.ps1 excludes
-# from the release, and the iOS bridge stays editor-loadable for the editor-only
-# Sentry.Unity.iOS.Tests assembly that references it.
+# from the release, and the Android and iOS integrations stay editor-loadable for the editor-only
+# Sentry.Unity.Android.Tests and Sentry.Unity.iOS.Tests assemblies that reference them.
 $DevOnlyPluginScopes = @{
+    "Runtime/Sentry.Unity.Android.dll"               = "Android, Editor"
     "Runtime/Sentry.Unity.iOS.dll"                   = "Editor, iOS, OSXUniversal"
     "Tests/Editor/Sentry.Unity.Editor.Tests.dll"     = "Editor"
     "Tests/Editor/Sentry.Unity.Editor.iOS.Tests.dll" = "Editor"
@@ -84,6 +90,7 @@ $DevOnlyPluginScopes = @{
 # Files the package directory is allowed to override in the release, each validated against the
 # release table above.
 $ExpectedReleaseOverrides = @(
+    "Runtime/Sentry.Unity.Android.dll"
     "Runtime/Sentry.Unity.iOS.dll"
 )
 
@@ -307,7 +314,7 @@ else {
         }
     }
 
-    # package-dev carries the test assemblies and the editor-loadable iOS bridge.
+    # package-dev carries the test assemblies and the editor-loadable Android and iOS integrations.
     $devScopes = @{}
     foreach ($pair in $ExpectedPluginScopes.GetEnumerator()) { $devScopes[$pair.Key] = $pair.Value }
     foreach ($pair in $DevOnlyPluginScopes.GetEnumerator()) { $devScopes[$pair.Key] = $pair.Value }

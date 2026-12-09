@@ -48,6 +48,9 @@ const void *SentryNativeBridgeOptionsNew()
     dictOptions[@"sdk"] = @ { @"name" : @"sentry.cocoa.unity" };
     dictOptions[@"enableAutoSessionTracking"] = @NO;
     dictOptions[@"enableAppHangTracking"] = @NO;
+    // Screenshots for C# events come from the Unity SDK. With `attachScreenshot`, sentry-cocoa attaches one
+    // only to native crashes: the crash-time screenshot doesn't call this block.
+    dictOptions[@"beforeCaptureScreenshot"] = ^BOOL(id event) { return NO; };
     return CFBridgingRetain(dictOptions);
 }
 
@@ -240,6 +243,28 @@ char *SentryNativeBridgeGetInstallationId()
     memcpy(cString, nsStringUtf8, len);
     return cString;
 }
+
+static char *_Nullable _CStringCopyOrNull(id _Nullable value)
+{
+    return [value isKindOfClass:[NSString class]] ? strdup([value UTF8String]) : NULL;
+}
+
+void SentryNativeBridgeGetConnection(
+    char *_Nullable *_Nonnull type, char *_Nullable *_Nonnull effectiveType)
+{
+    NSDictionary *device = [SentryObjCSDK internal].sdk.extraContext[@"device"];
+    *type = _CStringCopyOrNull(device[@"connection_type"]);
+    *effectiveType = _CStringCopyOrNull(device[@"connection_effective_type"]);
+}
+
+// Only the app's own SDK provides these, see SentryNativeBridgeExternal.m.
+char *_Nullable SentryNativeBridgeGetOption(const char *name) { return NULL; }
+
+char *_Nullable SentryNativeBridgeGetTraceHeader() { return NULL; }
+
+char *_Nullable SentryNativeBridgeGetBaggageHeader() { return NULL; }
+
+char *_Nullable SentryNativeBridgeGetUser() { return NULL; }
 
 void SentryNativeBridgeSetTrace(const char *traceId, const char *spanId)
 {
