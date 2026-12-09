@@ -55,7 +55,6 @@ public static partial class SentrySdk
 
         // Both the options asset and options built in code come through here, before the native SDK reads the
         // timeout in its configuration.
-        options.SetupUnityLogging();
         options.ApplyNativeBackendShutdownTimeout(ApplicationAdapter.Instance.Platform);
 
         try
