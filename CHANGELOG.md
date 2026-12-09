@@ -29,8 +29,8 @@ Options that were marked obsolete are removed. An options asset saved with them 
 
 Native is the default crash backend on Windows and Linux, and on macOS under Mono:
 
-- `SentryUnityOptions.WindowsBackend`, `MacosBackend` and `LinuxBackend` choose the desktop crash backend, and the Advanced tab shows them under Native Support. Windows and Linux use the Native backend by default: sentry-native with its out-of-process `sentry-crash` handler, which uploads a crash as it happens. macOS uses Auto: Cocoa under IL2CPP and Native under Mono, so Mono players on macOS report native crashes. To keep the earlier backend, set `WindowsBackend` to `Crashpad`, `LinuxBackend` to `Breakpad` or `MacosBackend` to `Cocoa`.
-- `Experimental.WindowsBackend`, `Experimental.MacosBackend` and `Experimental.LinuxBackend` are obsolete and set the options' backends. An options asset that saved a backend under Experimental uses the new defaults: the Editor saves it once and logs one warning that says how to switch back.
+- `SentryUnityOptions.WindowsBackend`, `MacosBackend` and `LinuxBackend` choose the desktop crash backend, and the Advanced tab shows them under Native Support. Windows and Linux use the Native backend by default: sentry-native with its out-of-process `sentry-crash` handler, which uploads a crash as it happens. macOS uses Auto: Cocoa under IL2CPP and Native under Mono, so Mono players on macOS report native crashes. To keep the earlier backend, set `WindowsBackend` to `Crashpad`, `LinuxBackend` to `Breakpad` or `MacosBackend` to `Cocoa`. ([#2976](https://github.com/getsentry/sentry-unity/pull/2976))
+- `Experimental.WindowsBackend`, `Experimental.MacosBackend` and `Experimental.LinuxBackend` are obsolete and set the options' backends. An options asset that saved a backend under Experimental uses the new defaults: the Editor saves it once and logs one warning that says how to switch back. ([#2976](https://github.com/getsentry/sentry-unity/pull/2976))
 
 Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
 
@@ -40,7 +40,7 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 
 ### Fixes
 
-- A `ShutdownTimeout` you set yourself is kept on the Native desktop crash backend. Only the untouched default of 2 seconds is raised to 10 seconds, so the crash handler has time to upload, and a value below 10 seconds logs a warning.
+- A `ShutdownTimeout` you set yourself is kept on the Native desktop crash backend. Only the untouched default of 2 seconds is raised to 10 seconds, so the crash handler has time to upload, and a value below 10 seconds logs a warning. ([#2976](https://github.com/getsentry/sentry-unity/pull/2976))
 - Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 - A second `SentrySdk.Init` while the SDK runs closes it and initializes it again with the new options and a cleared scope, and the native SDK Unity started at runtime restarts with it. A native SDK that the build or the app started keeps running as it is, with what the earlier initialization synced to its scope. With "Enable Sentry" checked in the Sentry options, a later `SentrySdk.Init` call from code replaces those options. ([#2972](https://github.com/getsentry/sentry-unity/pull/2972))
 
