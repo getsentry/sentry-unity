@@ -18,6 +18,9 @@
 - Bump Java SDK from v8.64.0 to v8.67.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966), [#2968](https://github.com/getsentry/sentry-unity/pull/2968))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8670)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.67.0)
+- Bump CLI from v3.8.2 to v3.8.4 ([#2974](https://github.com/getsentry/sentry-unity/pull/2974))
+  - [changelog](https://github.com/getsentry/sentry-cli/blob/master/CHANGELOG.md#384)
+  - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.2...3.8.4)
 
 ## 4.13.0
 
