@@ -43,11 +43,10 @@ jobs:
         run: tar -xvzf test-project.tar.gz
 
       - name: Restore Unity Library cache
-        id: cache-library
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/IntegrationTest/Library
-          key: it-library-windows-mono-${{ env.UNITY_VERSION }}-${{ hashFiles('samples/IntegrationTest/ProjectSettings/ProjectVersion.txt', 'samples/IntegrationTest/Packages/manifest.json', 'test/Scripts.Integration.Test/Editor/**', 'test/Scripts.Integration.Test/Scenes/**', 'test/Scripts.Integration.Test/Scripts/**', 'test/Scripts.Integration.Test/DependencyConflictPackage/**', 'test/Scripts.Integration.Test/create-project.ps1', 'test/Scripts.Integration.Test/add-sentry.ps1') }}
+          key: it-library-windows-mono-${{ env.UNITY_VERSION }}-${{ github.run_id }}
           restore-keys: |
             it-library-windows-mono-${{ env.UNITY_VERSION }}-
 
@@ -66,15 +65,19 @@ jobs:
       - name: Disable DependencyConflict
         run: ./test/Scripts.Integration.Test/add-dependency-conflict.ps1 -Disable
 
+      - name: Configure Sentry
+        run: ./test/Scripts.Integration.Test/configure-sentry.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
+
       # Crashpad backend only. The point of this job is that a Mono player resolves the
       # P/Invokes to `sentry-native` instead of the managed `Sentry.dll` at all; both Windows
       # backends bind against the same library, and the IL2CPP matrix already covers the
       # backend spread. Crashpad is what players ship with by default.
       - name: Build with Sentry SDK
-        run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows-Mono -UnityVersion "$env:UNITY_VERSION" -ConfigureSentry
+        run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows-Mono -UnityVersion "$env:UNITY_VERSION"
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
       - name: Assert symbols and sources were uploaded
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath unity.log
@@ -95,11 +98,11 @@ jobs:
           retention-days: 14
 
       - name: Save Unity Library cache
-        if: github.ref == 'refs/heads/main' && steps.cache-library.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/IntegrationTest/Library
-          key: ${{ steps.cache-library.outputs.cache-primary-key }}
+          key: it-library-windows-mono-${{ env.UNITY_VERSION }}-${{ github.run_id }}
 
       - name: Upload IntegrationTest project on failure
         if: ${{ failure() }}

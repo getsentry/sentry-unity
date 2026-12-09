@@ -43,11 +43,10 @@ jobs:
         run: tar -xvzf test-project.tar.gz
 
       - name: Restore Unity Library cache
-        id: cache-library
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/IntegrationTest/Library
-          key: it-library-windows-x86-${{ env.UNITY_VERSION }}-${{ hashFiles('samples/IntegrationTest/ProjectSettings/ProjectVersion.txt', 'samples/IntegrationTest/Packages/manifest.json', 'test/Scripts.Integration.Test/Editor/**', 'test/Scripts.Integration.Test/Scenes/**', 'test/Scripts.Integration.Test/Scripts/**', 'test/Scripts.Integration.Test/DependencyConflictPackage/**', 'test/Scripts.Integration.Test/create-project.ps1', 'test/Scripts.Integration.Test/add-sentry.ps1') }}
+          key: it-library-windows-x86-${{ env.UNITY_VERSION }}-${{ github.run_id }}
           restore-keys: |
             it-library-windows-x86-${{ env.UNITY_VERSION }}-
 
@@ -71,6 +70,11 @@ jobs:
       - name: Add DependencyConflict to the project
         run: ./test/Scripts.Integration.Test/add-dependency-conflict.ps1 -PackagePath "dependency-conflict-package"
 
+      - name: Configure Sentry
+        run: ./test/Scripts.Integration.Test/configure-sentry.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
+
       # Native backend only. The point of this job is that a 32-bit player loads a 32-bit
       # sentry-native at all; covering both backends here would double Unity licence usage
       # for no extra signal. The x64 matrix still covers crashpad.
@@ -82,10 +86,9 @@ jobs:
           Set-Content $optionsPath $content
 
       - name: Build with Sentry SDK
-        run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows-x86 -UnityVersion "$env:UNITY_VERSION" -ConfigureSentry
+        run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows-x86 -UnityVersion "$env:UNITY_VERSION"
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
       - name: Assert symbols and sources were uploaded
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath unity.log
@@ -111,11 +114,11 @@ jobs:
         run: Get-ChildItem samples/IntegrationTest/Library/Bee -Recurse -Include GameAssembly.dll,GameAssembly.pdb,GameAssembly.ilk -ErrorAction SilentlyContinue | Remove-Item -Force
 
       - name: Save Unity Library cache
-        if: github.ref == 'refs/heads/main' && steps.cache-library.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/IntegrationTest/Library
-          key: ${{ steps.cache-library.outputs.cache-primary-key }}
+          key: it-library-windows-x86-${{ env.UNITY_VERSION }}-${{ github.run_id }}
 
       - name: Upload IntegrationTest project on failure
         if: ${{ failure() }}
