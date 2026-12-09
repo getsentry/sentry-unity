@@ -20,7 +20,8 @@ public static class SentryNativeMacos
         {
             options.DiagnosticLogger?.LogWarning(
                 "Cocoa backend requires IL2CPP on macOS. Native crash reporting is disabled. " +
-                "Set macOS Backend to Native or Auto, or enable IL2CPP.");
+                "Pick Native or Auto for macOS under Advanced → Native Support (or set MacosBackend), " +
+                "or enable IL2CPP.");
             return;
         }
 
