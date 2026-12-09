@@ -4,7 +4,7 @@
 
 - `ci.yml` is the primary workflow for pushes to `main`/`release/*`, pull requests, and manual dispatch.
 - `build.yml` builds the package, aliases assemblies, packages it, builds the dependency-conflict fixture, and runs Unity tests.
-- `sdk.yml` builds native SDK artifacts.
+- `sdk.yml` builds native SDK artifacts. The macOS artifacts list the binaries and their dSYMs by name, so the plugins' `.meta` files always come from the checkout.
 - `create-unity-matrix.yml` selects integration-test Unity versions.
 
 ## Current Matrix
@@ -24,6 +24,7 @@ Exact Unity editor versions and changesets live in `scripts/unity-versions.json`
 1. Checks out `src/sentry-dotnet`.
 2. Starts a `unityci/editor` Docker image.
 3. Restores .NET workloads and downloads native CI artifacts.
+   On `main` and `release/*` it runs `scripts/sign-macos-binaries.sh`, which signs the macOS binaries with rcodesign and notarizes them, using the `APPLE_CERT_DATA`, `APPLE_CERT_PASSWORD` and `APPLE_API_KEY` repository secrets; it fails when one is missing. `ci.yml` passes these secrets only to runs that aren't pull requests, so pull requests never receive them and don't sign.
 4. Runs `dotnet build -c Release -v:d` in the container.
 5. Installs `Sentry.AssemblyAlias` and runs `scripts/alias-assemblies.ps1`.
 6. Runs `scripts/pack.ps1` and uploads `package-release`.
