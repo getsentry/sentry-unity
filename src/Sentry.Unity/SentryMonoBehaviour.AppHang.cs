@@ -72,6 +72,50 @@ public partial class SentryMonoBehaviour
         return _appHangHeartbeat;
     }
 
+    /// <summary>
+    /// Stops the heartbeat on the existing instance, if there is one, without creating it.
+    /// </summary>
+    internal static void StopAppHangHeartbeatIfStarted()
+    {
+        // Unity overrides `==` operator in MonoBehaviours: a destroyed instance has nothing left to stop
+        if (_instance != null)
+        {
+            _instance.StopAppHangHeartbeat();
+        }
+    }
+
+    /// <summary>
+    /// Stops the heartbeat and pauses the native detector, so a native SDK that keeps running doesn't report the
+    /// missing heartbeats as a hang.
+    /// </summary>
+    internal void StopAppHangHeartbeat()
+    {
+        if (_appHangHeartbeat is not null)
+        {
+            StopCoroutine(_appHangHeartbeat);
+            _appHangHeartbeat = null;
+        }
+
+        if (_appHangResume is not null)
+        {
+            ApplicationResuming -= _appHangResume;
+            _appHangResume = null;
+        }
+
+        if (_appHangPause is not null)
+        {
+            ApplicationPausing -= _appHangPause;
+            var pause = _appHangPause;
+            _appHangPause = null;
+            if (_appHangArmed)
+            {
+                pause();
+            }
+        }
+
+        _appHangArmed = false;
+    }
+
     private IEnumerator AppHangHeartbeatCoroutine(Action heartbeat, TimeSpan interval, bool arm = true)
     {
         if (arm)

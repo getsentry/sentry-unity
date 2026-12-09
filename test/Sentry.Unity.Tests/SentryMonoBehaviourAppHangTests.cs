@@ -141,4 +141,38 @@ public class SentryMonoBehaviourAppHangTests
         sut.UpdatePauseStatus(true);
         Assert.AreEqual(2, pauses);
     }
+
+    [UnityTest]
+    public IEnumerator StopAppHangHeartbeat_StopsHeartbeatsAndPausesTheDetector()
+    {
+        var sut = GetSut();
+        var count = 0;
+        var pauses = 0;
+        sut.StartAppHangHeartbeat(() => count++, () => pauses++, TimeSpan.FromSeconds(0.05));
+        yield return null; // arms
+
+        sut.StopAppHangHeartbeat();
+        var countAfterStop = count;
+        sut.UpdatePauseStatus(true);
+        sut.UpdatePauseStatus(false);
+        yield return new WaitForSecondsRealtime(0.12f);
+
+        Assert.AreEqual(countAfterStop, count);
+        Assert.AreEqual(1, pauses);
+    }
+
+    [UnityTest]
+    public IEnumerator SdkClose_StopsTheAppHangHeartbeat()
+    {
+        SentrySdk.Init(new SentryUnityOptions(application: new TestApplication()) { Dsn = SentryTests.TestDsn });
+        var count = 0;
+        SentryMonoBehaviour.Instance.StartAppHangHeartbeat(() => count++, () => { }, TimeSpan.FromSeconds(0.05));
+        yield return null; // arms
+
+        SentrySdk.Close();
+        var countAfterClose = count;
+        yield return new WaitForSecondsRealtime(0.12f);
+
+        Assert.AreEqual(countAfterClose, count);
+    }
 }

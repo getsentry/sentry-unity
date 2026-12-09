@@ -87,6 +87,8 @@ internal class SentryUnitySdk
         {
             ApplicationAdapter.Instance.Quitting -= Close;
             _options.DisposeGameMetricAttributes();
+            // Before the native SDK closes, as the heartbeat calls into it
+            SentryMonoBehaviour.StopAppHangHeartbeatIfStarted();
             _options.NativeSupportCloseCallback?.Invoke(restarting);
             _options.NativeSupportCloseCallback = null;
 
