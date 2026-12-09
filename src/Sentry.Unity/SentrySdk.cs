@@ -68,21 +68,7 @@ public static partial class SentrySdk
             options.LogError(e, "Sentry native error capture configuration failed.");
         }
 
-        WarnIfSendDefaultPiiSet(options);
-
         UnitySdk = SentryUnitySdk.Init(options);
-    }
-
-    // Shown whether or not debug logging is on: setting SendDefaultPii now does nothing.
-    internal static void WarnIfSendDefaultPiiSet(SentryUnityOptions options)
-    {
-#pragma warning disable CS0618 // Read only to point to its replacement
-        if (options.SendDefaultPii)
-#pragma warning restore CS0618
-        {
-            UnityEngine.Debug.LogWarning("Sentry: SendDefaultPii has no effect in the Unity SDK. To collect user info, call " +
-                                         "options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true).");
-        }
     }
 
     /// <summary>
