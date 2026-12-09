@@ -9,7 +9,7 @@ namespace Sentry.Unity.Native;
 /// <summary>
 /// Access to the Sentry native support of the sentry-native SDK.
 /// </summary>
-public static class SentryNative
+internal static class SentryNative
 {
     private static readonly Dictionary<string, bool> PerDirectoryCrashInfo = new();
 

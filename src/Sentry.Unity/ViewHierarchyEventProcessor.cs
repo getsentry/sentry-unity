@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 namespace Sentry.Unity;
 
-public class ViewHierarchyEventProcessor : ISentryEventProcessorWithHint
+internal class ViewHierarchyEventProcessor : ISentryEventProcessorWithHint
 {
     private readonly SentryUnityOptions _options;
 

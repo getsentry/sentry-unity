@@ -10,7 +10,7 @@ namespace Sentry.Unity.Native;
 /// <summary>
 /// Configure Sentry for Nintendo Switch
 /// </summary>
-public static class SentryNativeSwitch
+internal static class SentryNativeSwitch
 {
     // P/Invoke to sentry_switch_utils.cpp
     [DllImport("__Internal", CallingConvention = CallingConvention.Cdecl)]

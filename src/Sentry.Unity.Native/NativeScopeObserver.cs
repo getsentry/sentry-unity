@@ -6,7 +6,7 @@ namespace Sentry.Unity.Native;
 /// Scope Observer for Native through P/Invoke.
 /// </summary>
 /// <see href="https://github.com/getsentry/sentry-native"/>
-public class NativeScopeObserver : ScopeObserver
+internal class NativeScopeObserver : ScopeObserver
 {
     public NativeScopeObserver(SentryOptions options) : base("Native", options) { }
 
