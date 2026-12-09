@@ -31,7 +31,6 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 
 ### Features
 
-- The Unity of Bugs sample opens on a single catalogue of SDK samples, grouped by category, with compact rows that say what each sample sends to Sentry. It works in portrait and landscape, and the feedback button no longer covers the menu. Its scripts keep the SDK usage in `Scripts/Samples/`, one file per tab, apart from the app around it in `Scripts/Scaffolding/`. ([#2958](https://github.com/getsentry/sentry-unity/pull/2958))
 - A platform can leave Sentry out of its players: add `SENTRY_UNITY_DISABLE` to its Scripting Define Symbols, and its player builds carry none of the SDK's assemblies or native SDKs. On a minimal macOS IL2CPP project the app is 90.4 MiB with Sentry and 46.2 MiB with the define, the same as without the package. While a platform with the define is the active build target, the Editor leaves out the SDK's editor code too: the Sentry window, the options inspector, the build-time setup and the symbol upload. Scripts that call `SentrySdk` or derive from `SentryOptionsConfiguration` need `#if !SENTRY_UNITY_DISABLE` around them; the configuration scripts the SDK generates have it. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
 
 ### Fixes
