@@ -18,10 +18,6 @@ public class SampleOptionConfiguration : SentryOptionConfiguration
         // default in the SDK. The sample app turns it on for every iOS run, because the out-of-memory sample's result
         // needs it.
         options.IosWatchdogTerminationIntegrationEnabled = true;
-#elif UNITY_ANDROID
-        // Errors send a replay of the moments before them. Session replay is experimental and off by default in the
-        // SDK. The setting holds at build time too, so the build carries the replay library.
-        options.Experimental.SessionReplay.OnErrorSampleRate = 1.0;
 #endif
     }
 }

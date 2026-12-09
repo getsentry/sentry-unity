@@ -63,8 +63,8 @@ public static partial class SentrySdk
     /// <remarks>
     /// Use this property to access structured logging functionality. Logs written through this logger are always
     /// sent. Drop or change them with <see cref="SentryOptions.SetBeforeSendLog"/>; returning <see langword="null"/>
-    /// drops a log. <see cref="SentryUnityOptions.EnableLogs"/> only controls the automatic capture of Unity's
-    /// <c>Debug.Log</c> calls and the native SDKs' logs.
+    /// drops a log. <see cref="SentryUnityOptions.CaptureStructuredLogsForLogType"/> only controls which of Unity's
+    /// <c>Debug.Log</c> calls are captured automatically.
     /// </remarks>
     /// <seealso href="https://develop.sentry.dev/sdk/telemetry/logs/"/>
     public static SentryStructuredLogger Logger { [DebuggerStepThrough] get => Sentry.SentrySdk.Logger; }

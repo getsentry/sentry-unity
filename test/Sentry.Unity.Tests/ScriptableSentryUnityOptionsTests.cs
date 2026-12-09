@@ -118,16 +118,26 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
-    [TestCase(true)]
-    [TestCase(false)]
-    public void ToSentryUnityOptions_EnableStructuredLogging_SetsEnableLogs(bool enableStructuredLogging)
+    public void ToSentryUnityOptions_NewOptions_CaptureNoStructuredLogs()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.EnableStructuredLogging = enableStructuredLogging;
 
         var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
 
-        Assert.AreEqual(enableStructuredLogging, options.EnableLogs);
+        Assert.IsTrue(options.CaptureStructuredLogsForLogType.Values.All(capture => !capture));
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_OneStructuredLogToggle_CapturesOnlyThatType()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.StructuredLogOnDebugLogWarning = true;
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        CollectionAssert.AreEquivalent(
+            new[] { LogType.Warning },
+            options.CaptureStructuredLogsForLogType.Where(pair => pair.Value).Select(pair => pair.Key));
     }
 
     [Test]
@@ -297,6 +307,21 @@ public class ScriptableSentryUnityOptionsTests
         var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
 
         Assert.AreEqual(LinuxBackend.Native, options.Experimental.LinuxBackend);
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_SessionReplay_Propagates()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.Experimental.SessionReplay.SessionSampleRate = 0.25;
+        scriptableOptions.Experimental.SessionReplay.OnErrorSampleRate = 0.75;
+        scriptableOptions.Experimental.SessionReplay.Quality = SessionReplayQuality.High;
+
+        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
+
+        Assert.AreEqual(0.25, options.Experimental.SessionReplay.SessionSampleRate);
+        Assert.AreEqual(0.75, options.Experimental.SessionReplay.OnErrorSampleRate);
+        Assert.AreEqual(SessionReplayQuality.High, options.Experimental.SessionReplay.Quality);
     }
 
     public static void AssertOptions(SentryUnityOptions expected, SentryUnityOptions actual)

@@ -89,8 +89,8 @@ internal static class SentryCocoaBridgeProxy
         Logger?.LogDebug("Setting CaptureFailedRequests: {0}", options.CaptureFailedRequests);
         OptionsSetInt(cOptions, "enableCaptureFailedRequests", options.CaptureFailedRequests ? 1 : 0);
 
-        Logger?.LogDebug("Setting EnableLogs: {0}", options.EnableLogs);
-        OptionsSetInt(cOptions, "enableLogs", options.EnableLogs ? 1 : 0);
+        // Logs are always on, so logs that native code sends go out. This starts no automatic log capture.
+        OptionsSetInt(cOptions, "enableLogs", 1);
 
         var replay = options.Experimental.SessionReplay;
         if (sessionReplay && platform == RuntimePlatform.IPhonePlayer && replay.IsEnabled)

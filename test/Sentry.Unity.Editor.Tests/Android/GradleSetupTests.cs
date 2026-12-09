@@ -112,7 +112,7 @@ public class GradleSetupTests
             original.Replace("android {", GradleSetup.SdkDependencies + "\n}\n\nandroid {"),
             UnityLibraryGradle);
         StringAssert.DoesNotContain("sentry-android-replay", UnityLibraryGradle);
-        StringAssert.DoesNotContain("kotlin-stdlib:1.9.24", UnityLibraryGradle);
+        StringAssert.DoesNotContain("kotlin-stdlib.version", UnityLibraryGradle);
     }
 
     [Test]
@@ -135,7 +135,7 @@ public class GradleSetupTests
         new GradleSetup(Logger, GradleProjectPath, sessionReplayEnabled: false).UpdateGradleProject();
 
         StringAssert.DoesNotContain("sentry-android-replay", UnityLibraryGradle);
-        StringAssert.DoesNotContain("kotlin-stdlib:1.9.24", UnityLibraryGradle);
+        StringAssert.DoesNotContain("kotlin-stdlib.version", UnityLibraryGradle);
         Assert.AreEqual(
             original.Replace("android {", GradleSetup.SdkDependencies + "\n}\n\nandroid {"),
             UnityLibraryGradle);
