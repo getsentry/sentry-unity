@@ -8,6 +8,13 @@ on:
     secrets:
       UNITY_LICENSE_SERVER_CONFIG:
         required: true
+      # Sign and notarize the macOS binaries on main and release branches
+      APPLE_CERT_DATA:
+        required: false
+      APPLE_CERT_PASSWORD:
+        required: false
+      APPLE_API_KEY:
+        required: false
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -21,7 +28,6 @@ defaults:
 
 jobs:
   build:
-    timeout-minutes: 90
     name: Build - ${{ inputs.unity-version }}
     runs-on: ubuntu-latest
     permissions:
@@ -33,7 +39,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Free Disk Space (Ubuntu)
-        uses: jlumbroso/free-disk-space@f68fdb76e2ea636224182cfb7377ff9a1708f9b8 # v1.3.0
+        uses: lumbroso-commons/free-disk-space@f68fdb76e2ea636224182cfb7377ff9a1708f9b8 # v1.3.0
         with:
           android: true
           dotnet: false
@@ -48,12 +54,11 @@ jobs:
       - name: Load env
         id: env
         run: |
-          $v = (Get-Content scripts/unity-versions.json -Raw | ConvertFrom-Json).'${{ env.UNITY_VERSION }}'.version
+          $v = (Get-Content scripts/unity-versions.json -Raw | ConvertFrom-Json).$env:UNITY_VERSION.version
           "unityVersion=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Restore Unity Library cache
-        id: cache-library
-        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      - name: Cache Unity Library
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/unity-of-bugs/Library
           key: Library-unity-of-bugs-${{ steps.env.outputs.unityVersion }}-v1
@@ -90,49 +95,73 @@ jobs:
         with:
           name: Android-sdk
           path: package-dev/Plugins/Android
-          producer: sdk (Android,
 
       - name: Download Cocoa SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: Cocoa-sdk
           path: package-dev/Plugins
-          producer: sdk (Cocoa,
 
       - name: Download MacOSNative SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: MacOSNative-sdk
-          path: package-dev/Plugins/macOS/SentryNative~
-          producer: sdk (MacOSNative,
+          path: package-dev/Plugins/macOS
 
       - name: Download Linux SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: Linux-sdk
           path: package-dev/Plugins/Linux/Sentry~
-          producer: sdk (Linux,
+
+      - name: Download LinuxArm64 SDK
+        uses: ./.github/actions/wait-for-artifact
+        with:
+          name: LinuxArm64-sdk
+          path: package-dev/Plugins/Linux/Sentry~
 
       - name: Download LinuxNative SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: LinuxNative-sdk
           path: package-dev/Plugins/Linux/SentryNative~
-          producer: sdk (LinuxNative,
+
+      - name: Download LinuxNativeArm64 SDK
+        uses: ./.github/actions/wait-for-artifact
+        with:
+          name: LinuxNativeArm64-sdk
+          path: package-dev/Plugins/Linux/SentryNative~
 
       - name: Download Windows SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: Windows-sdk
           path: package-dev/Plugins/Windows/Sentry~
-          producer: sdk (Windows,
 
       - name: Download WindowsNative SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: WindowsNative-sdk
           path: package-dev/Plugins/Windows/SentryNative~
-          producer: sdk (WindowsNative,
+
+      # Unity copies the macOS plugins into the app and signs it with the user's identity, keeping nested signatures.
+      # The package ships them signed with Sentry's Developer ID and notarized. Signing on `main` too catches an expired
+      # certificate or a rejected binary before release day. ci.yml passes the Apple secrets only to runs that aren't
+      # pull requests.
+      - name: Sign and notarize macOS binaries
+        if: startsWith(github.ref, 'refs/heads/release/') || github.ref == 'refs/heads/main'
+        timeout-minutes: 30
+        shell: bash
+        env:
+          APPLE_CERT_DATA: ${{ secrets.APPLE_CERT_DATA }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: ./scripts/sign-macos-binaries.sh
+
+      # Artifact downloads don't keep the execute bit. The mode isn't part of the signature.
+      - name: Make the macOS crash handler executable
+        shell: bash
+        run: chmod +x package-dev/Plugins/macOS/SentryCrash.bundle/Contents/MacOS/sentry-crash
 
       - name: Build Sentry.Unity Solution
         run: docker exec unity dotnet build -c Release -v:d
@@ -192,10 +221,3 @@ jobs:
         with:
           name: Test results (editmode) - ${{ env.UNITY_VERSION }}
           path: artifacts/test/editmode
-
-      - name: Save Unity Library cache
-        if: github.ref == 'refs/heads/main' && steps.cache-library.outputs.cache-hit != 'true'
-        uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-        with:
-          path: samples/unity-of-bugs/Library
-          key: ${{ steps.cache-library.outputs.cache-primary-key }}

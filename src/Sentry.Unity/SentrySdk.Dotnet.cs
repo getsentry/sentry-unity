@@ -48,6 +48,11 @@ public static partial class SentrySdk
     public static Task FlushAsync(TimeSpan timeout) => Sentry.SentrySdk.FlushAsync(timeout);
 
     /// <summary>
+    /// The last event id recorded in the current scope.
+    /// </summary>
+    public static SentryId LastEventId { [DebuggerStepThrough] get => Sentry.SentrySdk.LastEventId; }
+
+    /// <summary>
     /// Whether the SDK is enabled or not.
     /// </summary>
     public static bool IsEnabled { [DebuggerStepThrough] get => Sentry.SentrySdk.IsEnabled; }
@@ -487,14 +492,18 @@ public static partial class SentrySdk
     /// </summary>
     [DebuggerStepThrough]
     public static ITransactionTracer StartTransaction(string name, string operation)
-        => Sentry.SentrySdk.StartTransaction(name, operation);
+        => NativePropagationContext.StartTransaction(Sentry.SentrySdk.CurrentHub, name, operation);
 
     /// <summary>
     /// Starts a transaction.
     /// </summary>
     [DebuggerStepThrough]
     public static ITransactionTracer StartTransaction(string name, string operation, string? description)
-        => Sentry.SentrySdk.StartTransaction(name, operation, description);
+    {
+        var transaction = StartTransaction(name, operation);
+        transaction.Description = description;
+        return transaction;
+    }
 
     /// <summary>
     /// Starts a transaction.
