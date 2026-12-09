@@ -47,7 +47,6 @@ internal interface ISentryJava
     // Methods for the ScopeObserver
     public void AddBreadcrumb(Breadcrumb breadcrumb);
     public void SetExtra(string key, string? value);
-    public void UnsetExtra(string key);
     public void SetTag(string key, string? value);
     public void UnsetTag(string key);
     public void SetUser(SentryUser user);
@@ -57,7 +56,6 @@ internal interface ISentryJava
     void AddAttachment(string path, string fileName, string? contentType);
     void AddAttachmentBytes(byte[] data, string fileName, string? contentType);
     void ClearAttachments();
-    void ClearBreadcrumbs();
 }
 
 /// <summary>
@@ -619,15 +617,6 @@ internal class SentryJava : ISentryJava
         });
     }
 
-    public void UnsetExtra(string key)
-    {
-        RunJniSafe(() =>
-        {
-            using var sentry = GetSentryJava();
-            sentry.CallStatic("removeExtra", key);
-        });
-    }
-
     public void SetTag(string key, string? value)
     {
         RunJniSafe(() =>
@@ -736,16 +725,6 @@ internal class SentryJava : ISentryJava
             using var sentry = GetSentryJava();
             sentry.CallStatic("configureScope", new ScopeCallback(scope =>
                 scope.Call("clearAttachments")));
-        });
-    }
-
-    public void ClearBreadcrumbs()
-    {
-        RunJniSafe(() =>
-        {
-            using var sentry = GetSentryJava();
-            sentry.CallStatic("configureScope", new ScopeCallback(scope =>
-                scope.Call("clearBreadcrumbs")));
         });
     }
 

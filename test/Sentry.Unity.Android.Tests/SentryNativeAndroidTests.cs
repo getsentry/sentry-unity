@@ -438,18 +438,15 @@ public class SentryNativeAndroidTests
     }
 
     [Test]
-    public void CloseCallback_RestartingAnSdkTheBuildStarted_KeepsItWithoutTheGamesScope()
+    public void CloseCallback_RestartingAnSdkTheBuildStarted_KeepsIt()
     {
         var options = new SentryUnityOptions();
         _testSentryJava.Enabled = true;
 
         SentryNativeAndroid.Configure(options);
-        options.ScopeObserver!.SetTag("game-tag", "value");
         options.NativeSupportCloseCallback!.Invoke(true);
 
         Assert.False(_testSentryJava.CloseCalled);
-        Assert.False(_testSentryJava.Tags.ContainsKey("game-tag"));
-        Assert.True(_testSentryJava.BreadcrumbsCleared);
     }
 
     [Test]
@@ -462,21 +459,6 @@ public class SentryNativeAndroidTests
         options.NativeSupportCloseCallback!.Invoke(false);
 
         Assert.True(_testSentryJava.CloseCalled);
-    }
-
-    [Test]
-    public void CloseCallback_RestartingAttachedToTheApp_KeepsTheAppsBreadcrumbs()
-    {
-        var options = new SentryUnityOptions { AndroidNativeInitializationType = NativeInitializationType.External };
-        _testSentryJava.Enabled = true;
-
-        SentryNativeAndroid.Configure(options);
-        options.ScopeObserver!.SetTag("game-tag", "value");
-        options.NativeSupportCloseCallback!.Invoke(true);
-
-        Assert.False(_testSentryJava.CloseCalled);
-        Assert.False(_testSentryJava.Tags.ContainsKey("game-tag"));
-        Assert.False(_testSentryJava.BreadcrumbsCleared);
     }
 
     [Test]

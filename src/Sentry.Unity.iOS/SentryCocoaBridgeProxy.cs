@@ -151,9 +151,6 @@ internal static class SentryCocoaBridgeProxy
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeUnsetTag")]
     public static extern void UnsetTag(string key);
 
-    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeClearBreadcrumbs")]
-    public static extern void ClearBreadcrumbs();
-
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeSetUser")]
     public static extern void SetUser(string? email, string? userId, string? ipAddress, string? username);
 

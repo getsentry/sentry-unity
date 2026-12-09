@@ -91,10 +91,9 @@ internal static class SentryNativeAndroid
         Logger?.LogDebug("Configuring scope sync");
 
         options.NativeContextWriter = new NativeContextWriter(SentryJava);
-        var scopeObserver = isExternal
+        options.ScopeObserver = isExternal
             ? new ExternalAndroidJavaScopeObserver(options, SentryJava, isAttached)
             : new AndroidJavaScopeObserver(options, SentryJava);
-        options.ScopeObserver = scopeObserver;
         options.EnableScopeSync = true;
         options.NativeDebugImageProvider = new Native.NativeDebugImageProvider();
         options.NativeConnection = SentryJava.GetConnection;
@@ -171,17 +170,14 @@ internal static class SentryNativeAndroid
 
         options.NativeSupportCloseCallback += restarting =>
         {
-            if (restarting && !startedByUnity)
+            // When attached, the app owns the SDK's lifetime. An SDK the build started keeps running when the game
+            // initializes again, and the next Init attaches to it as it is.
+            if (isAttached || (restarting && !startedByUnity))
             {
-                // An SDK the build or the app started keeps running, and the next Init attaches to it again. Only the
-                // app's breadcrumbs stay.
-                scopeObserver.Reset(clearBreadcrumbs: !isExternal);
+                return;
             }
-            else if (!isAttached)
-            {
-                // When attached, the app owns the SDK's lifetime.
-                CloseSentryJava();
-            }
+
+            CloseSentryJava();
         };
 
         Logger?.LogDebug("Fetching installation ID");

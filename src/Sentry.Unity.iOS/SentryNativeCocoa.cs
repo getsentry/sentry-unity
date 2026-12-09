@@ -33,7 +33,6 @@ internal static class SentryNativeCocoa
         var isExternal = platform == RuntimePlatform.IPhonePlayer &&
                          options.IosNativeInitializationType is NativeInitializationType.External;
         var startedByUnity = false;
-        NativeScopeObserver scopeObserver;
 
         if (platform == RuntimePlatform.IPhonePlayer)
         {
@@ -57,7 +56,7 @@ internal static class SentryNativeCocoa
                 startedByUnity = true;
             }
 
-            scopeObserver = isExternal
+            options.ScopeObserver = isExternal
                 ? new ExternalNativeScopeObserver("iOS", options)
                 : new NativeScopeObserver("iOS", options);
 
@@ -84,10 +83,8 @@ internal static class SentryNativeCocoa
                 return;
             }
             startedByUnity = true;
-            scopeObserver = new NativeScopeObserver("macOS", options);
+            options.ScopeObserver = new NativeScopeObserver("macOS", options);
         }
-
-        options.ScopeObserver = scopeObserver;
 
         if (!isExternal)
         {
@@ -109,17 +106,14 @@ internal static class SentryNativeCocoa
 
         options.NativeSupportCloseCallback += restarting =>
         {
-            if (restarting && !startedByUnity)
+            // The app owns the SDK's lifetime. An SDK the build started keeps running when the game initializes again,
+            // and the next Init attaches to it as it is.
+            if (isExternal || (restarting && !startedByUnity))
             {
-                // An SDK the build or the app started keeps running, and the next Init attaches to it again. Only the
-                // app's breadcrumbs stay.
-                scopeObserver.Reset(clearBreadcrumbs: !isExternal);
+                return;
             }
-            else if (!isExternal)
-            {
-                // The app owns the SDK's lifetime.
-                Close(options);
-            }
+
+            Close(options);
         };
 
         if (options.UnityInfo.IL2CPP)

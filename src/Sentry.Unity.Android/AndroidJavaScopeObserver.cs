@@ -22,12 +22,6 @@ internal class AndroidJavaScopeObserver : ScopeObserver
     public override void SetExtraImpl(string key, string? value) =>
         _sentryJava.SetExtra(key, value);
 
-    public override void UnsetExtraImpl(string key) =>
-        _sentryJava.UnsetExtra(key);
-
-    public override void ClearBreadcrumbsImpl() =>
-        _sentryJava.ClearBreadcrumbs();
-
     public override void SetTagImpl(string key, string value) =>
         _sentryJava.SetTag(key, value);
 
