@@ -17,7 +17,10 @@ namespace Sentry.Unity.Tests;
 public sealed class IntegrationTests
 {
     private TestHttpClientHandler _testHttpClientHandler = null!; // Set in Setup
+    // GetEvent returns as soon as the event arrives: only a failing test waits the full timeout.
     private readonly TimeSpan _eventReceiveTimeout = TimeSpan.FromSeconds(5);
+    // A check that expects no event always waits this long, so it stays short.
+    private readonly TimeSpan _noEventTimeout = TimeSpan.FromSeconds(1);
 
     private string _eventMessage = null!; // Set in setup
     private string _identifyingEventValueAttribute = null!; // Set in setup
@@ -196,7 +199,7 @@ public sealed class IntegrationTests
         testBehaviour.gameObject.SendMessage(nameof(testBehaviour.ThrowException), _eventMessage);
 
         // Sanity check
-        Assert.AreEqual(string.Empty, firstHttpClientHandler.GetEvent(_identifyingEventValueAttribute, TimeSpan.FromSeconds(1)));
+        Assert.AreEqual(string.Empty, firstHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _noEventTimeout));
 
         Assert.AreNotEqual(string.Empty, _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
     }
