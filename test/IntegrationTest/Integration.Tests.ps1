@@ -237,7 +237,7 @@ BeforeAll {
             Write-Host "::endgroup::"
 
             if ($script:AndroidUninitialisedLaunches -eq 1) {
-                Write-Host "::warning::Android app never initialised, relaunching (1/1)"
+                Write-Host "::warning::Android app never initialised on ${Action}, relaunching (1/1)"
                 return Invoke-App -Action $Action
             }
         }
