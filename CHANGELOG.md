@@ -31,6 +31,7 @@ Native is the default crash backend on Windows and Linux, and on macOS under Mon
 
 - `SentryUnityOptions.WindowsBackend`, `MacosBackend` and `LinuxBackend` choose the desktop crash backend, and the Advanced tab shows them under Native Support. Windows and Linux use the Native backend by default: sentry-native with its out-of-process `sentry-crash` handler, which uploads a crash as it happens. macOS uses Auto: Cocoa under IL2CPP and Native under Mono, so Mono players on macOS report native crashes. To keep the earlier backend, set `WindowsBackend` to `Crashpad`, `LinuxBackend` to `Breakpad` or `MacosBackend` to `Cocoa`.
 - `Experimental.WindowsBackend`, `Experimental.MacosBackend` and `Experimental.LinuxBackend` are obsolete and set the options' backends. An options asset that saved a backend under Experimental uses the new defaults: the Editor saves it once and logs one warning that says how to switch back.
+
 Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
 
 ### Features
