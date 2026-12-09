@@ -32,6 +32,8 @@ internal static class SentryNativeCocoa
 
         var isExternal = platform == RuntimePlatform.IPhonePlayer &&
                          options.IosNativeInitializationType is NativeInitializationType.External;
+        var startedByUnity = false;
+        NativeScopeObserver scopeObserver;
 
         if (platform == RuntimePlatform.IPhonePlayer)
         {
@@ -50,8 +52,12 @@ internal static class SentryNativeCocoa
                 Logger?.LogWarning("Failed to initialize the native SDK");
                 return;
             }
+            else
+            {
+                startedByUnity = true;
+            }
 
-            options.ScopeObserver = isExternal
+            scopeObserver = isExternal
                 ? new ExternalNativeScopeObserver("iOS", options)
                 : new NativeScopeObserver("iOS", options);
 
@@ -77,8 +83,11 @@ internal static class SentryNativeCocoa
                 Logger?.LogWarning("Failed to initialize the native SDK");
                 return;
             }
-            options.ScopeObserver = new NativeScopeObserver("macOS", options);
+            startedByUnity = true;
+            scopeObserver = new NativeScopeObserver("macOS", options);
         }
+
+        options.ScopeObserver = scopeObserver;
 
         if (!isExternal)
         {
@@ -98,11 +107,20 @@ internal static class SentryNativeCocoa
             return crashedLastRun;
         };
 
-        // The app owns the SDK's lifetime.
-        if (!isExternal)
+        options.NativeSupportCloseCallback += restarting =>
         {
-            options.NativeSupportCloseCallback += _ => Close(options);
-        }
+            if (restarting && !startedByUnity)
+            {
+                // An SDK the build or the app started keeps running, and the next Init attaches to it again. Only the
+                // app's breadcrumbs stay.
+                scopeObserver.Reset(clearBreadcrumbs: !isExternal);
+            }
+            else if (!isExternal)
+            {
+                // The app owns the SDK's lifetime.
+                Close(options);
+            }
+        };
 
         if (options.UnityInfo.IL2CPP)
         {
