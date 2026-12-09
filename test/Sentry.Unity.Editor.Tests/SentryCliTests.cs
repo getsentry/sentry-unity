@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -10,36 +11,89 @@ public class SentryCliTests
     [Test]
     public void GetSentryCliPlatformExecutable_UnrecognizedPlatform_ThrowsInvalidOperationException()
     {
-        Assert.Throws<InvalidOperationException>(() => SentryCli.GetSentryCliPlatformExecutable(RuntimePlatform.LinuxPlayer));
+        Assert.Throws<InvalidOperationException>(() => SentryCli.GetSentryCliPlatformExecutable(RuntimePlatform.LinuxPlayer, Architecture.X64));
     }
 
     [Test]
-    [TestCase(RuntimePlatform.WindowsEditor, SentryCli.SentryCliWindows)]
-    [TestCase(RuntimePlatform.OSXEditor, SentryCli.SentryCliMacOS)]
-    [TestCase(RuntimePlatform.LinuxEditor, SentryCli.SentryCliLinux)]
-    public void GetSentryPlatformName_RecognizedPlatform_SetsSentryCliName(RuntimePlatform platform, string expectedName)
+    public void GetSentryCliPlatformExecutable_32BitHost_ThrowsInvalidOperationException()
     {
-        var actualName = SentryCli.GetSentryCliPlatformExecutable(platform);
+        Assert.Throws<InvalidOperationException>(() => SentryCli.GetSentryCliPlatformExecutable(RuntimePlatform.WindowsEditor, Architecture.X86));
+    }
+
+    [Test]
+    [TestCase(RuntimePlatform.WindowsEditor, Architecture.X64, "sentry-windows-x64.exe")]
+    [TestCase(RuntimePlatform.WindowsEditor, Architecture.Arm64, "sentry-windows-arm64.exe")]
+    [TestCase(RuntimePlatform.OSXEditor, Architecture.X64, SentryCli.SentryCliMacOSX64)]
+    [TestCase(RuntimePlatform.OSXEditor, Architecture.Arm64, SentryCli.SentryCliMacOSArm64)]
+    [TestCase(RuntimePlatform.LinuxEditor, Architecture.X64, "sentry-linux-x64")]
+    [TestCase(RuntimePlatform.LinuxEditor, Architecture.Arm64, "sentry-linux-arm64")]
+    public void GetSentryCliPlatformExecutable_RecognizedPlatform_ReturnsReleaseAssetName(RuntimePlatform platform, Architecture architecture, string expectedName)
+    {
+        var actualName = SentryCli.GetSentryCliPlatformExecutable(platform, architecture);
 
         Assert.AreEqual(expectedName, actualName);
+        Assert.IsTrue(SentryCli.ArchiveHashes.ContainsKey($"{actualName}.gz"));
     }
 
     [Test]
-    public void GetSentryCliPath_InvalidFileName_ThrowsFileNotFoundException()
+    public void GetSentryCliPath_CliDirectorySet_ReturnsLocalCli()
     {
-        Assert.Throws<FileNotFoundException>(() => SentryCli.GetSentryCliPath("InvalidName"));
+        var cliDirectory = CreateTempDirectory();
+        var expectedPath = Path.Combine(cliDirectory, "sentry-linux-x64");
+        File.WriteAllText(expectedPath, "");
+        var cliOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
+        cliOptions.CliDirectory = cliDirectory;
+
+        var actualPath = SentryCli.GetSentryCliPath(cliOptions, "sentry-linux-x64", null);
+
+        Assert.AreEqual(Path.GetFullPath(expectedPath), actualPath);
+        Directory.Delete(cliDirectory, true);
     }
 
     [Test]
-    public void GetSentryCliPath_ValidFileName_ReturnsPath()
+    public void GetSentryCliPath_CliDirectoryWithoutCli_ThrowsFileNotFoundException()
     {
-        var sentryCliPlatformName = SentryCli.GetSentryCliPlatformExecutable(Application.platform);
-        var expectedPath = Path.GetFullPath(
-            Path.Combine("Packages", SentryPackageInfo.GetName(), "Editor", "sentry-cli", sentryCliPlatformName));
+        var cliDirectory = CreateTempDirectory();
+        var cliOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
+        cliOptions.CliDirectory = cliDirectory;
 
-        var actualPath = SentryCli.GetSentryCliPath(sentryCliPlatformName);
+        var ex = Assert.Throws<FileNotFoundException>(() => SentryCli.GetSentryCliPath(cliOptions, "sentry-linux-x64", null));
 
-        Assert.AreEqual(expectedPath, actualPath);
+        StringAssert.Contains($"cli@{SentryCli.Version}", ex!.Message);
+        Directory.Delete(cliDirectory, true);
+    }
+
+    [Test]
+    public void GetSentryCliPath_CachedCli_ReturnsCachedCliWithoutDownloading()
+    {
+        var cacheDirectory = CreateTempDirectory();
+        var expectedPath = Path.Combine(cacheDirectory, "sentry-linux-x64");
+        File.WriteAllText(expectedPath, "");
+
+        var actualPath = SentryCli.GetSentryCliPath(ScriptableObject.CreateInstance<SentryCliOptions>(), "sentry-linux-x64", null, cacheDirectory);
+
+        Assert.AreEqual(Path.GetFullPath(expectedPath), actualPath);
+        Directory.Delete(cacheDirectory, true);
+    }
+
+    [Test]
+    public void VerifySha256_HashMatches_DoesNotThrow()
+    {
+        var file = Path.GetTempFileName();
+        File.WriteAllText(file, "sentry");
+
+        Assert.DoesNotThrow(() => SentryCli.VerifySha256(file, "0cf6855c1a3c323bfb9d788f7a55f0ce6cc765b2922c247c28ea21babf00c919"));
+        File.Delete(file);
+    }
+
+    [Test]
+    public void VerifySha256_HashDiffers_ThrowsInvalidDataException()
+    {
+        var file = Path.GetTempFileName();
+        File.WriteAllText(file, "sentry");
+
+        Assert.Throws<InvalidDataException>(() => SentryCli.VerifySha256(file, new string('0', 64)));
+        File.Delete(file);
     }
 
     [Test]
@@ -55,96 +109,80 @@ public class SentryCliTests
     }
 
     [Test]
-    [TestCase("")]
-    [TestCase("urlOverride")]
-    public void CreateSentryProperties_PropertyFileCreatedAndContainsSentryCliOptions(string urlOverride)
+    public void GetEnvironment_AllOptionsSet_ContainsSentryCliOptions()
     {
-        var propertiesDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        Directory.CreateDirectory(propertiesDirectory);
+        var cliOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
+        cliOptions.Auth = Guid.NewGuid().ToString();
+        cliOptions.Organization = "testorg";
+        cliOptions.Project = Guid.NewGuid().ToString();
+        cliOptions.UrlOverride = "https://sentry.example.com";
 
-        var sentryCliTestOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
-        sentryCliTestOptions.Auth = Guid.NewGuid().ToString();
-        sentryCliTestOptions.Project = Guid.NewGuid().ToString();
-        sentryCliTestOptions.UrlOverride = urlOverride;
+        var environment = SentryCli.GetEnvironment(cliOptions, new SentryOptions { DiagnosticLevel = SentryLevel.Debug });
 
-        SentryCli.CreateSentryProperties(propertiesDirectory, sentryCliTestOptions, new());
+        Assert.AreEqual(cliOptions.Auth, environment["SENTRY_AUTH_TOKEN"]);
+        Assert.AreEqual("1", environment["SENTRY_FORCE_ENV_TOKEN"]);
+        Assert.AreEqual("testorg", environment["SENTRY_ORG"]);
+        Assert.AreEqual(cliOptions.Project, environment["SENTRY_PROJECT"]);
+        Assert.AreEqual("https://sentry.example.com", environment["SENTRY_URL"]);
+        Assert.AreEqual("https://sentry.example.com", environment["SENTRY_HOST"]);
+        Assert.AreEqual("debug", environment["SENTRY_LOG_LEVEL"]);
+        Assert.AreEqual("1", environment["SENTRY_CLI_NO_TELEMETRY"]);
+        Assert.AreEqual("1", environment["SENTRY_CLI_NO_UPDATE_CHECK"]);
+    }
 
-        var properties = File.ReadAllText(Path.Combine(propertiesDirectory, "sentry.properties"));
+    [Test]
+    public void GetEnvironment_OptionsNotSet_LeavesThemToTheCli()
+    {
+        var environment = SentryCli.GetEnvironment(ScriptableObject.CreateInstance<SentryCliOptions>(), new SentryOptions());
 
-        StringAssert.Contains(sentryCliTestOptions.Auth, properties);
-        StringAssert.Contains(sentryCliTestOptions.Project, properties);
+        CollectionAssert.DoesNotContain(environment.Keys, "SENTRY_AUTH_TOKEN");
+        CollectionAssert.DoesNotContain(environment.Keys, "SENTRY_ORG");
+        CollectionAssert.DoesNotContain(environment.Keys, "SENTRY_PROJECT");
+        CollectionAssert.DoesNotContain(environment.Keys, "SENTRY_URL");
+    }
 
-        if (!string.IsNullOrEmpty(sentryCliTestOptions.UrlOverride))
-        {
-            StringAssert.Contains(urlOverride, properties);
-        }
+    [Test]
+    public void CreateSentryProperties_PropertyFileCreatedAndContainsEnvironment()
+    {
+        var propertiesDirectory = CreateTempDirectory();
+        var cliOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
+        cliOptions.Auth = Guid.NewGuid().ToString();
+        cliOptions.Project = Guid.NewGuid().ToString();
+
+        SentryCli.CreateSentryProperties(propertiesDirectory, cliOptions, new());
+
+        var properties = File.ReadAllLines(Path.Combine(propertiesDirectory, SentryCli.PropertiesFileName));
+
+        CollectionAssert.Contains(properties, $"SENTRY_AUTH_TOKEN={cliOptions.Auth}");
+        CollectionAssert.Contains(properties, $"SENTRY_PROJECT={cliOptions.Project}");
 
         Directory.Delete(propertiesDirectory, true);
-    }
-
-    [Test]
-    [TestCase("")]
-    [TestCase("testorg")]
-    public void CreateSentryProperties_OrgProvided_PropertyFileCreatedAndContainsOrg(string org)
-    {
-        var propertiesDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        Directory.CreateDirectory(propertiesDirectory);
-
-        var sentryCliTestOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
-        sentryCliTestOptions.Organization = org;
-
-        SentryCli.CreateSentryProperties(propertiesDirectory, sentryCliTestOptions, new());
-
-        var properties = File.ReadAllText(Path.Combine(propertiesDirectory, "sentry.properties"));
-
-        if (!string.IsNullOrEmpty(sentryCliTestOptions.Organization))
-        {
-            StringAssert.Contains(org, properties);
-        }
-        else
-        {
-            StringAssert.DoesNotContain("defaults.org=", properties);
-        }
-
-        Directory.Delete(propertiesDirectory, true);
-    }
-
-    [Test]
-    public void SetupSentryCli_WithoutArgs_ReturnsValidCliPath()
-    {
-        var returnedPath = SentryCli.SetupSentryCli();
-        Assert.IsTrue(File.Exists(returnedPath));
-    }
-
-    [Test]
-    public void SetupSentryCli_WithCustomBuildHost_ReturnsValidCliPath()
-    {
-        var returnedPath = SentryCli.SetupSentryCli(null, RuntimePlatform.OSXEditor);
-        var expectedExeName = SentryCli.GetSentryCliPlatformExecutable(RuntimePlatform.OSXEditor);
-
-        Assert.IsTrue(File.Exists(returnedPath));
-        Assert.AreEqual(expectedExeName, Path.GetFileName(returnedPath));
     }
 
     [Test]
     public void SetupSentryCli_ProjectPathDoesNotExist_ThrowsDirectoryNotFoundException()
     {
-        Assert.Throws<DirectoryNotFoundException>(() => SentryCli.SetupSentryCli("non-existent-path"));
+        var cliDirectory = CreateLocalCli(out var cliOptions);
+
+        Assert.Throws<DirectoryNotFoundException>(() => SentryCli.SetupSentryCli(cliOptions, null, "non-existent-path"));
+
+        Directory.Delete(cliDirectory, true);
     }
 
     [Test]
     public void SetupSentryCli_ProjectPathExists_CopiesSentryCli()
     {
-        var fakeProjectDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        Directory.CreateDirectory(fakeProjectDirectory);
+        var cliDirectory = CreateLocalCli(out var cliOptions);
+        var fakeProjectDirectory = CreateTempDirectory();
 
-        var returnedPath = SentryCli.SetupSentryCli(fakeProjectDirectory);
-        var expectedPath = Path.Combine(fakeProjectDirectory, SentryCli.GetSentryCliPlatformExecutable(Application.platform));
+        var returnedPath = SentryCli.SetupSentryCli(cliOptions, null, fakeProjectDirectory);
+        var expectedPath = Path.Combine(fakeProjectDirectory, SentryCli.GetSentryCliPlatformExecutable());
 
         Assert.AreEqual(expectedPath, returnedPath);
         Assert.IsTrue(File.Exists(returnedPath));
 
         Directory.Delete(fakeProjectDirectory, true);
+        Directory.Delete(cliDirectory, true);
     }
 
     [Test]
@@ -161,5 +199,22 @@ public class SentryCliTests
         Assert.AreEqual("pass-through", SentryCli.UrlOverride("http://key@127.0.0.1:8000/12345", "pass-through"));
         Assert.AreEqual("https://example.com", SentryCli.UrlOverride("https://key@example.com/12345", null));
         Assert.AreEqual("http://localhost:8000", SentryCli.UrlOverride("http://key@localhost:8000/12345", null));
+    }
+
+    private static string CreateTempDirectory()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+        Directory.CreateDirectory(directory);
+        return directory;
+    }
+
+    // A stand-in for the CLI of this machine, so that the tests don't download one
+    private static string CreateLocalCli(out SentryCliOptions cliOptions)
+    {
+        var cliDirectory = CreateTempDirectory();
+        File.WriteAllText(Path.Combine(cliDirectory, SentryCli.GetSentryCliPlatformExecutable()), "");
+        cliOptions = ScriptableObject.CreateInstance<SentryCliOptions>();
+        cliOptions.CliDirectory = cliDirectory;
+        return cliDirectory;
     }
 }

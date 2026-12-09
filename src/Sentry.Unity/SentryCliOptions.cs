@@ -23,6 +23,14 @@ public sealed class SentryCliOptions : ScriptableObject
     [field: SerializeField] public string? Project { get; set; }
     [field: SerializeField] public bool IgnoreCliErrors { get; set; } = false;
 
+    /// <summary>
+    /// A folder that contains the Sentry CLI, for builds that can't download it. It needs the binary for the machine
+    /// that builds, named as in the CLI's GitHub release, such as <c>sentry-windows-x64.exe</c> or
+    /// <c>sentry-linux-x64</c>. iOS builds need both <c>sentry-darwin-arm64</c> and <c>sentry-darwin-x64</c>.
+    /// When it isn't set, the build downloads the CLI and caches it in <c>Library/SentryCli</c>.
+    /// </summary>
+    [field: SerializeField] public string? CliDirectory { get; set; }
+
     [field: SerializeField] public SentryCliOptionsConfiguration? CliOptionsConfiguration { get; set; }
 
     internal static string GetConfigPath(string? notDefaultConfigName = null)

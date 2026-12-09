@@ -542,6 +542,9 @@ public class AndroidManifestTests
         DebugSymbolUploadTests.SetupFakeProject(dsuFixture.FakeProjectPath);
 
         _fixture.ScriptingImplementation = scriptingImplementation;
+        // A local CLI, so that the test doesn't download one
+        File.WriteAllText(Path.Combine(dsuFixture.FakeProjectPath, SentryCli.GetSentryCliPlatformExecutable()), "");
+        _fixture.SentryCliOptions!.CliDirectory = dsuFixture.FakeProjectPath;
         var sut = _fixture.GetSut();
 
         sut.SetupSymbolsUpload(dsuFixture.UnityProjectPath, dsuFixture.GradleProjectPath);

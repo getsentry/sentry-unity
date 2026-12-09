@@ -31,7 +31,7 @@ cd sentry-unity
 
 ### 2. Bootstrap
 
-Run the bootstrap script to initialize submodules, restore workloads, download prebuilt native SDKs and Sentry CLI, build the managed SDK, and configure optional sample settings.
+Run the bootstrap script to initialize submodules, restore workloads, download prebuilt native SDKs, build the managed SDK, and configure optional sample settings.
 
 ```pwsh
 pwsh bootstrap.ps1

@@ -26,13 +26,15 @@ jobs:
             path: src/sentry-dotnet
             post-update-script: scripts/sync-dotnet-global-json.ps1
           - name: CLI
-            path: modules/sentry-cli.properties
+            path: scripts/update-cli.ps1
+            pattern: '^cli@(?<version>[0-9.]+)$'
     runs-on: ubuntu-latest
     steps:
-      - uses: getsentry/github-workflows/updater@959162c159b866489d3fabe93327f48f9b8cb7ee # 3.4.1
+      - uses: getsentry/github-workflows/updater@81aaeda66dce00e85113047badc5581f5a8f5540 # 3.6.0
         with:
           name: ${{ matrix.name }}
           path: ${{ matrix.path }}
+          pattern: ${{ matrix.pattern }}
           post-update-script: ${{ matrix.post-update-script }}
           ssh-key: ${{ secrets.CI_DEPLOY_KEY }}
 

@@ -59,14 +59,15 @@ if ($log -notmatch "--include-sources")
 }
 
 # Confirm the upload reached a terminal success state rather than erroring out.
-# "Uploaded N missing debug information files" on first upload; "Nothing to upload"
-# when the artifacts are already on the server (idempotent re-run / cache hit).
-$uploadSucceeded = $log -match "Uploaded \d+ missing debug information file" `
+# "Uploaded N debug file(s) to <org>/<project>" once the upload is done, also when the
+# artifacts are already on the server (idempotent re-run / cache hit), where the CLI also
+# logs "Nothing to upload".
+$uploadSucceeded = $log -match "Uploaded \d+ debug file\(s\) to " `
     -or $log -match "Nothing to upload"
 if (-not $uploadSucceeded)
 {
     throw "Symbol-upload assertion failed: sentry-cli upload did not reach a success state in '$LogPath'. " +
-        "Expected 'Uploaded N missing debug information files' or 'Nothing to upload'."
+        "Expected 'Uploaded N debug file(s) to <org>/<project>' or 'Nothing to upload'."
 }
 
 Write-Host "Symbol-upload assertion passed: sentry-cli uploaded debug symbols and sources ('$LogPath')." -ForegroundColor Green

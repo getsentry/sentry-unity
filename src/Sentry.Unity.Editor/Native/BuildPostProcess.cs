@@ -607,8 +607,19 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
             return;
         }
 
-        // Build CLI arguments
-        var cliArgs = "debug-files upload ";
+        string sentryCli;
+        try
+        {
+            sentryCli = SentryCli.SetupSentryCli(cliOptions, logger);
+        }
+        catch (Exception e)
+        {
+            logger.Log(cliOptions.IgnoreCliErrors ? SentryLevel.Warning : SentryLevel.Error, "Skipping the debug symbol upload.", e);
+            return;
+        }
+
+        // Build CLI arguments. On CI, the CLI waits for Sentry to process the files unless told not to.
+        var cliArgs = "debug-files upload --no-wait ";
         if (!isMono)
         {
             cliArgs += "--il2cpp-mapping ";
@@ -617,10 +628,6 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
         {
             cliArgs += "--include-sources ";
         }
-        if (cliOptions.IgnoreCliErrors)
-        {
-            cliArgs += "--allow-failure ";
-        }
 
         cliArgs = paths.Aggregate(cliArgs, (current, path) => current + $"\"{path}\" ");
 
@@ -628,7 +635,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = SentryCli.SetupSentryCli(),
+                FileName = sentryCli,
                 WorkingDirectory = buildOutputDir,
                 Arguments = cliArgs,
                 UseShellExecute = false,
@@ -638,48 +645,52 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
             }
         };
 
-        var propertiesFile = SentryCli.CreateSentryProperties(buildOutputDir, cliOptions, options);
-        try
+        foreach (var variable in SentryCli.GetEnvironment(cliOptions, options))
         {
-            process.StartInfo.EnvironmentVariables["SENTRY_PROPERTIES"] = propertiesFile;
-
-            DataReceivedEventHandler logForwarder = (object sender, DataReceivedEventArgs e) =>
-            {
-                if (!string.IsNullOrEmpty(e.Data))
-                {
-                    var msg = e.Data.Trim();
-                    var msgLower = msg.ToLowerInvariant();
-                    var level = SentryLevel.Debug;
-                    if (msgLower.StartsWith("error"))
-                    {
-                        level = SentryLevel.Error;
-                    }
-                    else if (msgLower.StartsWith("warn"))
-                    {
-                        level = SentryLevel.Warning;
-                    }
-                    else if (msgLower.StartsWith("info"))
-                    {
-                        level = SentryLevel.Info;
-                    }
-
-                    // Remove the level and timestamp from the beginning of the message.
-                    // INFO    2022-06-20 15:10:03.613794800 +02:00
-                    msg = Regex.Replace(msg, "^[a-zA-Z]+ +[0-9\\-]{10} [0-9:]{8}\\.[0-9]+ \\+[0-9:]{5} +", "");
-                    logger.Log(level, "sentry-cli: {0}", null, msg);
-                }
-            };
-
-            process.OutputDataReceived += logForwarder;
-            process.ErrorDataReceived += logForwarder;
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-            process.WaitForExit();
+            process.StartInfo.EnvironmentVariables[variable.Key] = variable.Value;
         }
-        finally
+
+        logger.LogInfo("Running: \"{0}\" {1}", sentryCli, cliArgs);
+
+        DataReceivedEventHandler logForwarder = (object sender, DataReceivedEventArgs e) =>
         {
-            File.Delete(propertiesFile);
+            if (!string.IsNullOrEmpty(e.Data))
+            {
+                var msg = e.Data.Trim();
+                var msgLower = msg.ToLowerInvariant().TrimStart('[');
+                var level = SentryLevel.Debug;
+                if (msgLower.StartsWith("error"))
+                {
+                    level = SentryLevel.Error;
+                }
+                else if (msgLower.StartsWith("warn"))
+                {
+                    level = SentryLevel.Warning;
+                }
+                else if (msgLower.StartsWith("info"))
+                {
+                    level = SentryLevel.Info;
+                }
+
+                // Remove the level and the logger's tag from the beginning of the message.
+                // [info] [dif.upload] Found 3 debug information files
+                msg = Regex.Replace(msg, "^\\[[a-z]+\\] +(\\[[^\\]]+\\] +)?", "");
+                logger.Log(level, "sentry-cli: {0}", null, msg);
+            }
+        };
+
+        process.OutputDataReceived += logForwarder;
+        process.ErrorDataReceived += logForwarder;
+        process.Start();
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        process.WaitForExit();
+
+        // Sentry CLI v4 has no `--allow-failure`. The build carries on either way, as it did with v3.
+        if (process.ExitCode != 0)
+        {
+            logger.Log(cliOptions.IgnoreCliErrors ? SentryLevel.Warning : SentryLevel.Error,
+                "The Sentry CLI failed to upload the debug symbols with exit code {0}.", null, process.ExitCode);
         }
     }
 }

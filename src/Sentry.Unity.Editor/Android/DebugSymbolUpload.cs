@@ -45,25 +45,11 @@ internal class DebugSymbolUpload
         get
         {
             var stringBuilder = new StringBuilder();
-            stringBuilder.AppendLine("// Credentials and project settings information are stored in the sentry.properties file");
+            stringBuilder.AppendLine($"// Credentials and project settings information are stored in the {SentryCli.PropertiesFileName} file");
             stringBuilder.AppendLine("afterEvaluate {");
 
-            stringBuilder.AppendLine("    tasks.register('sentryUploadDebugFiles', Exec) {");
-            stringBuilder.AppendLine("        environment 'SENTRY_PROPERTIES', './sentry.properties'");
-            stringBuilder.AppendLine($"        executable '{SentryCliMarker}'");
-            stringBuilder.AppendLine($"        args = ['debug-files', 'upload'{UploadArgsMarker}]");
-            stringBuilder.AppendLine("        doFirst {");
-            stringBuilder.AppendLine("            println 'Uploading symbols to Sentry.'");
-            if (!_isExporting)
-            {
-                var logsDir = $"{ConvertSlashes(_unityProjectPath)}/Logs";
-                Directory.CreateDirectory(logsDir);
-                stringBuilder.AppendLine($"            def sentryLogFile = new FileOutputStream('{logsDir}/{SymbolUploadLogName}')");
-                stringBuilder.AppendLine("            standardOutput = new org.apache.tools.ant.util.TeeOutputStream(System.out, sentryLogFile)");
-                stringBuilder.AppendLine("            errorOutput = new org.apache.tools.ant.util.TeeOutputStream(System.err, sentryLogFile)");
-            }
-            stringBuilder.AppendLine("        }");
-            stringBuilder.AppendLine("    }");
+            AppendCliTask(stringBuilder, "sentryUploadDebugFiles", $"'debug-files', 'upload'{UploadArgsMarker}",
+                "Uploading symbols to Sentry.", "sentryLogFile", SymbolUploadLogName);
 
             if (_isMinifyEnabled)
             {
@@ -130,18 +116,14 @@ internal class DebugSymbolUpload
         sentryCliPath = ConvertSlashes(sentryCliPath);
         if (!File.Exists(sentryCliPath))
         {
-            throw new FileNotFoundException($"Failed to find sentry-cli{RaiseIssuePrompt}", sentryCliPath);
+            throw new FileNotFoundException($"Failed to find the Sentry CLI{RaiseIssuePrompt}", sentryCliPath);
         }
 
-        var uploadDifArguments = ", '--il2cpp-mapping'";
+        // On CI, the CLI waits for Sentry to process the files unless told not to
+        var uploadDifArguments = ", '--no-wait', '--il2cpp-mapping'";
         if (_cliOptions?.UploadSources == true)
         {
             uploadDifArguments += ", '--include-sources'";
-        }
-
-        if (_cliOptions?.IgnoreCliErrors == true)
-        {
-            uploadDifArguments += ", '--allow-failure'";
         }
 
         if (_isExporting)
@@ -170,13 +152,7 @@ internal class DebugSymbolUpload
             }
         }
 
-        var uploadProguardArguments = string.Empty;
-        if (_cliOptions?.IgnoreCliErrors == true)
-        {
-            uploadProguardArguments += ", '--allow-failure'";
-        }
-
-        uploadProguardArguments += $", '{_mappingFilePath}'";
+        var uploadProguardArguments = $", '{_mappingFilePath}'";
 
         var symbolUploadText = SymbolUploadTaskFormat;
         symbolUploadText = symbolUploadText.Trim();
@@ -298,22 +274,41 @@ internal class DebugSymbolUpload
     // Gradle doesn't support backslashes on path (Windows) so converting to forward slashes
     internal static string ConvertSlashes(string path) => path.Replace(@"\", "/");
 
-    private void AppendProguardMappingTask(StringBuilder stringBuilder)
+    private void AppendProguardMappingTask(StringBuilder stringBuilder) =>
+        AppendCliTask(stringBuilder, "sentryUploadProguardMapping", $"'proguard', 'upload'{ProguardArgsMarker}",
+            "Uploading mapping file to Sentry.", "mappingLogFile", MappingUploadLogName);
+
+    private void AppendCliTask(StringBuilder stringBuilder, string taskName, string args, string message, string logFileVariable, string logFileName)
     {
-        stringBuilder.AppendLine("    tasks.register('sentryUploadProguardMapping', Exec) {");
-        stringBuilder.AppendLine("        environment 'SENTRY_PROPERTIES', './sentry.properties'");
+        stringBuilder.AppendLine($"    tasks.register('{taskName}', Exec) {{");
         stringBuilder.AppendLine($"        executable '{SentryCliMarker}'");
-        stringBuilder.AppendLine($"        args = ['upload-proguard'{ProguardArgsMarker}]");
+        stringBuilder.AppendLine($"        args = [{args}]");
+        if (_cliOptions?.IgnoreCliErrors == true)
+        {
+            // Sentry CLI v4 has no '--allow-failure'
+            stringBuilder.AppendLine("        ignoreExitValue true");
+        }
         stringBuilder.AppendLine("        doFirst {");
-        stringBuilder.AppendLine("            println 'Uploading mapping file to Sentry.'");
+        stringBuilder.AppendLine($"            println '{message}'");
+        // Sentry CLI v4 doesn't read the properties file, so each line becomes an environment variable
+        stringBuilder.AppendLine($"            def sentryProperties = file('{SentryCli.PropertiesFileName}')");
+        stringBuilder.AppendLine("            if (sentryProperties.exists()) {");
+        stringBuilder.AppendLine("                sentryProperties.eachLine { line ->");
+        stringBuilder.AppendLine("                    def separator = line.indexOf('=')");
+        stringBuilder.AppendLine("                    if (separator > 0) {");
+        stringBuilder.AppendLine("                        environment line.substring(0, separator), line.substring(separator + 1)");
+        stringBuilder.AppendLine("                    }");
+        stringBuilder.AppendLine("                }");
+        stringBuilder.AppendLine("            }");
         if (!_isExporting)
         {
             var logsDir = $"{ConvertSlashes(_unityProjectPath)}/Logs";
             Directory.CreateDirectory(logsDir);
-            stringBuilder.AppendLine($"            def mappingLogFile = new FileOutputStream('{logsDir}/{MappingUploadLogName}')");
-            stringBuilder.AppendLine("            standardOutput = new org.apache.tools.ant.util.TeeOutputStream(System.out, mappingLogFile)");
-            stringBuilder.AppendLine("            errorOutput = new org.apache.tools.ant.util.TeeOutputStream(System.err, mappingLogFile)");
+            stringBuilder.AppendLine($"            def {logFileVariable} = new FileOutputStream('{logsDir}/{logFileName}')");
+            stringBuilder.AppendLine($"            standardOutput = new org.apache.tools.ant.util.TeeOutputStream(System.out, {logFileVariable})");
+            stringBuilder.AppendLine($"            errorOutput = new org.apache.tools.ant.util.TeeOutputStream(System.err, {logFileVariable})");
         }
+        stringBuilder.AppendLine("            standardOutput.write(\"Running: ${commandLine.join(' ')}\\n\".getBytes('UTF-8'))");
         stringBuilder.AppendLine("        }");
         stringBuilder.AppendLine("    }");
     }

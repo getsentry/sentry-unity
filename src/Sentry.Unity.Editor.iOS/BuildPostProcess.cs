@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using Sentry.Extensibility;
 using Sentry.Unity.Editor.ConfigurationWindow;
-using UnityEngine;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Callbacks;
@@ -203,7 +202,20 @@ public static class BuildPostProcess
         }
 
         SentryCli.CreateSentryProperties(pathToProject, cliOptions, options);
-        SentryCli.SetupSentryCli(pathToProject, RuntimePlatform.OSXEditor);
+
+        try
+        {
+            // Only builds that upload need the CLI
+            if (cliOptions.IsValid(null, EditorUserBuildSettings.development))
+            {
+                SentryCli.SetupSentryCli(cliOptions, logger, pathToProject, SentryCli.SentryCliMacOSArm64);
+                SentryCli.SetupSentryCli(cliOptions, logger, pathToProject, SentryCli.SentryCliMacOSX64);
+            }
+        }
+        catch (Exception e)
+        {
+            logger.Log(cliOptions.IgnoreCliErrors ? SentryLevel.Warning : SentryLevel.Error, "Failed to add the Sentry CLI to the Xcode project.", e);
+        }
 
         try
         {

@@ -80,9 +80,6 @@ jobs:
       - name: Restore .NET Workload
         run: dotnet workload restore
 
-      - name: Download CLI
-        run: ./scripts/download-sentry-cli.ps1
-
       - name: Download Android SDK
         uses: ./.github/actions/wait-for-artifact
         with:
