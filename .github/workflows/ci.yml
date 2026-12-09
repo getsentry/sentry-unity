@@ -27,6 +27,12 @@ jobs:
         with:
           access_token: ${{ github.token }}
 
+  changes:
+    uses: ./.github/workflows/check-changes.yml
+    permissions:
+      actions: read
+      contents: read
+
   create-unity-matrix:
     uses: ./.github/workflows/create-unity-matrix.yml
     with:
@@ -34,15 +40,24 @@ jobs:
       head-ref: ${{ github.head_ref }}
 
   sdk:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.run == 'true' }}
     strategy:
       matrix:
         include:
           - target: Android
             host: ubuntu-latest
+          # 22.04 keeps the required glibc version low.
           - target: Linux
-            host: ubuntu-latest
+            host: ubuntu-22.04
           - target: LinuxNative
-            host: ubuntu-latest
+            host: ubuntu-22.04
+          - target: Linux
+            arch: Arm64
+            host: ubuntu-22.04-arm
+          - target: LinuxNative
+            arch: Arm64
+            host: ubuntu-22.04-arm
           - target: Windows
             host: windows-latest
           - target: WindowsNative
@@ -54,12 +69,19 @@ jobs:
     uses: ./.github/workflows/sdk.yml
     with:
       target: ${{ matrix.target }}
+      arch: ${{ matrix.arch }}
       runsOn: ${{ matrix.host }}
 
   build-unity-sdk:
     name: Build Unity SDK
+    needs: [changes]
+    if: ${{ needs.changes.outputs.run == 'true' }}
     secrets:
       UNITY_LICENSE_SERVER_CONFIG: ${{ secrets.UNITY_LICENSE_SERVER_CONFIG }}
+      # Pull requests don't get the Apple signing secrets.
+      APPLE_CERT_DATA: ${{ github.event_name != 'pull_request' && secrets.APPLE_CERT_DATA || '' }}
+      APPLE_CERT_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.APPLE_CERT_PASSWORD || '' }}
+      APPLE_API_KEY: ${{ github.event_name != 'pull_request' && secrets.APPLE_API_KEY || '' }}
     permissions:
       actions: read
       checks: write
@@ -74,9 +96,10 @@ jobs:
       unity-version: ${{ matrix.unity-version }}
     
   package-validation:
-    needs: build-unity-sdk
-    if: ${{ !cancelled() }}
     name: UPM Package validation
+    needs: [changes, build-unity-sdk]
+    # Runs even when the SDK build's tests fail after it uploaded the package.
+    if: ${{ needs.changes.outputs.run == 'true' && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -121,8 +144,8 @@ jobs:
   # This produces the `samples/IntegrationTest` as `test-${{ matrix.unity-version }}`.
   test-create:
     name: Create ${{ matrix.unity-version }} Test Project
-    if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
-    needs: [create-unity-matrix]
+    if: ${{ needs.changes.outputs.run == 'true' && !startsWith(github.ref, 'refs/heads/release/') }}
+    needs: [changes, create-unity-matrix]
     secrets:
       UNITY_LICENSE_SERVER_CONFIG: ${{ secrets.UNITY_LICENSE_SERVER_CONFIG }}
     strategy:
@@ -153,7 +176,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
       - name: Free Disk Space (Ubuntu)
-        uses: jlumbroso/free-disk-space@f68fdb76e2ea636224182cfb7377ff9a1708f9b8 # v1.3.0
+        uses: lumbroso-commons/free-disk-space@f68fdb76e2ea636224182cfb7377ff9a1708f9b8 # v1.3.0
         with:
           android: true
           dotnet: false
@@ -320,14 +343,11 @@ jobs:
     uses: ./.github/workflows/test-run-android.yml
     with:
       unity-version: ${{ matrix.unity-version }}
-      api-level: ${{ matrix.api-level }}
       init-type: ${{ matrix.init-type }}
     strategy:
       fail-fast: false
       matrix:
         unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version }}
-        # api-level: [30, 31, 34]
-        api-level: [30]
         init-type: ["runtime", "buildtime"]
 
   test-build-ios:
@@ -452,6 +472,21 @@ jobs:
     with:
       unity-version: ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version[0] }}
 
+  test-build-linux-arm64:
+    # Unity ships an arm64 Linux player only as an IL2CPP dedicated server, from 6000.3 on. One version,
+    # Native backend only: the x86_64 matrix already covers the version spread and Breakpad.
+    # The version is the newest matrix entry, so Unity-bump PRs for older versions skip it.
+    name: Build Linux Server arm64 ${{ needs.create-unity-matrix.outputs.unity-latest }} Integration Test
+    if: ${{ !startsWith(github.ref, 'refs/heads/release/') && fromJSON(needs.create-unity-matrix.outputs.unity-latest) >= 6000.3 }}
+    needs: [test-create, create-unity-matrix]
+    secrets:
+      UNITY_LICENSE_SERVER_CONFIG: ${{ secrets.UNITY_LICENSE_SERVER_CONFIG }}
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_TEST_DSN: ${{ secrets.SENTRY_TEST_DSN }}
+    uses: ./.github/workflows/test-build-linux-arm64.yml
+    with:
+      unity-version: ${{ needs.create-unity-matrix.outputs.unity-latest }}
+
   test-build-windows-mono:
     # The Mono scripting backend resolves P/Invokes differently than IL2CPP, so it needs its own
     # player. One version, default (Crashpad) backend only: the IL2CPP matrix already covers the
@@ -520,6 +555,20 @@ jobs:
       unity-version: ${{ matrix.unity-version }}
       platform: windows
       backend: ${{ matrix.backend }}
+
+  test-run-linux-arm64:
+    name: Run Linux arm64 native ${{ needs.create-unity-matrix.outputs.unity-latest }} Integration Test
+    if: ${{ !startsWith(github.ref, 'refs/heads/release/') && fromJSON(needs.create-unity-matrix.outputs.unity-latest) >= 6000.3 }}
+    needs: [test-build-linux-arm64, create-unity-matrix]
+    secrets:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_TEST_DSN: ${{ secrets.SENTRY_TEST_DSN }}
+    uses: ./.github/workflows/test-run-desktop.yml
+    with:
+      unity-version: ${{ needs.create-unity-matrix.outputs.unity-latest }}
+      platform: linux
+      architecture: arm64
+      backend: native
 
   test-run-windows-x86:
     name: Run Windows x86 native ${{ fromJSON(needs.create-unity-matrix.outputs.unity-matrix).unity-version[0] }} Integration Test
