@@ -37,7 +37,8 @@
   replay starts.
 - sentry-cocoa takes no further frame until a request completes, so `UnityReplayRecorder` and the bridge complete
   every request exactly once: with a frame, or with the last frame on a failed capture, a pause, a stop or a
-  disabled or destroyed recorder host. The last frame is black before the first, or after the window's size changed. After five failures in a row, Unity capture stays off for the process.
+  disabled or destroyed recorder host. The last frame is black before the first, or after the window's size changed.
+  After five failures in a row, Unity capture stays off until the SDK initializes again.
 - The game's sentry-cocoa doesn't track sessions, so its replay doesn't start by itself: `CocoaReplayLifecycle`
   samples and starts it when the SDK starts.
 - Unity's pause and resume drive the replay through its manual pause, so no segment covers the time away. After a
