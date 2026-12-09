@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using Sentry.Extensibility;
+using UnityEngine;
 
 namespace Sentry.Unity.iOS;
 
@@ -16,7 +17,7 @@ internal static class SentryCocoaBridgeProxy
     private static IDiagnosticLogger? Logger;
     public static bool IsEnabled() => SentryNativeBridgeIsEnabled() == 1;
 
-    public static bool Init(SentryUnityOptions options)
+    public static bool Init(SentryUnityOptions options, RuntimePlatform platform)
     {
         if (LoadLibrary() != 1)
         {
@@ -49,13 +50,22 @@ internal static class SentryCocoaBridgeProxy
         Logger?.LogDebug("Setting DiagnosticLevel: {0}", diagnosticLevel);
         OptionsSetString(cOptions, "diagnosticLevel", diagnosticLevel);
 
+        if (options.SampleRate.HasValue)
+        {
+            Logger?.LogDebug("Setting SampleRate: {0}", options.SampleRate.Value);
+            OptionsSetDouble(cOptions, "sampleRate", options.SampleRate.Value);
+        }
+
         Logger?.LogDebug("Setting SendDefaultPii: {0}", options.SendDefaultPii);
         OptionsSetInt(cOptions, "sendDefaultPii", options.SendDefaultPii ? 1 : 0);
 
-        // macOS screenshots currently don't work, because there's no UIKit. Cocoa logs: "Sentry - info:: NO UIKit"
-        // Logger?.LogDebug("Setting AttachScreenshot: {0}", options.AttachScreenshot);
-        // OptionsSetInt(cOptions, "attachScreenshot", options.AttachScreenshot ? 1 : 0);
-        OptionsSetInt(cOptions, "attachScreenshot", 0);
+        var attachScreenshot = ShouldAttachScreenshot(options, platform);
+        if (options.AttachScreenshot && platform == RuntimePlatform.IPhonePlayer && !attachScreenshot)
+        {
+            Logger?.LogDebug("Not attaching screenshots to native crashes: a screenshot callback is set, and it can't run during a crash.");
+        }
+        Logger?.LogDebug("Setting AttachScreenshot: {0}", attachScreenshot);
+        OptionsSetInt(cOptions, "attachScreenshot", attachScreenshot ? 1 : 0);
 
         Logger?.LogDebug("Setting MaxBreadcrumbs: {0}", options.MaxBreadcrumbs);
         OptionsSetInt(cOptions, "maxBreadcrumbs", options.MaxBreadcrumbs);
@@ -90,6 +100,10 @@ internal static class SentryCocoaBridgeProxy
         var result = StartWithOptions(cOptions);
         return result is 1;
     }
+
+    // sentry-cocoa takes screenshots through UIKit, which macOS doesn't have.
+    internal static bool ShouldAttachScreenshot(SentryUnityOptions options, RuntimePlatform platform) =>
+        platform == RuntimePlatform.IPhonePlayer && options.AttachNativeCrashScreenshot;
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeLoadLibrary")]
     private static extern int LoadLibrary();
@@ -145,6 +159,27 @@ internal static class SentryCocoaBridgeProxy
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetInstallationId")]
     public static extern string GetInstallationId();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetConnection")]
+    private static extern void GetConnection(out string? type, out string? effectiveType);
+
+    public static (string? Type, string? EffectiveType) GetConnection()
+    {
+        GetConnection(out var type, out var effectiveType);
+        return (type, effectiveType);
+    }
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetOption")]
+    public static extern string? GetOption(string name);
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetTraceHeader")]
+    public static extern string? GetTraceHeader();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetBaggageHeader")]
+    public static extern string? GetBaggageHeader();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetUser")]
+    public static extern string? GetUser();
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeSetTrace")]
     public static extern void SetTrace(string traceId, string spanId);
