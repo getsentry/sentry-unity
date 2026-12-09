@@ -218,39 +218,6 @@ BeforeAll {
         }
     }
 
-    # A launch that hangs before the Unity engine starts logs no Unity line, and app-runner force-stops it
-    # after the run timeout. Relaunch once per run. After a second such launch, stop launching: each one
-    # costs the full run timeout and the job would time out instead of reporting the failure.
-    function Invoke-App {
-        param([string]$Action)
-
-        if ($script:AndroidUninitialisedLaunches -ge 2) {
-            throw "Not launching ${Action}: the Android app already failed to initialise twice."
-        }
-
-        $runResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments (Get-AppArguments -Action $Action)
-
-        if ($script:Platform -eq "Android" -and -not (Test-AndroidAppInitialised $runResult)) {
-            $script:AndroidUninitialisedLaunches++
-            Write-Host "::group::App output ($Action, never initialised)"
-            $runResult.Output | ForEach-Object { Write-Host $_ }
-            Write-Host "::endgroup::"
-
-            if ($script:AndroidUninitialisedLaunches -eq 1) {
-                Write-Host "::warning::Android app never initialised, relaunching (1/1)"
-                return Invoke-App -Action $Action
-            }
-        }
-
-        return $runResult
-    }
-
-    function Test-AndroidAppInitialised {
-        param($RunResult)
-
-        return [bool]($RunResult.Output | Where-Object { $_ -match 'EVENT_CAPTURED:|\s[VDIWEF] Unity\s*:' })
-    }
-
     # Run integration test action
     function Invoke-TestAction {
         param (
@@ -264,7 +231,8 @@ BeforeAll {
             return Invoke-WebGLTestAction -Action $Action
         }
 
-        $runResult = Invoke-App -Action $Action
+        $appArgs = Get-AppArguments -Action $Action
+        $runResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments $appArgs
 
         # On Xbox, console output is not available in non-development builds.
         # Retrieve the log file the app writes directly to disk.
@@ -275,38 +243,22 @@ BeforeAll {
         # Save result to JSON file
         $runResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "${Action}-result.json")
 
-        # A shutdown flush that times out leaves the event in the offline cache until the next launch.
-        # Relaunch once per job; a second timeout points at the SDK rather than a slow first request.
-        $flushTimedOut = $Action -ne "crash-capture" -and [bool]($runResult.Output -match "Timeout when trying to flush queue")
-        if ($flushTimedOut -and $script:FlushTimeoutRelaunched) {
-            Write-Host "::warning::$Action quit before the SDK flushed its queue again (signature: shutdown-flush-timeout). Not relaunching a second time, its event may stay in the offline cache."
-            $flushTimedOut = $false
-        }
-        elseif ($flushTimedOut) {
-            $script:FlushTimeoutRelaunched = $true
-            Write-Host "::warning::$Action quit before the SDK flushed its queue (signature: shutdown-flush-timeout). Relaunching to send the cached envelopes."
-        }
+        # Launch app again to ensure crash report is sent
+        if ($Action -eq "crash-capture") {
+            Write-Host "Running crash-send to ensure crash report is sent..."
 
-        # crash-send starts the SDK, which sends the cached crash report and envelopes, and flushes before quitting
-        if ($Action -eq "crash-capture" -or $flushTimedOut) {
-            $sendName = if ($flushTimedOut) { "crash-send-after-$Action" } else { "crash-send" }
-            Write-Host "Running crash-send to ensure cached envelopes are sent..."
-
-            $androidLaunches = $script:AndroidUninitialisedLaunches
-            $sendResult = Invoke-App -Action "crash-send"
-            if ($flushTimedOut) {
-                $script:AndroidUninitialisedLaunches = $androidLaunches
-            }
+            $sendArgs = Get-AppArguments -Action "crash-send"
+            $sendResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments $sendArgs
 
             if ($script:Platform -eq "Xbox") {
                 $sendResult = Get-XboxLogOutput -RunResult $sendResult -Action "crash-send"
             }
 
             # Save crash-send result to JSON for debugging
-            $sendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "$sendName-result.json")
+            $sendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "crash-send-result.json")
 
             # Print crash-send output
-            Write-Host "::group::App output ($sendName)"
+            Write-Host "::group::App output (crash-send)"
             $sendResult.Output | ForEach-Object { Write-Host $_ }
             Write-Host "::endgroup::"
 
@@ -321,9 +273,6 @@ BeforeAll {
 
         return $runResult
     }
-
-    $script:AndroidUninitialisedLaunches = 0
-    $script:FlushTimeoutRelaunched = $false
 
     $script:Platform = $env:SENTRY_TEST_PLATFORM
     if ([string]::IsNullOrEmpty($script:Platform)) {
