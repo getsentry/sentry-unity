@@ -536,9 +536,9 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
     internal Func<(string? Type, string? EffectiveType)>? NativeConnection { get; set; } = null;
 
     /// <summary>
-    /// Used to close down the native SDK
+    /// Used to close down the native SDK. The argument is <c>true</c> when the SDK closes to initialize again.
     /// </summary>
-    internal Action? NativeSupportCloseCallback { get; set; } = null;
+    internal Action<bool>? NativeSupportCloseCallback { get; set; } = null;
 
     internal Func<bool>? NetworkAvailabilityProbe { get; set; } = null;
 

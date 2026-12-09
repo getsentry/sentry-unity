@@ -79,4 +79,16 @@ public sealed class UnityLogHandlerIntegrationTests
             log.logLevel == SentryLevel.Warning &&
             log.message.Contains("UnityLogHandlerIntegration has already been registered.")));
     }
+
+    [Test]
+    public void Dispose_GivesUnityItsLogHandlerBack()
+    {
+        var unityLogHandler = Debug.unityLogger.logHandler;
+        var sut = _fixture.GetSut();
+        Assert.AreSame(sut, Debug.unityLogger.logHandler); // sanity check
+
+        sut.Dispose();
+
+        Assert.AreSame(unityLogHandler, Debug.unityLogger.logHandler);
+    }
 }

@@ -42,6 +42,7 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 
 - A `ShutdownTimeout` you set yourself is kept on the Native desktop crash backend. Only the untouched default of 2 seconds is raised to 10 seconds, so the crash handler has time to upload, and a value below 10 seconds logs a warning.
 - Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- A second `SentrySdk.Init` while the SDK runs closes it and initializes it again with the new options and a cleared scope, and the native SDK Unity started at runtime restarts with it. A native SDK that the build or the app started keeps running as it is, with what the earlier initialization synced to its scope. With "Enable Sentry" checked in the Sentry options, a later `SentrySdk.Init` call from code replaces those options. ([#2972](https://github.com/getsentry/sentry-unity/pull/2972))
 
 ### Dependencies
 

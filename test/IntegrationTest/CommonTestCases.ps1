@@ -70,6 +70,18 @@ $CommonTestCases = @(
             ($SentryEvent.tags | Where-Object { $_.key -eq "test.type" }).value | Should -Be $TestType
         }
     }
+    @{ Name = "Carries only the second Init's tags"; TestBlock = {
+            param($TestSetup, $TestType, $SentryEvent, $RunResult)
+            # The app initializes the SDK again before it captures: the first initialization's scope is gone. A native
+            # SDK the build started keeps what the first initialization synced to its scope.
+            ($SentryEvent.tags | Where-Object { $_.key -eq "test.second_init" }).value | Should -Be "true"
+            if ($TestSetup.InitType -eq "buildtime") {
+                Set-ItResult -Skipped -Because "a native SDK the build started keeps the first initialization's scope"
+                return
+            }
+            $SentryEvent.tags | Where-Object { $_.key -eq "test.first_init" } | Should -BeNullOrEmpty
+        }
+    }
     @{ Name = "Has correct environment tag"; TestBlock = {
             param($TestSetup, $TestType, $SentryEvent, $RunResult)
             ($SentryEvent.tags | Where-Object { $_.key -eq "environment" }).value | Should -Be "integration-test"

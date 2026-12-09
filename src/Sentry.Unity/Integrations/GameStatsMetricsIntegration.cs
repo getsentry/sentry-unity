@@ -5,7 +5,7 @@ using Sentry.Unity.Metrics;
 
 namespace Sentry.Unity.Integrations;
 
-internal class GameStatsMetricsIntegration : ISdkIntegration
+internal class GameStatsMetricsIntegration : ISdkIntegration, IDisposable
 {
     private readonly SentryMonoBehaviour _monoBehaviour;
 
@@ -13,6 +13,8 @@ internal class GameStatsMetricsIntegration : ISdkIntegration
     {
         _monoBehaviour = monoBehaviour;
     }
+
+    private bool _started;
 
     public void Register(IHub hub, SentryOptions sentryOptions)
     {
@@ -29,7 +31,17 @@ internal class GameStatsMetricsIntegration : ISdkIntegration
             ? TimeSpan.FromSeconds(1)
             : options.MemoryMetricsInterval;
         _monoBehaviour.StartMetricsMonitor(monitor, interval);
+        _started = true;
 
         options.DiagnosticLogger?.LogInfo("Memory metrics sampling every {0}s.", interval.TotalSeconds);
+    }
+
+    public void Dispose()
+    {
+        if (_started)
+        {
+            _monoBehaviour.StopMetricsMonitor(typeof(GameStatsMonitor));
+            _started = false;
+        }
     }
 }

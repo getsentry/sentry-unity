@@ -32,6 +32,7 @@ internal static class SentryNativeCocoa
 
         var isExternal = platform == RuntimePlatform.IPhonePlayer &&
                          options.IosNativeInitializationType is NativeInitializationType.External;
+        var startedByUnity = false;
 
         if (platform == RuntimePlatform.IPhonePlayer)
         {
@@ -49,6 +50,10 @@ internal static class SentryNativeCocoa
             {
                 Logger?.LogWarning("Failed to initialize the native SDK");
                 return;
+            }
+            else
+            {
+                startedByUnity = true;
             }
 
             options.ScopeObserver = isExternal
@@ -77,6 +82,7 @@ internal static class SentryNativeCocoa
                 Logger?.LogWarning("Failed to initialize the native SDK");
                 return;
             }
+            startedByUnity = true;
             options.ScopeObserver = new NativeScopeObserver("macOS", options);
         }
 
@@ -98,11 +104,17 @@ internal static class SentryNativeCocoa
             return crashedLastRun;
         };
 
-        // The app owns the SDK's lifetime.
-        if (!isExternal)
+        options.NativeSupportCloseCallback += restarting =>
         {
-            options.NativeSupportCloseCallback += () => Close(options);
-        }
+            // The app owns the SDK's lifetime. An SDK the build started keeps running when the game initializes again,
+            // and the next Init attaches to it as it is.
+            if (isExternal || (restarting && !startedByUnity))
+            {
+                return;
+            }
+
+            Close(options);
+        };
 
         if (options.UnityInfo.IL2CPP)
         {

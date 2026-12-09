@@ -15,7 +15,6 @@ internal static class SentryNative
 
     private static bool ShouldReinstallBackend;
     private static IDiagnosticLogger? Logger;
-    private static Action? OnQuitting;
 
     /// <summary>
     /// Configures the native SDK.
@@ -57,17 +56,13 @@ internal static class SentryNative
             return;
         }
 
-        if (OnQuitting is not null)
-        {
-            ApplicationAdapter.Instance.Quitting -= OnQuitting;
-        }
-
-        OnQuitting = () =>
+        // Closes with the Unity SDK: on quit, on SentrySdk.Close, and before a later Init starts it again.
+        options.NativeSupportCloseCallback += _ =>
         {
             Logger?.LogDebug("Closing the sentry-native SDK");
+            ShouldReinstallBackend = false;
             SentryNativeBridge.Close();
         };
-        ApplicationAdapter.Instance.Quitting += OnQuitting;
         options.ScopeObserver = new NativeScopeObserver(options);
         options.EnableScopeSync = true;
         options.NativeContextWriter = new NativeContextWriter();

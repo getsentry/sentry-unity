@@ -58,6 +58,7 @@ internal static class SentryNativeAndroid
         Logger?.LogDebug("Checking whether the Android SDK has already been initialized");
 
         var isAttached = false;
+        var startedByUnity = false;
 
         if (SentryJava.IsEnabled() is true)
         {
@@ -76,6 +77,7 @@ internal static class SentryNativeAndroid
             Logger?.LogInfo("Initializing the Android SDK");
 
             SentryJava.Init(options);
+            startedByUnity = true;
 
             Logger?.LogDebug("Validating Android SDK initialization");
 
@@ -166,11 +168,17 @@ internal static class SentryNativeAndroid
                 e, "Failed to reinstall backend. Captured native crashes will miss scope data and tag.");
         }
 
-        // When attached, the app owns the SDK's lifetime.
-        if (!isAttached)
+        options.NativeSupportCloseCallback += restarting =>
         {
-            options.NativeSupportCloseCallback += () => Close(options);
-        }
+            // When attached, the app owns the SDK's lifetime. An SDK the build started keeps running when the game
+            // initializes again, and the next Init attaches to it as it is.
+            if (isAttached || (restarting && !startedByUnity))
+            {
+                return;
+            }
+
+            CloseSentryJava();
+        };
 
         Logger?.LogDebug("Fetching installation ID");
 
@@ -213,7 +221,7 @@ internal static class SentryNativeAndroid
         Refresh();
         var monoBehaviour = SentryMonoBehaviour.Instance;
         monoBehaviour.ApplicationResuming += Refresh;
-        options.NativeSupportCloseCallback += () => monoBehaviour.ApplicationResuming -= Refresh;
+        options.NativeSupportCloseCallback += _ => monoBehaviour.ApplicationResuming -= Refresh;
         NativePropagationContext.Use(options, () => traceHeader, () => null);
         NativeAppUser.Use(options, () => appUser);
     }
@@ -247,7 +255,14 @@ internal static class SentryNativeAndroid
             return;
         }
 
+        CloseSentryJava();
+    }
+
+    private static void CloseSentryJava()
+    {
         Logger?.LogDebug("Closing the Android SDK");
-        SentryJava.Close();
+        SentryJava?.Close();
+        // A closed bridge no longer syncs the scope, so the next Init creates a new one.
+        SentryJava = null;
     }
 }

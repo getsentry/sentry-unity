@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Sentry.Extensibility;
 using Sentry.Unity.Integrations;
@@ -66,14 +67,30 @@ internal class SentryUnitySdk
         return unitySdk;
     }
 
-    public void Close()
+    internal bool IsClosed { get; private set; }
+
+    public void Close() => Close(restarting: false);
+
+    /// <param name="restarting">
+    /// The SDK closes to initialize again: native SDKs that Unity didn't start keep running.
+    /// </param>
+    internal void Close(bool restarting)
     {
+        if (IsClosed)
+        {
+            return;
+        }
+
+        IsClosed = true;
+
         _options.LogDebug("Closing the sentry-dotnet SDK");
         try
         {
             ApplicationAdapter.Instance.Quitting -= Close;
             _options.DisposeGameMetricAttributes();
-            _options.NativeSupportCloseCallback?.Invoke();
+            // Before the native SDK closes, as the heartbeat calls into it
+            SentryMonoBehaviour.StopAppHangHeartbeatIfStarted();
+            _options.NativeSupportCloseCallback?.Invoke(restarting);
             _options.NativeSupportCloseCallback = null;
 
             _dotnetSdk.Dispose();
@@ -182,11 +199,13 @@ internal class SentryUnitySdk
 
     internal static void AddIntegrations(SentryUnityOptions options)
     {
-        if (options.AttachViewHierarchy)
+        // The same options can initialize the SDK again: each processor is added only when it isn't there yet.
+        if (options.AttachViewHierarchy && !HasEventProcessor<ViewHierarchyEventProcessor>(options))
         {
             options.AddEventProcessor(new ViewHierarchyEventProcessor(options));
         }
-        if (!ApplicationAdapter.Instance.IsEditor && options.AttachScreenshot)
+        if (!ApplicationAdapter.Instance.IsEditor && options.AttachScreenshot &&
+            !HasEventProcessor<ScreenshotEventProcessor>(options))
         {
             // Headless, the end of the frame never comes and every event would wait for a screenshot in vain
             if (Application.isBatchMode)
@@ -201,7 +220,8 @@ internal class SentryUnitySdk
 
         if (!ApplicationAdapter.Instance.IsEditor &&
             options.UnityInfo.IL2CPP &&
-            options.Il2CppLineNumberSupportEnabled)
+            options.Il2CppLineNumberSupportEnabled &&
+            !options.ExceptionProcessors.Any(p => p.Type == typeof(UnityIl2CppEventExceptionProcessor)))
         {
             if (options.UnityInfo.Il2CppMethods is not null)
             {
@@ -213,6 +233,9 @@ internal class SentryUnitySdk
             }
         }
     }
+
+    private static bool HasEventProcessor<T>(SentryUnityOptions options) where T : ISentryEventProcessor =>
+        options.EventProcessors.Any(p => p.Type == typeof(T));
 
     internal static void ConfigureUnsupportedPlatformFallbacks(SentryUnityOptions options, RuntimePlatform? platform = null)
     {

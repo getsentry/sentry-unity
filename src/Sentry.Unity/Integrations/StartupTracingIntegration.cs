@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Sentry.Unity.Integrations;
 
-internal class StartupTracingIntegration : ISdkIntegration
+internal class StartupTracingIntegration : ISdkIntegration, IDisposable
 {
     private const string StartupTransactionOperation = "app.start";
     private const string StartupTransactionOrigin = "auto.app.start";
@@ -46,6 +46,8 @@ internal class StartupTracingIntegration : ISdkIntegration
             options.LogDebug("Skipping registering '{0}'.  Either 'TracesSampleRate' set to '0' or 'AutoStartupTraces' is set to 'false'", nameof(StartupTracingIntegration));
         }
     }
+
+    public void Dispose() => IsIntegrationRegistered = false;
 
     internal static bool IsStartupTracingAllowed()
     {

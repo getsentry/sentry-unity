@@ -5,7 +5,7 @@ using Sentry.Integrations;
 
 namespace Sentry.Unity.Integrations;
 
-internal class LifeCycleIntegration : ISdkIntegration
+internal class LifeCycleIntegration : ISdkIntegration, IDisposable
 {
     private static readonly Dictionary<string, string> ForegroundData = new() { { "state", "foreground" } };
     private static readonly Dictionary<string, string> BackgroundData = new() { { "state", "background" } };
@@ -15,6 +15,8 @@ internal class LifeCycleIntegration : ISdkIntegration
 
     private readonly SentryMonoBehaviour _sentryMonoBehaviour;
     private readonly IApplication _application;
+    private Action? _onResuming;
+    private Action? _onPausing;
 
     public LifeCycleIntegration(SentryMonoBehaviour sentryMonoBehaviour, IApplication? application = null)
     {
@@ -34,7 +36,7 @@ internal class LifeCycleIntegration : ISdkIntegration
             return;
         }
 
-        _sentryMonoBehaviour.ApplicationResuming += () =>
+        _onResuming = () =>
         {
             if (!hub.IsEnabled)
             {
@@ -51,7 +53,7 @@ internal class LifeCycleIntegration : ISdkIntegration
             hub.ResumeSession();
         };
 
-        _sentryMonoBehaviour.ApplicationPausing += () =>
+        _onPausing = () =>
         {
             if (!hub.IsEnabled)
             {
@@ -68,7 +70,27 @@ internal class LifeCycleIntegration : ISdkIntegration
             hub.PauseSession();
         };
 
+        _sentryMonoBehaviour.ApplicationResuming += _onResuming;
+        _sentryMonoBehaviour.ApplicationPausing += _onPausing;
+
         _application.Quitting += OnQuitting;
+    }
+
+    public void Dispose()
+    {
+        if (_onResuming is not null)
+        {
+            _sentryMonoBehaviour.ApplicationResuming -= _onResuming;
+            _onResuming = null;
+        }
+
+        if (_onPausing is not null)
+        {
+            _sentryMonoBehaviour.ApplicationPausing -= _onPausing;
+            _onPausing = null;
+        }
+
+        _application.Quitting -= OnQuitting;
     }
 
     private void OnQuitting()

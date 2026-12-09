@@ -11,7 +11,7 @@ namespace Sentry.Unity.Integrations;
 /// and optionally capture LogError events. Does not handle `Debug.LogException` - exception handling
 /// is done by UnityLogHandlerIntegration (non-WebGL) or UnityWebGLExceptionHandler (WebGL).
 /// </summary>
-internal class UnityApplicationLoggingIntegration : ISdkIntegration
+internal class UnityApplicationLoggingIntegration : ISdkIntegration, IDisposable
 {
     private readonly IApplication _application;
     private readonly ISystemClock _clock;
@@ -123,6 +123,12 @@ internal class UnityApplicationLoggingIntegration : ISdkIntegration
         => _options.CaptureStructuredLogsForLogType.TryGetValue(logType, out var captureLog) && captureLog;
 
     private void OnQuitting() => _application.LogMessageReceived -= OnLogMessageReceived;
+
+    public void Dispose()
+    {
+        _application.LogMessageReceived -= OnLogMessageReceived;
+        _application.Quitting -= OnQuitting;
+    }
 
     private static BreadcrumbLevel ToBreadcrumbLevel(LogType logType)
         => logType switch

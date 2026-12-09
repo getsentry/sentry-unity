@@ -24,6 +24,21 @@ public partial class SentryMonoBehaviour
         _metricCoroutines[monitorType] = StartCoroutine(MetricsCoroutine(monitor, interval));
     }
 
+    internal void StopMetricsMonitor(Type monitorType)
+    {
+        if (!_metricCoroutines.TryGetValue(monitorType, out var coroutine))
+        {
+            return;
+        }
+
+        _metricCoroutines.Remove(monitorType);
+        // On quit the GameObject can be gone already, and its coroutines with it
+        if (this != null && coroutine is not null)
+        {
+            StopCoroutine(coroutine);
+        }
+    }
+
     private static IEnumerator MetricsCoroutine(IGameMetricMonitor monitor, TimeSpan? interval)
     {
         var wait = interval.HasValue
