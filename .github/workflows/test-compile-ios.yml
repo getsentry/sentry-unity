@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: IntegrationTest-NoSentry.app
-          key: build-nosentry-iOS-compiled-${{ steps.unity.outputs.version }}
+          key: build-nosentry-iOS-compiled-${{ steps.unity.outputs.version }}-${{ hashFiles('test/Scripts.Integration.Test/Editor/**', 'test/Scripts.Integration.Test/Scenes/**', 'test/Scripts.Integration.Test/create-project.ps1') }}
 
       - name: Download build without Sentry (for size comparison)
         if: ${{ inputs.init-type == 'runtime' && steps.cache-compiled-nosentry.outputs.cache-hit != 'true' }}
