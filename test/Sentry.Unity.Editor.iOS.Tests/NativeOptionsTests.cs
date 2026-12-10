@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using NUnit.Framework;
 
@@ -90,6 +91,33 @@ public class NativeOptionsTests
     }
 
     [Test]
+    public void CreateOptionsFile_AttachScreenshot_SetsYes()
+    {
+        var nativeOptions = NativeOptions.Generate(new SentryUnityOptions { AttachScreenshot = true });
+
+        StringAssert.Contains("@\"attachScreenshot\" : @YES", nativeOptions);
+    }
+
+    [Test]
+    public void CreateOptionsFile_AttachScreenshotWithScreenshotCallback_SetsNo()
+    {
+        var options = new SentryUnityOptions { AttachScreenshot = true };
+        options.SetBeforeCaptureScreenshot(_ => true);
+
+        var nativeOptions = NativeOptions.Generate(options);
+
+        StringAssert.Contains("@\"attachScreenshot\" : @NO", nativeOptions);
+    }
+
+    [Test]
+    public void CreateOptionsFile_BeforeCaptureScreenshot_SkipsNonFatalEvents()
+    {
+        var nativeOptions = NativeOptions.Generate(new SentryUnityOptions { AttachScreenshot = true });
+
+        StringAssert.Contains("@\"beforeCaptureScreenshot\" : ^BOOL(id event) { return NO; }", nativeOptions);
+    }
+
+    [Test]
     public void CreateOptionsFile_FilterBadGatewayEnabled_AddsFiltering()
     {
         NativeOptions.CreateFile(_testOptionsFilePath, new SentryUnityOptions { FilterBadGatewayExceptions = true });
@@ -109,5 +137,42 @@ public class NativeOptionsTests
 
         var nativeOptions = File.ReadAllText(_testOptionsFilePath);
         StringAssert.DoesNotContain("event.request.url containsString:@\"operate-sdk-telemetry.unity3d.com\"", nativeOptions);
+    }
+
+    [Test]
+    public void CreateOptionsFile_SampleRateSet_WritesSampleRate()
+    {
+        NativeOptions.CreateFile(_testOptionsFilePath, new SentryUnityOptions { SampleRate = 0.3f });
+
+        var nativeOptions = File.ReadAllText(_testOptionsFilePath);
+        StringAssert.Contains("@\"sampleRate\" : @0.3,", nativeOptions);
+    }
+
+    [Test]
+    public void CreateOptionsFile_SampleRateSetUnderCommaDecimalCulture_WritesInvariantSampleRate()
+    {
+        var originalCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+
+            NativeOptions.CreateFile(_testOptionsFilePath, new SentryUnityOptions { SampleRate = 0.3f });
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = originalCulture;
+        }
+
+        var nativeOptions = File.ReadAllText(_testOptionsFilePath);
+        StringAssert.Contains("@\"sampleRate\" : @0.3,", nativeOptions);
+    }
+
+    [Test]
+    public void CreateOptionsFile_SampleRateNotSet_LeavesSampleRateOut()
+    {
+        NativeOptions.CreateFile(_testOptionsFilePath, new SentryUnityOptions { SampleRate = null });
+
+        var nativeOptions = File.ReadAllText(_testOptionsFilePath);
+        StringAssert.DoesNotContain("sampleRate", nativeOptions);
     }
 }

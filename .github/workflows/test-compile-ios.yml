@@ -15,7 +15,6 @@ defaults:
 
 jobs:
   compile:
-    timeout-minutes: 45
     name: ${{ inputs.unity-version }} ${{ inputs.init-type }}
     runs-on: 'macos-15' # Pinning to get the oldest, supported version of iOS simulator
     env:
@@ -82,8 +81,6 @@ jobs:
       - name: iOS test
         run: ./scripts/compile-xcode-project.ps1
         timeout-minutes: 20
-        env:
-          SENTRY_HTTP_MAX_RETRIES: 20
 
       - name: Assert symbols and sources were uploaded
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath samples/IntegrationTest/Build/sentry-symbols-upload.log
