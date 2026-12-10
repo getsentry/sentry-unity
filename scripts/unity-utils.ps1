@@ -1,10 +1,12 @@
-$RunUnityLicenseRetryTimeoutSeconds = 1800
+# Caps only the time spent waiting for a license (failed license attempts and the sleeps between them), not Unity's run time.
+$RunUnityLicenseRetryTimeoutSeconds = 2700
 $RunUnityLicenseRetryIntervalMinSeconds = 20
 $RunUnityLicenseRetryIntervalMaxSeconds = 90
 $ClearUnityLogTimeoutSeconds = 30
 $RunUnityRateLimitRetrySleepSeconds = 90
 
 # Returns the name of a known infra failure worth one retry, or $null.
+# The signatures are checked in order; the first that matches wins.
 function GetUnityRetrySignature([string] $unityPath, [string[]] $arguments, [int] $exitCode, [string[]] $stdout)
 {
     if ($exitCode -eq 0)
@@ -48,12 +50,23 @@ function GetUnityRetrySignature([string] $unityPath, [string[]] $arguments, [int
         return 'tool-segfault'
     }
 
+    # The editor's shutdown work (e.g. saving the Library) didn't finish, so the run doesn't count as a success.
     if (($stdout -match 'Batchmode quit successfully invoked') -and ($stdout -match 'Caught fatal signal'))
     {
         return 'shutdown-crash'
     }
 
     return $null
+}
+
+# Logs a retry of a known infra failure, and adds it to the job summary so each signature's retries can be counted.
+function WriteRetrySignature([string] $signature, [string] $message)
+{
+    Write-Host "::warning::$message (signature: $signature)"
+    if ($env:GITHUB_STEP_SUMMARY)
+    {
+        "- Retried once after a known infra failure (signature: ``$signature``): $message" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+    }
 }
 
 function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLogOutput)
@@ -96,6 +109,7 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
     $stopwatchTotal.Start()
     $stopwatch = [System.Diagnostics.Stopwatch]::new()
     $stdout = ""
+    $licenseWaitSeconds = 0
     $try = 1
     $licenseTry = 1
     $retried = @{}
@@ -123,26 +137,28 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
         if ($hasLicenseError)
         {
             $msg = "Unity failed because it couldn't acquire a license."
-            $timeRemaining = $RunUnityLicenseRetryTimeoutSeconds - $stopwatchTotal.Elapsed.TotalSeconds
+            $licenseWaitSeconds += $stopwatch.Elapsed.TotalSeconds
+            $timeRemaining = [int]($RunUnityLicenseRetryTimeoutSeconds - $licenseWaitSeconds)
             $interval = Get-Random -Minimum $RunUnityLicenseRetryIntervalMinSeconds -Maximum ($RunUnityLicenseRetryIntervalMaxSeconds + 1)
             $timeToSleep = $timeRemaining -gt $interval ? $interval : $timeRemaining - 1
             if ($timeToSleep -gt 0)
             {
-                Write-Host -ForegroundColor Yellow "$msg Sleeping for $timeToSleep seconds before retrying. Total time remaining: $timeRemaining seconds."
+                Write-Host -ForegroundColor Yellow "$msg Sleeping for $timeToSleep seconds before retrying. License wait time remaining: $timeRemaining seconds."
                 Start-Sleep -Seconds $timeToSleep
+                $licenseWaitSeconds += $timeToSleep
                 $try = $try + 1
                 $licenseTry = $licenseTry + 1
             }
             else
             {
-                $msg = "Unity couldn't acquire a license after $licenseTry tries in $RunUnityLicenseRetryTimeoutSeconds seconds. The floating license entitlements are likely exhausted (no free Unity license seat)."
+                $msg = "Unity: no license acquired after $licenseTry tries; seats exhausted or license server unreachable."
                 Write-Host "::error::$msg"
                 Throw $msg
             }
         }
         ElseIf (($signature = GetUnityRetrySignature $unityPath $arguments $process.ExitCode $stdout) -and -not $retried[$signature])
         {
-            Write-Host "::warning::Unity failed with exit code $($process.ExitCode) (signature: $signature). Retrying once."
+            WriteRetrySignature $signature "Unity failed with exit code $($process.ExitCode). Retrying once."
             $retried[$signature] = $true
             if ($signature -eq 'gradle-429')
             {
