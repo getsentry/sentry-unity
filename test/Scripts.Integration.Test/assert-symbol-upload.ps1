@@ -76,13 +76,6 @@ if ($log -match "some symbols did not process correctly")
     throw "Symbol-upload assertion failed: sentry.io failed to process a debug file in '$LogPath'."
 }
 
-$retries = [regex]::Matches($log, "retry number \d+ failed due to request failed with retryable status code (\d+)")
-if ($retries.Count -gt 0)
-{
-    $codes = ($retries | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ', '
-    Write-Host "::warning::sentry-cli retried $($retries.Count) upload request(s) after HTTP $codes (signature: sentry-cli-http-retry)."
-}
-
 Write-Host "Symbol-upload assertion passed: sentry-cli uploaded debug symbols and sources ('$LogPath')." -ForegroundColor Green
 
 # sentry-cli returns before sentry.io has processed the upload, and a large debug companion can take

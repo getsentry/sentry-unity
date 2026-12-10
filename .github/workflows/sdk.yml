@@ -8,11 +8,16 @@ on:
       target:
         required: true
         type: string
+      arch:
+        required: false
+        type: string
+        default: ""
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   DOTNET_NOLOGO: 1
   TARGET: ${{ inputs.target }}
+  ARTIFACT: ${{ inputs.target }}${{ inputs.arch }}
 
 jobs:
   build:
@@ -34,7 +39,7 @@ jobs:
             submodules="modules/sentry-native"
           fi
           echo "submodulesPath=$submodules" >> $GITHUB_OUTPUT
-          echo "submodules=$submodules" >> $GITHUB_OUTPUT
+          echo "submodules=src/sentry-dotnet $submodules" >> $GITHUB_OUTPUT
       
       - name: Get submodule status
         run: git submodule status --cached $SUBMODULES | tee submodules-status
@@ -42,12 +47,20 @@ jobs:
         env:
           SUBMODULES: ${{ steps.env.outputs.submodules }}
 
+      - name: Update submobules
+        run: git submodule update --init --recursive $SUBMODULES
+        shell: bash
+        env:
+          SUBMODULES: ${{ steps.env.outputs.submodules }}
+
       - run: |
-          if [[ "${{ env.TARGET }}" == "Cocoa" ]]; then
+          if [[ "$TARGET" == "Cocoa" ]]; then
             cp -r package-dev/Plugins/iOS sdk-static/ || echo "never mind, no iOS files checked in..."
             cp -r package-dev/Plugins/macOS sdk-static/ || echo "never mind, no macOS files checked in..."
+          elif [[ "${{ env.TARGET }}" == "MacOSNative" ]]; then
+            cp -r package-dev/Plugins/macOS sdk-static/ || echo "never mind, no macOS files checked in..."
           else
-            cp -r package-dev/Plugins/${{ env.TARGET }} sdk-static || echo "never mind, no files checked in..."
+            cp -r "package-dev/Plugins/$TARGET" sdk-static || echo "never mind, no files checked in..."
           fi
         shell: bash
 
@@ -56,14 +69,11 @@ jobs:
         id: cache
         with:
           # Note: native SDKs are cached and only built if the respective 'package-dev/Plugins/' directories are empty.
-          # Output changes only with the target's submodules, its build recipe and the runner/workflow that builds it.
+          # Output changes only depending on the git sha of the submodules
+          # hash of package/package.json for cache busting on release builds (version bump)
           path: |
             package-dev/Plugins
-          key: sdk=${{ env.TARGET }}-${{ inputs.runsOn }}-${{ hashFiles('submodules-status', 'build/native-sdks.targets', 'sdk-static/**', 'scripts/build-cocoa-sdk.ps1', 'scripts/build-native-ndk-local.ps1', '.github/workflows/sdk.yml') }}
-
-      - name: Update submodules
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: git submodule update --init --recursive ${{ steps.env.outputs.submodules }}
+          key: sdk=${{ env.ARTIFACT }}-${{ hashFiles('submodules-status', 'package/package.json', 'Directory.Build.targets', 'build/native-sdks.targets', 'sdk-static/**', 'scripts/build-cocoa-sdk.ps1', 'scripts/build-native-ndk-local.ps1', 'build/macos/**') }}
 
       - name: Installing Linux Dependencies
         if: ${{ (env.TARGET == 'Linux' || env.TARGET == 'LinuxNative') && steps.cache.outputs.cache-hit != 'true' }}
@@ -80,20 +90,22 @@ jobs:
         with:
           global-json-file: global.json
           
-      # javac 25 (default on ubuntu-26.04) warns on generated sources and sentry-native's ndk builds with -Werror.
+      - name: Restore .NET Workload
+        if: ${{ steps.cache.outputs.cache-hit != 'true' }}
+        run: dotnet workload restore
+
+      # sentry-java requires JDK 21+; javac 25 (default on ubuntu-26.04) warns on generated sources and sentry-native's ndk builds with -Werror.
       - name: Setup Java
         if: ${{ env.TARGET == 'Android' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       
       - name: Build
         if: steps.cache.outputs.cache-hit != 'true'
-        run: dotnet msbuild /t:Build${{ env.TARGET }}SDK /p:Configuration=Release /p:OutDir=other src/Sentry.Unity
-        env:
-          # The native targets need no workloads; skip resolving the workload set global.json pins
-          MSBuildEnableWorkloadResolver: 'false'
+        run: dotnet msbuild "/t:Build$($env:TARGET)SDK" /p:Configuration=Release /p:OutDir=other src/Sentry.Unity
+        shell: pwsh
 
       - name: Upload build logs on failure
         if: ${{ failure() }}
@@ -111,7 +123,8 @@ jobs:
           name: ${{ env.TARGET }}-sdk
           path: |
             package-dev/Plugins/iOS/SentryObjC.xcframework~
-            package-dev/Plugins/macOS/Sentry~
+            package-dev/Plugins/macOS/Sentry.dylib
+            package-dev/Plugins/macOS/Symbols~/Sentry.dylib.dSYM
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
@@ -119,7 +132,11 @@ jobs:
         if: ${{ env.TARGET == 'MacOSNative' }}
         with:
           name: ${{ env.TARGET }}-sdk
-          path: package-dev/Plugins/macOS/SentryNative~
+          path: |
+            package-dev/Plugins/macOS/libsentry-native.dylib
+            package-dev/Plugins/macOS/SentryCrash.bundle
+            package-dev/Plugins/macOS/Symbols~/libsentry-native.dylib.dSYM
+            package-dev/Plugins/macOS/Symbols~/sentry-crash.dSYM
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
 
@@ -142,7 +159,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ env.TARGET == 'Linux' }}
         with:
-          name: ${{ env.TARGET }}-sdk
+          name: ${{ env.ARTIFACT }}-sdk
           path: package-dev/Plugins/Linux/Sentry~
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
@@ -150,7 +167,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ env.TARGET == 'LinuxNative' }}
         with:
-          name: ${{ env.TARGET }}-sdk
+          name: ${{ env.ARTIFACT }}-sdk
           path: package-dev/Plugins/Linux/SentryNative~
           # Lower retention period - we only need this to retry CI.
           retention-days: 14
