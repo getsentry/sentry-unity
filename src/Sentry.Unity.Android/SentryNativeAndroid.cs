@@ -269,7 +269,8 @@ internal static class SentryNativeAndroid
     {
         Logger?.LogDebug("Closing the Android SDK");
         SentryJava?.Close();
-        // A closed bridge no longer syncs the scope, so the next Init creates a new one.
+        // A closed bridge no longer syncs the scope, so the next Init creates a new one, and a replay controller on it.
         SentryJava = null;
+        ReplayController = null;
     }
 }
