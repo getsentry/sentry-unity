@@ -103,7 +103,10 @@ else {
         "build", $projectPath,
         "--target", $Target,
         "--execute-method", "Editor.SampleBuilder.Build",
-        "--output-path", $outputPath
+        "--output-path", $outputPath,
+        # Keeps the provenance file out of the build output: by default it lands in the root of a macOS .app,
+        # which then fails `codesign --verify`.
+        "--provenance-path", (Join-Path $buildDirectory "unity-build.provenance.json")
     )
 
     $run = Invoke-UnityCli -Arguments $arguments
