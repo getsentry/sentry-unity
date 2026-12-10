@@ -18,6 +18,7 @@ defaults:
 
 jobs:
   compile:
+    timeout-minutes: 50
     name: ${{ inputs.unity-version }} ${{ inputs.init-type }}
     runs-on: 'macos-15' # Pinning to get the oldest, supported version of iOS simulator
     env:

@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: Linux Server arm64 ${{ inputs.unity-version }}
     # Unity has no arm64 Linux editor and the GameCI images lack the arm64 server player, so this
     # cross-compiles on x86_64 with the Unity CLI install instead. Pinned to 24.04: Unity's bundled

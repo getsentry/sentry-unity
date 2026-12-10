@@ -20,6 +20,7 @@ defaults:
 
 jobs:
   run:
+    timeout-minutes: 40
     name: ${{ inputs.unity-version }} ${{ inputs.init-type }}
     # The test app is built for ARM64, so it runs on Redroid (containerized arm64 Android) on an
     # arm64 Linux runner.
