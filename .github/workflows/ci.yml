@@ -96,9 +96,6 @@ jobs:
       unity-version: ${{ matrix.unity-version }}
     
   package-validation:
-    timeout-minutes: 10
-    needs: build-unity-sdk
-    if: ${{ !cancelled() }}
     name: UPM Package validation
     needs: [changes]
     if: ${{ needs.changes.outputs.run == 'true' }}
@@ -159,7 +156,6 @@ jobs:
 
   # A Linux, docker-based build to prepare a WebGL player. The tests run in `test-run-webgl`.
   test-build-webgl:
-    timeout-minutes: 120
     name: Build ${{ matrix.platform }} ${{ matrix.unity-version }} Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-create, create-unity-matrix]
@@ -618,7 +614,6 @@ jobs:
       backend: ${{ matrix.backend }}
 
   build-size-summary:
-    timeout-minutes: 5
     name: Build Size
     runs-on: ubuntu-latest
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}

@@ -243,43 +243,51 @@ BeforeAll {
         # Save result to JSON file
         $runResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "${Action}-result.json")
 
-        # A shutdown flush that times out leaves the event in the offline cache until the next launch.
-        # Relaunch once per job; a second timeout points at the SDK rather than a slow first request.
-        $flushTimedOut = $Action -ne "crash-capture" -and [bool]($runResult.Output -match "Timeout when trying to flush queue")
-        if ($flushTimedOut -and $script:FlushTimeoutRelaunched) {
-            Write-Host "::warning::$Action quit before the SDK flushed its queue again (signature: shutdown-flush-timeout). Not relaunching a second time, its event may stay in the offline cache."
-            $flushTimedOut = $false
-        }
-        elseif ($flushTimedOut) {
-            $script:FlushTimeoutRelaunched = $true
-            Write-Host "::warning::$Action quit before the SDK flushed its queue (signature: shutdown-flush-timeout). Relaunching to send the cached envelopes."
-        }
+        # Launch app again to ensure crash report is sent
+        if ($Action -eq "crash-capture") {
+            Write-Host "Running crash-send to ensure crash report is sent..."
 
-        # crash-send starts the SDK, which sends the cached crash report and envelopes, and flushes before quitting
-        if ($Action -eq "crash-capture" -or $flushTimedOut) {
-            $sendName = if ($flushTimedOut) { "crash-send-after-$Action" } else { "crash-send" }
-            Write-Host "Running crash-send to ensure cached envelopes are sent..."
-
-            $androidLaunches = $script:AndroidUninitialisedLaunches
-            $sendResult = Invoke-App -Action "crash-send"
-            if ($flushTimedOut) {
-                $script:AndroidUninitialisedLaunches = $androidLaunches
-            }
+            $sendArgs = Get-AppArguments -Action "crash-send"
+            $sendResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments $sendArgs
 
             if ($script:Platform -eq "Xbox") {
                 $sendResult = Get-XboxLogOutput -RunResult $sendResult -Action "crash-send"
             }
 
             # Save crash-send result to JSON for debugging
-            $sendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "$sendName-result.json")
+            $sendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "crash-send-result.json")
 
             # Print crash-send output
-            Write-Host "::group::App output ($sendName)"
+            Write-Host "::group::App output (crash-send)"
             $sendResult.Output | ForEach-Object { Write-Host $_ }
             Write-Host "::endgroup::"
 
             # Attach to runResult for test access
             $runResult | Add-Member -NotePropertyName "CrashSendOutput" -NotePropertyValue $sendResult.Output
+        }
+
+        # A shutdown flush that times out leaves the event in the offline cache until the next launch.
+        # Relaunch once per job; a second timeout points at the SDK rather than a slow first request.
+        if ($Action -ne "crash-capture" -and ($runResult.Output -match "Timeout when trying to flush queue")) {
+            if ($script:FlushTimeoutRelaunched) {
+                Write-Host "::warning::$Action quit before the SDK flushed its queue again (signature: shutdown-flush-timeout). Not relaunching a second time, its event may stay in the offline cache."
+            }
+            else {
+                $script:FlushTimeoutRelaunched = $true
+                Write-Host "::warning::$Action quit before the SDK flushed its queue (signature: shutdown-flush-timeout). Relaunching with crash-send to send the cached envelopes."
+
+                # crash-send starts the SDK, which sends the cached envelopes, and flushes before quitting
+                $resendArgs = Get-AppArguments -Action "crash-send"
+                $resendResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments $resendArgs
+                if ($script:Platform -eq "Xbox") {
+                    $resendResult = Get-XboxLogOutput -RunResult $resendResult -Action "crash-send"
+                }
+
+                $resendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "crash-send-after-$Action-result.json")
+                Write-Host "::group::App output (crash-send after $Action)"
+                $resendResult.Output | ForEach-Object { Write-Host $_ }
+                Write-Host "::endgroup::"
+            }
         }
 
         # Print app output so it's visible in CI logs
@@ -290,7 +298,6 @@ BeforeAll {
         return $runResult
     }
 
-    $script:AndroidUninitialisedLaunches = 0
     $script:FlushTimeoutRelaunched = $false
 
     $script:Platform = $env:SENTRY_TEST_PLATFORM

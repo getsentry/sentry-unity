@@ -19,7 +19,6 @@ defaults:
 
 jobs:
   build:
-    timeout-minutes: 120
     name: macOS ${{ inputs.unity-version }}
     runs-on: macos-latest
     env:
