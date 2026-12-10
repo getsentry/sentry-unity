@@ -3,6 +3,65 @@ $RunUnityLicenseRetryTimeoutSeconds = 2700
 $RunUnityLicenseRetryIntervalMinSeconds = 20
 $RunUnityLicenseRetryIntervalMaxSeconds = 90
 $ClearUnityLogTimeoutSeconds = 30
+$RunUnityRateLimitRetrySleepSeconds = 90
+
+# Returns the name of a known infra failure worth one retry, or $null.
+# The signatures are checked in order; the first that matches wins.
+function GetUnityRetrySignature([string] $unityPath, [string[]] $arguments, [int] $exitCode, [string[]] $stdout)
+{
+    if ($exitCode -eq 0)
+    {
+        return $null
+    }
+
+    # Unity 6.6 on Linux intermittently gets SIGKILLed during startup.
+    if ($exitCode -eq 137)
+    {
+        return 'killed'
+    }
+
+    # xvfb-run exits 5 instead of 137 when it fails to clean up after the kill. Unity never got to log its exit.
+    if ($exitCode -eq 5 -and $unityPath -in @('docker', 'xvfb-run') `
+            -and -not ($stdout -match 'Cleanup mono|Exiting batchmode|Aborting batchmode|Application will (exit|terminate) with return code|Caught fatal signal'))
+    {
+        return 'killed'
+    }
+
+    # A crash while running tests may be an SDK bug.
+    if ($arguments -contains '-runTests')
+    {
+        return $null
+    }
+
+    if ($stdout -match 'Received status code 429 from server')
+    {
+        return 'gradle-429'
+    }
+
+    # Bee reports a segfaulting build tool, e.g. il2cpp, as its exit code.
+    if ($stdout -match '\| 139 \(Segmentation fault\)')
+    {
+        return 'tool-segfault'
+    }
+
+    # The editor's shutdown work (e.g. saving the Library) didn't finish, so the run doesn't count as a success.
+    if (($stdout -match 'Batchmode quit successfully invoked') -and ($stdout -match 'Caught fatal signal'))
+    {
+        return 'shutdown-crash'
+    }
+
+    return $null
+}
+
+# Logs a retry of a known infra failure, and adds it to the job summary so each signature's retries can be counted.
+function WriteRetrySignature([string] $signature, [string] $message)
+{
+    Write-Host "::warning::$message (signature: $signature)"
+    if ($env:GITHUB_STEP_SUMMARY)
+    {
+        "- Retried once after a known infra failure (signature: ``$signature``): $message" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+    }
+}
 
 function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLogOutput)
 {
@@ -46,7 +105,8 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
     $stdout = ""
     $licenseWaitSeconds = 0
     $try = 1
-    $retriedKilled = $false
+    $licenseTry = 1
+    $retried = @{}
     do
     {
         $stopwatch.Restart()
@@ -81,19 +141,23 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
                 Start-Sleep -Seconds $timeToSleep
                 $licenseWaitSeconds += $timeToSleep
                 $try = $try + 1
+                $licenseTry = $licenseTry + 1
             }
             else
             {
-                $msg = "Unity: no license acquired after $try tries; seats exhausted or license server unreachable."
+                $msg = "Unity: no license acquired after $licenseTry tries; seats exhausted or license server unreachable."
                 Write-Host "::error::$msg"
                 Throw $msg
             }
         }
-        ElseIf ($process.ExitCode -eq 137 -and -not $retriedKilled)
+        ElseIf (($signature = GetUnityRetrySignature $unityPath $arguments $process.ExitCode $stdout) -and -not $retried[$signature])
         {
-            # Unity 6.6 on Linux intermittently SIGKILLs itself during startup.
-            Write-Host "::warning::Unity was killed (exit code 137). Retrying once."
-            $retriedKilled = $true
+            WriteRetrySignature $signature "Unity failed with exit code $($process.ExitCode). Retrying once."
+            $retried[$signature] = $true
+            if ($signature -eq 'gradle-429')
+            {
+                Start-Sleep -Seconds $RunUnityRateLimitRetrySleepSeconds
+            }
             $try = $try + 1
         }
         else
@@ -109,9 +173,9 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
 
     $timeTaken = "Time taken: $($stopwatch.Elapsed.ToString('hh\:mm\:ss\.fff'))"
     Write-Host -ForegroundColor Green "Unity finished successfully. $timeTaken"
-    if ($try -gt 3)
+    if ($licenseTry -gt 3)
     {
-        Write-Host "::$($try -gt 10 ? 'warning' : 'notice')::It took $try tries to successfully acquire a Unity license. Total time taken: $($stopwatchTotal.Elapsed.ToString('hh\:mm\:ss\.fff'))"
+        Write-Host "::$($licenseTry -gt 10 ? 'warning' : 'notice')::It took $licenseTry tries to successfully acquire a Unity license. Total time taken: $($stopwatchTotal.Elapsed.ToString('hh\:mm\:ss\.fff'))"
     }
     return $ReturnLogOutput ? $stdout : $null
 }
