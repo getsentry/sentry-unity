@@ -317,19 +317,20 @@ internal static class AdvancedTab
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Session Replay", EditorStyles.boldLabel);
-            using (new EditorGUI.DisabledScope(!options.AndroidNativeSupportEnabled))
+            using (new EditorGUI.DisabledScope(
+                       !options.AndroidNativeSupportEnabled && !options.IosNativeSupportEnabled))
             {
                 var replay = options.Experimental.SessionReplay;
                 replay.SessionSampleRate = ReplaySampleRateSlider(
                     "Session Sample Rate",
-                    "Android only. The share of sessions recorded in full, from 0 to 1. Session replay is on " +
-                    "when either sample rate is above 0, and needs the Android SDK initialized at runtime.",
+                    "Android and iOS only. The share of sessions recorded in full, from 0 to 1. Session replay " +
+                    "is on when either sample rate is above 0, and needs the native SDK initialized at runtime.",
                     replay.SessionSampleRate);
                 replay.OnErrorSampleRate = ReplaySampleRateSlider(
                     "On Error Sample Rate",
-                    "Android only. The share of errors that send a replay of the moments before them, from 0 to 1. " +
-                    "Session replay is on when either sample rate is above 0, and needs the Android SDK " +
-                    "initialized at runtime.",
+                    "Android and iOS only. The share of errors that send a replay of the moments before them, " +
+                    "from 0 to 1. Session replay is on when either sample rate is above 0, and needs the native " +
+                    "SDK initialized at runtime.",
                     replay.OnErrorSampleRate);
                 replay.Quality = (SessionReplayQuality)EditorGUILayout.EnumPopup(
                     new GUIContent("Quality", "The replay's video quality. Higher quality sends larger replays."),

@@ -41,11 +41,13 @@ public class ExperimentalSentryUnityOptions
     [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Breakpad;
 
     /// <summary>
-    /// Session replay on Android. Off by default.
+    /// Session replay on Android and iOS. Off by default.
     /// Set in the Advanced tab's Experimental section of the Sentry configuration window; code can override the values
     /// in the options configuration. The build adds the replay library to the Android project only when replay is
-    /// enabled in the options used at build time. Replay needs the Android SDK initialized at runtime
-    /// (<see cref="NativeInitializationType.Runtime"/>).
+    /// enabled in the options used at build time. Replay needs the native SDK initialized at runtime:
+    /// <see cref="SentryUnityOptions.AndroidNativeInitializationType"/> or
+    /// <see cref="SentryUnityOptions.IosNativeInitializationType"/> set to
+    /// <see cref="NativeInitializationType.Runtime"/>.
     /// </summary>
     [field: SerializeField] public SessionReplayOptions SessionReplay { get; private set; } = new();
 

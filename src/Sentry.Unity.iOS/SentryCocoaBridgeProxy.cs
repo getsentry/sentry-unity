@@ -17,7 +17,8 @@ internal static class SentryCocoaBridgeProxy
     private static IDiagnosticLogger? Logger;
     public static bool IsEnabled() => SentryNativeBridgeIsEnabled() == 1;
 
-    public static bool Init(SentryUnityOptions options, RuntimePlatform platform)
+    // Session replay's options are set only when sessionReplay is true, on iOS.
+    public static bool Init(SentryUnityOptions options, RuntimePlatform platform, bool sessionReplay = false)
     {
         if (LoadLibrary() != 1)
         {
@@ -91,6 +92,14 @@ internal static class SentryCocoaBridgeProxy
         // Logs are always on, so logs that native code sends go out. This starts no automatic log capture.
         OptionsSetInt(cOptions, "enableLogs", 1);
 
+        var replay = options.Experimental.SessionReplay;
+        if (sessionReplay && platform == RuntimePlatform.IPhonePlayer && replay.IsEnabled)
+        {
+            Logger?.LogDebug("Setting SessionReplay: session sample rate {0}, on-error sample rate {1}, quality {2}",
+                replay.SessionSampleRate, replay.OnErrorSampleRate, replay.Quality);
+            OptionsSetReplay(cOptions, replay.SessionSampleRate, replay.OnErrorSampleRate, (int)replay.Quality);
+        }
+
         foreach (var range in options.FailedRequestStatusCodes)
         {
             Logger?.LogDebug("Adding FailedRequestStatusCodeRange: {0}-{1}", range.Start, range.End);
@@ -122,6 +131,10 @@ internal static class SentryCocoaBridgeProxy
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeOptionsSetDouble")]
     private static extern void OptionsSetDouble(IntPtr options, string name, double value);
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeOptionsSetReplay")]
+    private static extern void OptionsSetReplay(
+        IntPtr options, double sessionSampleRate, double errorSampleRate, int quality);
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeOptionsAddFailedRequestStatusCodeRange")]
     private static extern void OptionsAddFailedRequestStatusCodeRange(IntPtr options, int min, int max);
@@ -186,4 +199,37 @@ internal static class SentryCocoaBridgeProxy
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeSetEnvironment")]
     public static extern void SetEnvironment(string? environment);
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayStart")]
+    public static extern void ReplayStart();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayStartBuffering")]
+    public static extern void ReplayStartBuffering();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayPause")]
+    public static extern void ReplayPause();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayResume")]
+    public static extern void ReplayResume();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayStop")]
+    public static extern void ReplayStop();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayCapture")]
+    public static extern int ReplayCapture();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetReplayId")]
+    public static extern string? GetReplayId();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayUseUnityCapture")]
+    public static extern int ReplayUseUnityCapture();
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayTakeFrameRequest")]
+    public static extern int ReplayTakeFrameRequest(out int width, out int height);
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayDeliverFrame")]
+    public static extern void ReplayDeliverFrame(int request, IntPtr rgba, int width, int height);
+
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayCancelFrameRequest")]
+    public static extern void ReplayCancelFrameRequest();
 }
