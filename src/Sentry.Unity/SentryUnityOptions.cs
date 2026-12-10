@@ -332,8 +332,8 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
     /// sentry-native's out-of-process <c>sentry-crash.exe</c> daemon, which uploads crashes immediately. Use
     /// <see cref="Sentry.Unity.WindowsBackend.Crashpad"/> to ship <c>crashpad_handler.exe</c> as the handler instead.
     /// With the Native backend, the default <c>ShutdownTimeout</c> of 2 seconds is raised to 10 seconds so the
-    /// out-of-process handler has time to flush before the player exits. A <c>ShutdownTimeout</c> you set yourself is
-    /// kept.
+    /// out-of-process handler has time to upload a crash in the background after the player exits. A <c>ShutdownTimeout</c>
+    /// you set yourself is kept.
     /// </summary>
     public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Native;
 
@@ -348,8 +348,8 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
     /// under Mono. Cocoa requires IL2CPP. Native is the out-of-process sentry-native backend, which uploads crashes
     /// immediately and supports both IL2CPP and Mono.
     /// With the Native backend, the default <c>ShutdownTimeout</c> of 2 seconds is raised to 10 seconds so the
-    /// out-of-process handler has time to flush before the player exits. A <c>ShutdownTimeout</c> you set yourself is
-    /// kept.
+    /// out-of-process handler has time to upload a crash in the background after the player exits. A <c>ShutdownTimeout</c>
+    /// you set yourself is kept.
     /// </summary>
     public MacosBackend MacosBackend { get; set; } = MacosBackend.Auto;
 
@@ -369,8 +369,8 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
     /// <see cref="Sentry.Unity.LinuxBackend.Breakpad"/> for the in-process handler that uploads crashes on the next
     /// launch.
     /// With the Native backend, the default <c>ShutdownTimeout</c> of 2 seconds is raised to 10 seconds so the
-    /// out-of-process handler has time to flush before the player exits. A <c>ShutdownTimeout</c> you set yourself is
-    /// kept.
+    /// out-of-process handler has time to upload a crash in the background after the player exits. A <c>ShutdownTimeout</c>
+    /// you set yourself is kept.
     /// </summary>
     public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Native;
 
