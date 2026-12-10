@@ -96,10 +96,11 @@ public static class SentryUnityOptionsExtensions
     }
 
     /// <summary>
-    /// The Native backends hand crash uploads to an out-of-process handler that gets killed when the player exits.
-    /// When the player on <paramref name="platform"/> uses one, raise the untouched default <c>ShutdownTimeout</c> of
-    /// 2 seconds to 10 seconds so the handler has time to flush, and keep a value the user chose, with a warning
-    /// when it is below 10 seconds.
+    /// The Native backends hand crash uploads to an out-of-process handler that uploads in the background once the
+    /// crashed player exits, for as long as <c>ShutdownTimeout</c> allows. When the player on
+    /// <paramref name="platform"/> uses one, raise the untouched default <c>ShutdownTimeout</c> of 2 seconds to
+    /// 10 seconds so the handler has time to upload, and keep a value the user chose, with a warning when it is below
+    /// 10 seconds.
     /// </summary>
     internal static void ApplyNativeBackendShutdownTimeout(this SentryUnityOptions options, RuntimePlatform platform)
     {
@@ -121,7 +122,7 @@ public static class SentryUnityOptionsExtensions
         else if (options.ShutdownTimeout < recommended)
         {
             options.LogWarning(
-                "Native backend: ShutdownTimeout of {0}ms is below the recommended {1}ms. Crash reports may not finish uploading before the player exits.",
+                "Native backend: ShutdownTimeout of {0}ms is below the recommended {1}ms. Crash reports may not finish uploading in time.",
                 (int)options.ShutdownTimeout.TotalMilliseconds,
                 (int)recommended.TotalMilliseconds);
         }
