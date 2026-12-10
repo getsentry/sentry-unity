@@ -51,7 +51,8 @@ function GetUnityRetrySignature([string] $unityPath, [string[]] $arguments, [int
     }
 
     # The editor's shutdown work (e.g. saving the Library) didn't finish, so the run doesn't count as a success.
-    if (($stdout -match 'Batchmode quit successfully invoked') -and ($stdout -match 'Caught fatal signal'))
+    # A SIGTRAP after a long shutdown stall exits 133 before Unity logs the signal.
+    if (($stdout -match 'Batchmode quit successfully invoked') -and (($stdout -match 'Caught fatal signal') -or $exitCode -eq 133))
     {
         return 'shutdown-crash'
     }
