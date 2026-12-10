@@ -127,7 +127,7 @@ jobs:
           key: it-library-linux-arm64-${{ env.UNITY_VERSION }}-${{ github.run_id }}
 
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-desktop-linux-arm64-${{ env.UNITY_VERSION }}
