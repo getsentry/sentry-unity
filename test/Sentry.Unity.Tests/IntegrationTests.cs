@@ -19,8 +19,6 @@ public sealed class IntegrationTests
     private TestHttpClientHandler _testHttpClientHandler = null!; // Set in Setup
     // GetEvent returns as soon as the event arrives: only a failing test waits the full timeout.
     private readonly TimeSpan _eventReceiveTimeout = TimeSpan.FromSeconds(5);
-    // A check that expects no event always waits this long, so it stays short.
-    private readonly TimeSpan _noEventTimeout = TimeSpan.FromSeconds(1);
 
     private string _eventMessage = null!; // Set in setup
     private string _identifyingEventValueAttribute = null!; // Set in setup
@@ -201,7 +199,7 @@ public sealed class IntegrationTests
         Assert.AreNotEqual(string.Empty, _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
 
         // Sanity check, once the event went through: a copy sent to the first SDK would have arrived by now.
-        Assert.AreEqual(string.Empty, firstHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _noEventTimeout));
+        Assert.IsFalse(firstHttpClientHandler.HasEvent(_identifyingEventValueAttribute));
     }
 
     [UnityTest]
