@@ -73,6 +73,9 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
             $msg = "Unity failed because it couldn't acquire a license."
             $licenseWaitSeconds += $stopwatch.Elapsed.TotalSeconds
             $timeRemaining = [int]($RunUnityLicenseRetryTimeoutSeconds - $licenseWaitSeconds)
+            # Sleep a random interval (jitter) rather than a fixed one: build jobs start their editors at about
+            # the same moment, and jobs that missed a license together would otherwise all retry together and
+            # hit the full license server again. Get-Random's -Maximum is exclusive, hence the + 1.
             $interval = Get-Random -Minimum $RunUnityLicenseRetryIntervalMinSeconds -Maximum ($RunUnityLicenseRetryIntervalMaxSeconds + 1)
             $timeToSleep = $timeRemaining -gt $interval ? $interval : $timeRemaining - 1
             if ($timeToSleep -gt 0)
