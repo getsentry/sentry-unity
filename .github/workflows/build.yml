@@ -213,7 +213,7 @@ jobs:
 
       - name: Publish Test Results
         uses: dorny/test-reporter@a6ddd83ac95ff4586f5d3aceeb314d9a1841db95 # v3.0.0
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         with:
           name: Unity Test Results - ${{ env.UNITY_VERSION }}
           path: artifacts/test/**/*.xml
