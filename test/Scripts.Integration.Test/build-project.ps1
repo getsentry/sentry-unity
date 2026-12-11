@@ -2,8 +2,7 @@ param(
     [string] $UnityPath,
     [string] $Platform = "",
     [string] $UnityVersion = "",
-    [string] $BuildDirName = "Build",
-    [switch] $ConfigureSentry
+    [string] $BuildDirName = "Build"
 )
 
 if (-not $Global:NewProjectPathCache)
@@ -27,7 +26,13 @@ if ($Platform -eq "Switch")
     $unityArgs += @("-buildTarget", "Switch")
 }
 
-if ($ConfigureSentry)
+# The first build after Sentry was added configures its options: they're saved as assets, which later builds keep
+$optionsAssets = @("$(GetNewProjectAssetsPath)/Plugins/Sentry/SentryCliOptions.asset", "$(GetNewProjectAssetsPath)/Resources/Sentry/SentryOptions.asset")
+$manifest = Get-Content "$(GetNewProjectPath)/Packages/manifest.json" -Raw | ConvertFrom-Json
+$hasSentry = $null -ne $manifest.dependencies.'io.sentry.unity'
+$configureSentry = $hasSentry -and ($optionsAssets | Where-Object { !(Test-Path $_) })
+
+if ($configureSentry)
 {
     Write-Log "Configuring Sentry options..."
     $unityArgs += @("-optionsScript", "IntegrationOptionsConfiguration", "-cliOptionsScript", "CliConfiguration")
@@ -38,7 +43,7 @@ if ($ConfigureSentry)
 
     RunUnityAndExpect $unityPath "ConfigureSentryOptions" "ConfigureOptions: SUCCESS" $unityArgs
 
-    foreach ($path in @("$(GetNewProjectAssetsPath)/Plugins/Sentry/SentryCliOptions.asset", "$(GetNewProjectAssetsPath)/Resources/Sentry/SentryOptions.asset"))
+    foreach ($path in $optionsAssets)
     {
         if (!(Test-Path $path))
         {
