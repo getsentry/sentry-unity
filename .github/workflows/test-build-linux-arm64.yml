@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: Linux Server arm64 ${{ inputs.unity-version }}
     # Unity has no arm64 Linux editor and the GameCI images lack the arm64 server player, so this
     # cross-compiles on x86_64 with the Unity CLI install instead. Pinned to 24.04: Unity's bundled
@@ -46,10 +47,11 @@ jobs:
         run: tar -xvzf test-project.tar.gz
 
       - name: Restore Unity Library cache
+        id: cache-library
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/IntegrationTest/Library
-          key: it-library-linux-arm64-${{ env.UNITY_VERSION }}-${{ github.run_id }}
+          key: it-library-linux-arm64-${{ env.UNITY_VERSION }}-${{ hashFiles('samples/IntegrationTest/ProjectSettings/ProjectVersion.txt', 'samples/IntegrationTest/Packages/manifest.json', 'test/Scripts.Integration.Test/Editor/**', 'test/Scripts.Integration.Test/Scenes/**', 'test/Scripts.Integration.Test/Scripts/**', 'test/Scripts.Integration.Test/DependencyConflictPackage/**', 'test/Scripts.Integration.Test/create-project.ps1', 'test/Scripts.Integration.Test/add-sentry.ps1') }}
           restore-keys: |
             it-library-linux-arm64-${{ env.UNITY_VERSION }}-
 
@@ -57,6 +59,7 @@ jobs:
         uses: ./.github/actions/wait-for-artifact
         with:
           name: package-release
+          producer: Build Unity SDK
 
       - name: Extract UPM package
         run: ./test/Scripts.Integration.Test/extract-package.ps1
@@ -69,14 +72,10 @@ jobs:
         with:
           name: dependency-conflict-package
           path: dependency-conflict-package
+          producer: Build Unity SDK
 
       - name: Add DependencyConflict to the project
         run: ./test/Scripts.Integration.Test/add-dependency-conflict.ps1 -PackagePath "dependency-conflict-package"
-
-      - name: Configure Sentry
-        run: ./test/Scripts.Integration.Test/configure-sentry.ps1 -UnityPath "$env:UNITY_PATH" -Platform Linux
-        env:
-          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
       - name: Use the Native backend
         run: |
@@ -89,6 +88,7 @@ jobs:
         run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Linux-Server-arm64 -UnityVersion "$env:UNITY_VERSION"
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
       - name: Assert the player is arm64
         run: |
@@ -98,6 +98,8 @@ jobs:
 
       - name: Assert symbols and sources were uploaded
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath unity.log
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # We create tar explicitly because upload-artifact is slow for many files.
       - name: Create archive
@@ -115,14 +117,14 @@ jobs:
           retention-days: 14
 
       - name: Save Unity Library cache
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.cache-library.outputs.cache-hit != 'true'
         uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: samples/IntegrationTest/Library
-          key: it-library-linux-arm64-${{ env.UNITY_VERSION }}-${{ github.run_id }}
+          key: ${{ steps.cache-library.outputs.cache-primary-key }}
 
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-desktop-linux-arm64-${{ env.UNITY_VERSION }}
