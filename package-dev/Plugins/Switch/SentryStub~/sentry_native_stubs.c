@@ -128,6 +128,12 @@ void sentry_options_set_app_hang_timeout(void* options, uint64_t timeout)
     (void)timeout;
 }
 
+void sentry_options_set_app_hang_mode(void* options, int mode)
+{
+    (void)options;
+    (void)mode;
+}
+
 void sentry_options_set_logger(void* options, void* logger, void* userdata)
 {
     (void)options;
