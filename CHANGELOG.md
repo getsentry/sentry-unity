@@ -9,7 +9,6 @@
 ### Fixes
 
 - On macOS, Sentry's binaries no longer break the app's code signature, and "Create Xcode Project" exports now include them. Unity places them in the app as plugins before it signs it, and only the selected backend's files ship. With the Native backend the crash handler ships as `Contents/PlugIns/SentryCrash.bundle`. Release packages ship the binaries signed with Sentry's Developer ID and notarized. ([#2953](https://github.com/getsentry/sentry-unity/pull/2953))
-- Running `SentryEditorWindowInstrumentation.ConfigureOptions` again on a configured project no longer clears the options and CLI options configuration ([#2911](https://github.com/getsentry/sentry-unity/pull/2911))
 
 ### Dependencies
 
