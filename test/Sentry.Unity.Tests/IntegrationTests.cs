@@ -142,14 +142,14 @@ public sealed class IntegrationTests
     }
 
     [UnityTest]
-    public IEnumerator ThrowException_SendDefaultPiiIsTrue_EventIncludesEnvironmentUserNameAsUserName()
+    public IEnumerator ThrowException_UserInfoIsTrue_EventIncludesEnvironmentUserNameAsUserName()
     {
         yield return SetupSceneCoroutine("BugFarm");
 
         var expectedAttribute = CreateAttribute("username", Environment.UserName);
         using var _ = InitSentrySdk(o =>
         {
-            o.SendDefaultPii = true;
+            o.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
             o.IsEnvironmentUser = true;
         });
         var testBehaviour = new GameObject("TestHolder").AddComponent<TestMonoBehaviour>();
@@ -162,7 +162,7 @@ public sealed class IntegrationTests
     }
 
     [UnityTest]
-    public IEnumerator ThrowException_SendDefaultPiiIsFalse_EventDoesNotIncludeEnvironmentUserNameAsUserName()
+    public IEnumerator ThrowException_UserInfoIsFalse_EventDoesNotIncludeEnvironmentUserNameAsUserName()
     {
         yield return SetupSceneCoroutine("BugFarm");
 
@@ -175,6 +175,53 @@ public sealed class IntegrationTests
         var triggeredEvent = _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout);
         Assert.That(triggeredEvent, Does.Contain(_identifyingEventValueAttribute)); // sanity check
         Assert.That(triggeredEvent, Does.Not.Contain(expectedAttribute));
+    }
+
+    [UnityTest]
+    public IEnumerator ThrowException_ServerNameSet_EventIncludesServerName()
+    {
+        yield return SetupSceneCoroutine("BugFarm");
+
+        var expectedAttribute = CreateAttribute("server_name", "my-server");
+        using var _ = InitSentrySdk(o => o.ServerName = "my-server");
+        var testBehaviour = new GameObject("TestHolder").AddComponent<TestMonoBehaviour>();
+
+        testBehaviour.gameObject.SendMessage(nameof(testBehaviour.ThrowException), _eventMessage);
+
+        var triggeredEvent = _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout);
+        Assert.That(triggeredEvent, Does.Contain(_identifyingEventValueAttribute)); // sanity check
+        Assert.That(triggeredEvent, Does.Contain(expectedAttribute));
+    }
+
+    [UnityTest]
+    public IEnumerator ThrowException_ServerNameNotSetWithUserInfo_EventDoesNotIncludeServerName()
+    {
+        yield return SetupSceneCoroutine("BugFarm");
+
+        using var _ = InitSentrySdk(o => o.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true));
+        var testBehaviour = new GameObject("TestHolder").AddComponent<TestMonoBehaviour>();
+
+        testBehaviour.gameObject.SendMessage(nameof(testBehaviour.ThrowException), _eventMessage);
+
+        var triggeredEvent = _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout);
+        Assert.That(triggeredEvent, Does.Contain(_identifyingEventValueAttribute)); // sanity check
+        Assert.That(triggeredEvent, Does.Not.Contain("\"server_name\""));
+    }
+
+    [UnityTest]
+    public IEnumerator ThrowException_AttachServerNameIsTrue_EventIncludesMachineNameAsServerName()
+    {
+        yield return SetupSceneCoroutine("BugFarm");
+
+        var expectedAttribute = CreateAttribute("server_name", Environment.MachineName);
+        using var _ = InitSentrySdk(o => o.AttachServerName = true);
+        var testBehaviour = new GameObject("TestHolder").AddComponent<TestMonoBehaviour>();
+
+        testBehaviour.gameObject.SendMessage(nameof(testBehaviour.ThrowException), _eventMessage);
+
+        var triggeredEvent = _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout);
+        Assert.That(triggeredEvent, Does.Contain(_identifyingEventValueAttribute)); // sanity check
+        Assert.That(triggeredEvent, Does.Contain(expectedAttribute));
     }
 
     [UnityTest]

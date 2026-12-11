@@ -30,6 +30,12 @@ public class ScriptableSentryUnityOptionsTests
         public override void Configure(SentryUnityOptions options) => GotCalled = true;
     }
 
+    class UserInfoOffConfiguration : SentryOptionsConfiguration
+    {
+        public override void Configure(SentryUnityOptions options) =>
+            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
+    }
+
     [SetUp]
     public void Setup() => _fixture = new Fixture();
     private Fixture _fixture = null!;
@@ -51,7 +57,6 @@ public class ScriptableSentryUnityOptionsTests
             AttachScreenshot = true,
             MaxBreadcrumbs = 1,
             ReportAssembliesMode = ReportAssembliesMode.None,
-            SendDefaultPii = true,
             IsEnvironmentUser = true,
             MaxCacheItems = 1,
             CacheDirectoryPath = enableOfflineCaching ? _fixture.Application.PersistentDataPath : null,
@@ -64,6 +69,7 @@ public class ScriptableSentryUnityOptionsTests
             Debug = true,
             DiagnosticLevel = SentryLevel.Info,
         };
+        expectedOptions.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
 
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
         scriptableOptions.Enabled = expectedOptions.Enabled;
@@ -76,7 +82,7 @@ public class ScriptableSentryUnityOptionsTests
         scriptableOptions.AttachScreenshot = expectedOptions.AttachScreenshot;
         scriptableOptions.MaxBreadcrumbs = expectedOptions.MaxBreadcrumbs;
         scriptableOptions.ReportAssembliesMode = expectedOptions.ReportAssembliesMode;
-        scriptableOptions.SendDefaultPii = expectedOptions.SendDefaultPii;
+        scriptableOptions.CollectUserInfo = expectedOptions.CollectsUserInfo;
         scriptableOptions.IsEnvironmentUser = expectedOptions.IsEnvironmentUser;
         scriptableOptions.MaxCacheItems = expectedOptions.MaxCacheItems;
         scriptableOptions.EnableOfflineCaching = enableOfflineCaching;
@@ -188,6 +194,31 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ToSentryUnityOptions_CollectUserInfo_SetsUserInfo(bool collectUserInfo)
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.CollectUserInfo = collectUserInfo;
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.AreEqual(collectUserInfo, options.CollectsUserInfo);
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_CollectUserInfoWithOptionsConfiguration_ConfigurationOverridesUserInfo()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.CollectUserInfo = true;
+        scriptableOptions.OptionsConfiguration = ScriptableObject.CreateInstance<UserInfoOffConfiguration>();
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.IsFalse(options.CollectsUserInfo);
+    }
+
+    [Test]
     public void ToSentryUnityOptions_WebExceptionFilterAdded()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
@@ -292,7 +323,7 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(expected.AttachScreenshot, actual.AttachScreenshot);
         Assert.AreEqual(expected.MaxBreadcrumbs, actual.MaxBreadcrumbs);
         Assert.AreEqual(expected.ReportAssembliesMode, actual.ReportAssembliesMode);
-        Assert.AreEqual(expected.SendDefaultPii, actual.SendDefaultPii);
+        Assert.AreEqual(expected.CollectsUserInfo, actual.CollectsUserInfo);
         Assert.AreEqual(expected.IsEnvironmentUser, actual.IsEnvironmentUser);
         Assert.AreEqual(expected.MaxCacheItems, actual.MaxCacheItems);
         Assert.AreEqual(expected.InitCacheFlushTimeout, actual.InitCacheFlushTimeout);

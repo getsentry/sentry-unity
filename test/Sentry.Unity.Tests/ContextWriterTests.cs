@@ -34,7 +34,7 @@ public sealed class ContextWriterTests
     [Test]
     [TestCase(true)]
     [TestCase(false)]
-    public void Arguments(bool sendDefaultPii)
+    public void Arguments_UserInfo(bool collectUserInfo)
     {
         // arrange
         var sysInfo = new TestSentrySystemInfo
@@ -76,7 +76,6 @@ public sealed class ContextWriterTests
             Dsn = "http://publickey@localhost/12345",
             Enabled = true,
             AttachStacktrace = true,
-            SendDefaultPii = sendDefaultPii,
             Debug = true,
             DiagnosticLogger = new TestLogger(),
             NativeContextWriter = context,
@@ -84,6 +83,8 @@ public sealed class ContextWriterTests
             AutoSessionTracking = false,
             CacheDirectoryPath = null,
         };
+
+        options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = collectUserInfo);
 
         // act
         MainThreadData.SentrySystemInfo = sysInfo;
@@ -100,9 +101,9 @@ public sealed class ContextWriterTests
         Assert.AreEqual(sysInfo.CpuDescription, context.DeviceCpuDescription);
         Assert.AreEqual(TimeZoneInfo.Local.Id, context.DeviceTimezone);
         Assert.AreEqual(sysInfo.SupportsVibration, context.DeviceSupportsVibration);
-        Assert.AreEqual(sendDefaultPii ? sysInfo.DeviceName : null, context.DeviceName);
+        Assert.AreEqual(collectUserInfo ? sysInfo.DeviceName : null, context.DeviceName);
         Assert.AreEqual(_testApplication.IsEditor, context.DeviceSimulator);
-        Assert.AreEqual(sendDefaultPii ? sysInfo.DeviceUniqueIdentifier?.Value : null, context.DeviceDeviceUniqueIdentifier);
+        Assert.AreEqual(collectUserInfo ? sysInfo.DeviceUniqueIdentifier?.Value : null, context.DeviceDeviceUniqueIdentifier);
         Assert.AreEqual(sysInfo.DeviceType?.Value, context.DeviceDeviceType);
         Assert.AreEqual(sysInfo.DeviceModel?.Value, context.DeviceModel);
         Assert.AreEqual(sysInfo.SystemMemorySize * 1048576L, context.DeviceMemorySize);

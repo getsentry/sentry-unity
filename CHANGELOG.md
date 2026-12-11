@@ -29,6 +29,18 @@ Options that were marked obsolete are removed. An options asset saved with them 
 
 Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
 
+What the SDK collects about the player is set through data collection, not `SendDefaultPii` ([#2977](https://github.com/getsentry/sentry-unity/pull/2977)):
+
+- `SendDefaultPii` has no effect, and a player build warns in the Editor when the options, with the options configuration script applied, set it. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+- User info covers the device's name and ID, the environment user name (with `IsEnvironmentUser`), the user's IP address and credentials in URLs, in C# events and in the native SDKs on Android, iOS and macOS. With it off, URL credentials in breadcrumbs and spans are replaced with `[Filtered]`.
+- `ScriptableSentryUnityOptions.SendDefaultPii` is renamed to `CollectUserInfo`, and the Enrichment tab's "Send default PII" toggle to "Collect user info". An options asset saved with the toggle on loads with "Collect user info" on. A `SentryOptionsConfiguration` script runs after the toggle is applied and can change it.
+- Events for failed HTTP requests and GraphQL errors carry no cookies, request or response headers, bodies or GraphQL documents and variables, whether or not user info is on. Turn each on with `ConfigureDataCollection`, for example `dataCollection.Cookies = KeyValueCollectionBehavior.DenyList()` or `dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList()`. Query strings are sent with sensitive parameters filtered, as before, and URL fragments are now sent filtered the same way.
+
+### Behavioral Changes
+
+- Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+- A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+
 ### Features
 
 - A platform can leave Sentry out of its players: add `SENTRY_UNITY_DISABLE` to its Scripting Define Symbols, and its player builds carry none of the SDK's assemblies or native SDKs. On a minimal macOS IL2CPP project the app is 90.4 MiB with Sentry and 46.2 MiB with the define, the same as without the package. While a platform with the define is the active build target, the Editor leaves out the SDK's editor code too: the Sentry window, the options inspector, the build-time setup and the symbol upload. Scripts that call `SentrySdk` or derive from `SentryOptionsConfiguration` need `#if !SENTRY_UNITY_DISABLE` around them; the configuration scripts the SDK generates have it. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
@@ -40,9 +52,9 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 
 ### Dependencies
 
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Bump .NET SDK from v6.12.1 to v7.1.0-43-g2575c3ad ([#2967](https://github.com/getsentry/sentry-unity/pull/2967), [#2977](https://github.com/getsentry/sentry-unity/pull/2977))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
-  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2575c3ad)
 
 ## Unreleased
 

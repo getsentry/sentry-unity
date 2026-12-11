@@ -125,7 +125,13 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public int MaxBreadcrumbs { get; set; } = SentryConstants.DefaultMaxBreadcrumbs;
 
     [field: SerializeField] public ReportAssembliesMode ReportAssembliesMode { get; set; } = ReportAssembliesMode.Version;
-    [field: SerializeField] public bool SendDefaultPii { get; set; }
+    /// <summary>
+    /// Whether the SDK collects information that identifies the player: the device's name and ID, the environment user
+    /// name, and the native SDKs' user data. Sets <c>UserInfo</c> through <c>ConfigureDataCollection</c>.
+    /// </summary>
+    [field: SerializeField]
+    [field: FormerlySerializedAs("<SendDefaultPii>k__BackingField")]
+    public bool CollectUserInfo { get; set; }
     [field: SerializeField] public bool IsEnvironmentUser { get; set; }
 
     [field: SerializeField] public bool EnableOfflineCaching { get; set; } = true;
@@ -364,7 +370,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             NetworkMetricsInterval = TimeSpan.FromSeconds(NetworkMetricsIntervalSeconds),
             MaxBreadcrumbs = MaxBreadcrumbs,
             ReportAssembliesMode = ReportAssembliesMode,
-            SendDefaultPii = SendDefaultPii,
             IsEnvironmentUser = IsEnvironmentUser,
             MaxCacheItems = MaxCacheItems,
             InitCacheFlushTimeout = TimeSpan.FromMilliseconds(InitCacheFlushTimeout),
@@ -424,6 +429,8 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             options.Environment = EnvironmentOverride;
             options.EnvironmentOverridden = true;
         }
+
+        options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = CollectUserInfo);
 
         options.AddBreadcrumbsForLogType[LogType.Log] = BreadcrumbsForLogs;
         options.AddBreadcrumbsForLogType[LogType.Warning] = BreadcrumbsForWarnings;

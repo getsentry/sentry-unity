@@ -98,13 +98,13 @@ internal class UnityScopeUpdater
         device.CpuDescription = MainThreadData.CpuDescription;
         device.Timezone = TimeZoneInfo.Local;
         device.SupportsVibration = MainThreadData.SupportsVibration;
-        device.Name = _options.SendDefaultPii
+        device.Name = _options.CollectsUserInfo
             ? MainThreadData.DeviceName
             : null;
 
         // The app can be run in an iOS or Android emulator. We can't safely set a value for simulator.
         device.Simulator = _application.IsEditor ? true : null;
-        device.DeviceUniqueIdentifier = _options.SendDefaultPii
+        device.DeviceUniqueIdentifier = _options.CollectsUserInfo
             ? MainThreadData.DeviceUniqueIdentifier
             : null;
         device.DeviceType = MainThreadData.DeviceType;
@@ -171,7 +171,7 @@ internal class UnityScopeUpdater
 
         // Enricher only applies Environment.UserName when the scope user has no data yet — and
         // the pre-set User.Id above trips that gate. Apply it here so IsEnvironmentUser is honored.
-        if (scope.User.Username is null && _options.SendDefaultPii && _options.IsEnvironmentUser)
+        if (scope.User.Username is null && _options.CollectsUserInfo && _options.IsEnvironmentUser)
         {
             scope.User.Username = Environment.UserName;
         }
