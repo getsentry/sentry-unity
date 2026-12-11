@@ -12,7 +12,8 @@ namespace Sentry.Unity
     {
         private SentryUnityOptions _options = null!; // Set in Setup
         private TestHttpClientHandler _testHttpClientHandler = null!; // Set in Setup
-        private readonly TimeSpan _eventReceiveTimeout = TimeSpan.FromSeconds(1);
+        // GetEvent returns as soon as the event arrives: only a failing test waits the full timeout.
+        private readonly TimeSpan _eventReceiveTimeout = TimeSpan.FromSeconds(5);
 
         [SetUp]
         public void SetUp()

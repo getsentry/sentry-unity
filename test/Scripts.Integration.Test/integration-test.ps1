@@ -61,10 +61,6 @@ If (-not(Test-Path -Path "$(GetNewProjectPath)")) {
         ./test/Scripts.Integration.Test/add-dependency-conflict.ps1
         Write-PhaseSuccess "DependencyConflict added"
     }
-
-    Write-PhaseHeader "Configuring Sentry"
-    ./test/Scripts.Integration.Test/configure-sentry.ps1 "$UnityPath" -Platform $Platform
-    Write-PhaseSuccess "Sentry configured"
 }
 
 # Copying the native SDK over to the expected directory.

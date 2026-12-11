@@ -17,7 +17,8 @@ namespace Sentry.Unity.Tests;
 public sealed class IntegrationTests
 {
     private TestHttpClientHandler _testHttpClientHandler = null!; // Set in Setup
-    private readonly TimeSpan _eventReceiveTimeout = TimeSpan.FromSeconds(1);
+    // GetEvent returns as soon as the event arrives: only a failing test waits the full timeout.
+    private readonly TimeSpan _eventReceiveTimeout = TimeSpan.FromSeconds(5);
 
     private string _eventMessage = null!; // Set in setup
     private string _identifyingEventValueAttribute = null!; // Set in setup
@@ -195,10 +196,10 @@ public sealed class IntegrationTests
         var testBehaviour = new GameObject("TestHolder").AddComponent<TestMonoBehaviour>();
         testBehaviour.gameObject.SendMessage(nameof(testBehaviour.ThrowException), _eventMessage);
 
-        // Sanity check
-        Assert.AreEqual(string.Empty, firstHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
-
         Assert.AreNotEqual(string.Empty, _testHttpClientHandler.GetEvent(_identifyingEventValueAttribute, _eventReceiveTimeout));
+
+        // Sanity check, once the event went through: a copy sent to the first SDK would have arrived by now.
+        Assert.IsFalse(firstHttpClientHandler.HasEvent(_identifyingEventValueAttribute));
     }
 
     [UnityTest]

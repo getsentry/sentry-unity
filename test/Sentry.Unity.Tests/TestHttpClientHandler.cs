@@ -38,6 +38,15 @@ public class TestHttpClientHandler : HttpClientHandler
         }
     }
 
+    // Looks once, without waiting: for checking that an event did not arrive.
+    public bool HasEvent(string identifier)
+    {
+        lock (_requests)
+        {
+            return _requests.Exists(r => r.Contains(identifier));
+        }
+    }
+
     public string GetEvent(string identifier, TimeSpan timeout)
     {
         var stopwatch = Stopwatch.StartNew();
