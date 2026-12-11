@@ -163,6 +163,10 @@ internal static class SentryNativeBridge
         Logger?.LogDebug("Setting AppHangTimeout: {0}ms", appHangTimeoutMs);
         sentry_options_set_app_hang_timeout(cOptions, appHangTimeoutMs);
 
+        // Test build for getsentry/sentry-native#2405: app hangs carry a flamegraph.
+        Logger?.LogDebug("Setting AppHangMode: flamegraph");
+        sentry_options_set_app_hang_mode(cOptions, SentryAppHangModeFlamegraph);
+
         Logger?.LogDebug("Initializing sentry native");
         return 0 == sentry_init(cOptions);
     }
@@ -241,6 +245,12 @@ internal static class SentryNativeBridge
 
     [DllImport(SentryLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void sentry_options_set_app_hang_timeout(IntPtr options, ulong timeout);
+
+    // sentry_app_hang_mode_t: SENTRY_APP_HANG_MODE_FLAMEGRAPH
+    private const int SentryAppHangModeFlamegraph = 1;
+
+    [DllImport(SentryLib, CallingConvention = CallingConvention.Cdecl)]
+    private static extern void sentry_options_set_app_hang_mode(IntPtr options, int mode);
 
     [DllImport(SentryLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void sentry_app_hang_pause();
