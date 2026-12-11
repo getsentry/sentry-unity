@@ -315,8 +315,37 @@ internal static class AdvancedTab
                     options.Experimental.LinuxBackend);
             }
 
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Session Replay", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(!options.AndroidNativeSupportEnabled))
+            {
+                var replay = options.Experimental.SessionReplay;
+                replay.SessionSampleRate = ReplaySampleRateSlider(
+                    "Session Sample Rate",
+                    "Android only. The share of sessions recorded in full, from 0 to 1. Session replay is on " +
+                    "when either sample rate is above 0, and needs the Android SDK initialized at runtime.",
+                    replay.SessionSampleRate);
+                replay.OnErrorSampleRate = ReplaySampleRateSlider(
+                    "On Error Sample Rate",
+                    "Android only. The share of errors that send a replay of the moments before them, from 0 to 1. " +
+                    "Session replay is on when either sample rate is above 0, and needs the Android SDK " +
+                    "initialized at runtime.",
+                    replay.OnErrorSampleRate);
+                replay.Quality = (SessionReplayQuality)EditorGUILayout.EnumPopup(
+                    new GUIContent("Quality", "The replay's video quality. Higher quality sends larger replays."),
+                    replay.Quality);
+            }
         }
         EditorGUI.indentLevel--;
         EditorGUILayout.EndFoldoutHeaderGroup();
+    }
+
+    // The slider works in floats: the value is assigned back only when it moved, so a double isn't rounded on every
+    // repaint.
+    private static double ReplaySampleRateSlider(string label, string tooltip, double value)
+    {
+        var current = (float)value;
+        var updated = EditorGUILayout.Slider(new GUIContent(label, tooltip), current, 0f, 1f);
+        return updated == current ? value : Mathf.Clamp01(updated);
     }
 }

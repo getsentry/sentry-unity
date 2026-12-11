@@ -411,6 +411,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         options.Experimental.MacosBackend = Experimental.MacosBackend;
         options.Experimental.WindowsBackend = Experimental.WindowsBackend;
         options.Experimental.LinuxBackend = Experimental.LinuxBackend;
+        options.Experimental.SessionReplay.SessionSampleRate = Experimental.SessionReplay.SessionSampleRate;
+        options.Experimental.SessionReplay.OnErrorSampleRate = Experimental.SessionReplay.OnErrorSampleRate;
+        options.Experimental.SessionReplay.Quality = Experimental.SessionReplay.Quality;
 
         // By default, the cacheDirectoryPath gets set on known platforms. We're overwriting this behaviour here.
         if (!EnableOfflineCaching)

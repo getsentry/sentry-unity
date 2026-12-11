@@ -173,6 +173,7 @@ internal class SentryJava : ISentryJava
 
         try
         {
+            UnityReplayRecorder? replayRecorder = null;
             using var sentry = new AndroidJavaClass("io.sentry.android.core.SentryAndroid");
             using var context = GetCurrentActivity();
 
@@ -267,10 +268,22 @@ internal class SentryJava : ISentryJava
                 androidOptions.Call("setAttachScreenshot", false);
                 androidOptions.Call("setEnableAutoSessionTracking", false);
                 androidOptions.Call("setEnableActivityLifecycleBreadcrumbs", false);
+                // Without app lifecycle breadcrumbs and auto session tracking, the Android SDK doesn't watch the app
+                // go to the background and back, so Unity drives the replay's pause and resume alone.
+                androidOptions.Call("setEnableAppLifecycleBreadcrumbs", false);
                 // Disable user interaction tracking to prevent conflicts with VR platforms (e.g., Oculus InputHooks)
                 androidOptions.Call("setEnableUserInteractionBreadcrumbs", false);
                 androidOptions.Call("setEnableUserInteractionTracing", false);
+
+                // With external initialization, the app's SDK owns session replay.
+                if (!isExternal)
+                {
+                    replayRecorder = UnityReplayRecorder.Configure(
+                        androidOptions, options.Experimental.SessionReplay, this, _logger);
+                }
             }, options.DiagnosticLogger));
+
+            replayRecorder?.Start();
         }
         catch (Exception e)
         {
