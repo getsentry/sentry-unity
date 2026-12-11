@@ -10,6 +10,8 @@
 #   SENTRY_TEST_APP: path to the test app (APK, executable, .app bundle, WebGL build directory,
 #                    or Xbox packaged build directory containing a .xvc)
 #   SENTRY_TEST_SCRIPTING_BACKEND: set to "mono" for a Mono player; empty means IL2CPP
+#   SENTRY_TEST_INIT_TYPE: set to "buildtime" for a build that initializes the native SDK from options
+#                          written at build time; empty means runtime initialization
 #
 # Platform-specific environment variables:
 #   iOS:     SENTRY_IOS_VERSION - iOS simulator version (e.g. "18.5" or "latest")
@@ -527,8 +529,11 @@ if ($env:SENTRY_TEST_PLATFORM -ne "WebGL") {
 # is active for the desktop sentry-native configurations and Android with NDK integration. The exception
 # is macOS with the Cocoa backend: there the SDK uses sentry-cocoa, which has its own app-hang path
 # and never starts the in-proc heartbeat, so skip that one configuration.
+# The app turns app hang tracking on only for this test. Build-time initialization writes the options
+# in the Editor, where no test runs, so those builds have it off and skip this test.
 $isCocoaBackend = $env:SENTRY_TEST_BACKEND -eq "cocoa"
-if ($env:SENTRY_TEST_PLATFORM -in "Desktop", "Android" -and -not $isCocoaBackend) {
+$isBuildTimeInit = $env:SENTRY_TEST_INIT_TYPE -eq "buildtime"
+if ($env:SENTRY_TEST_PLATFORM -in "Desktop", "Android" -and -not $isCocoaBackend -and -not $isBuildTimeInit) {
     Describe "Unity $($env:SENTRY_TEST_PLATFORM) App Hang Tests" {
 
         Context "App Hang Capture" {
