@@ -97,6 +97,7 @@ jobs:
       unity-version: ${{ matrix.unity-version }}
     
   package-validation:
+    timeout-minutes: 10
     name: UPM Package validation
     needs: [changes, build-unity-sdk]
     # Runs even when the SDK build's tests fail after it uploaded the package.
@@ -158,6 +159,7 @@ jobs:
 
   # A Linux, docker-based build to prepare a WebGL player. The tests run in `test-run-webgl`.
   test-build-webgl:
+    timeout-minutes: 120
     name: Build ${{ matrix.platform }} ${{ matrix.unity-version }} Test
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
     needs: [test-create, create-unity-matrix]
@@ -304,7 +306,7 @@ jobs:
       # Library cache for the shared `ubuntu` flavour is written only by the Linux job
       # (see test-build-linux.yml) - the other ubuntu targets are restore-only.
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-${{ matrix.platform }}-${{ matrix.unity-version }}
@@ -627,6 +629,7 @@ jobs:
       unity-version: ${{ matrix.unity-version }}
 
   build-size-summary:
+    timeout-minutes: 5
     name: Build Size
     runs-on: ubuntu-latest
     if: ${{ !startsWith(github.ref, 'refs/heads/release/') }}
