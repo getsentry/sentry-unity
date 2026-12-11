@@ -299,6 +299,36 @@ BeforeAll {
             $runResult | Add-Member -NotePropertyName "CrashSendOutput" -NotePropertyValue $sendResult.Output
         }
 
+        # A shutdown flush that times out leaves the event in the offline cache until the next launch.
+        # Relaunch once per job; a second timeout points at the SDK rather than a slow first request.
+        if ($Action -ne "crash-capture" -and ($runResult.Output -match "Timeout when trying to flush queue")) {
+            if ($script:FlushTimeoutRelaunched) {
+                Write-Host "::warning::$Action quit before the SDK flushed its queue again (signature: shutdown-flush-timeout). Not relaunching a second time, its event may stay in the offline cache."
+            }
+            else {
+                $script:FlushTimeoutRelaunched = $true
+                Write-Host "::warning::$Action quit before the SDK flushed its queue (signature: shutdown-flush-timeout). Relaunching with crash-send to send the cached envelopes."
+
+                # crash-send starts the SDK, which sends the cached envelopes, and flushes before quitting.
+                # This launch doesn't count against the Android relaunch-once limit of the test's own launches.
+                $uninitialisedLaunches = $script:AndroidUninitialisedLaunches
+                try {
+                    $resendResult = Invoke-App -Action "crash-send"
+                }
+                finally {
+                    $script:AndroidUninitialisedLaunches = $uninitialisedLaunches
+                }
+                if ($script:Platform -eq "Xbox") {
+                    $resendResult = Get-XboxLogOutput -RunResult $resendResult -Action "crash-send"
+                }
+
+                $resendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "crash-send-after-$Action-result.json")
+                Write-Host "::group::App output (crash-send after $Action)"
+                $resendResult.Output | ForEach-Object { Write-Host $_ }
+                Write-Host "::endgroup::"
+            }
+        }
+
         # Print app output so it's visible in CI logs
         Write-Host "::group::App output ($Action)"
         $runResult.Output | ForEach-Object { Write-Host $_ }
@@ -307,6 +337,7 @@ BeforeAll {
         return $runResult
     }
 
+    $script:FlushTimeoutRelaunched = $false
     $script:AndroidUninitialisedLaunches = 0
 
     $script:Platform = $env:SENTRY_TEST_PLATFORM

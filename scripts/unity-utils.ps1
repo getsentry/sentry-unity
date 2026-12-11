@@ -27,6 +27,12 @@ function GetUnityRetrySignature([string] $unityPath, [string[]] $arguments, [int
         return 'killed'
     }
 
+    # Unity gives the LicensingClient it just launched 5s to open its IPC channel. The next launch finds it running.
+    if ($exitCode -eq 199 -and ($stdout -match "IPC channel to LicensingClient doesn't exist; aborting"))
+    {
+        return 'licensing-ipc'
+    }
+
     # A crash while running tests may be an SDK bug.
     if ($arguments -contains '-runTests')
     {
@@ -45,7 +51,8 @@ function GetUnityRetrySignature([string] $unityPath, [string[]] $arguments, [int
     }
 
     # The editor's shutdown work (e.g. saving the Library) didn't finish, so the run doesn't count as a success.
-    if (($stdout -match 'Batchmode quit successfully invoked') -and ($stdout -match 'Caught fatal signal'))
+    # A SIGTRAP after a long shutdown stall exits 133 before Unity logs the signal.
+    if (($stdout -match 'Batchmode quit successfully invoked') -and (($stdout -match 'Caught fatal signal') -or $exitCode -eq 133))
     {
         return 'shutdown-crash'
     }
