@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: ${{ inputs.unity-version }}
     runs-on: ubuntu-latest-4-cores
     env:
@@ -82,6 +83,7 @@ jobs:
         uses: ./.github/actions/wait-for-artifact
         with:
           name: package-release
+          producer: Build Unity SDK
 
       - name: Extract UPM package
         run: ./test/Scripts.Integration.Test/extract-package.ps1
@@ -94,20 +96,20 @@ jobs:
         with:
           name: dependency-conflict-package
           path: dependency-conflict-package
+          producer: Build Unity SDK
 
       - name: Add DependencyConflict to the project
         run: ./test/Scripts.Integration.Test/add-dependency-conflict.ps1 -PackagePath "dependency-conflict-package"
 
-      - name: Configure Sentry
-        run: ./test/Scripts.Integration.Test/configure-sentry.ps1 -UnityPath "$env:UNITY_PATH" -Platform "Android"
+      - name: Export APK - Runtime Initialization
+        run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform "Android" -UnityVersion "$env:UNITY_VERSION"
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
-      - name: Export APK - Runtime Initialization
-        run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform "Android" -UnityVersion "$env:UNITY_VERSION"
-
       - name: Assert symbols and sources were uploaded (Runtime)
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath samples/IntegrationTest/Logs/sentry-symbols-upload.log
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Compare build sizes (Runtime)
         run: ./test/Scripts.Integration.Test/measure-build-size.ps1 -Path1 "samples/IntegrationTest/Build-NoSentry" -Path2 "samples/IntegrationTest/Build" -Platform "Android" -UnityVersion "$env:UNITY_VERSION"
@@ -147,6 +149,8 @@ jobs:
 
       - name: Assert symbols and sources were uploaded (Build-Time)
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath samples/IntegrationTest/Logs/sentry-symbols-upload.log
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Bundle build & symbol-upload logs with the APK (Build-Time)
         run: |
@@ -167,7 +171,7 @@ jobs:
       # Library cache for the shared `ubuntu` flavour is written only by the Linux job
       # (see test-build-linux.yml) - the other ubuntu targets are restore-only.
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-android-${{ env.UNITY_VERSION }}

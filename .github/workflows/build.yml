@@ -28,6 +28,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: Build - ${{ inputs.unity-version }}
     runs-on: ubuntu-latest
     permissions:
@@ -96,54 +97,63 @@ jobs:
         with:
           name: Android-sdk
           path: package-dev/Plugins/Android
+          producer: sdk (Android,
 
       - name: Download Cocoa SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: Cocoa-sdk
           path: package-dev/Plugins
+          producer: sdk (Cocoa,
 
       - name: Download MacOSNative SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: MacOSNative-sdk
           path: package-dev/Plugins/macOS
+          producer: sdk (MacOSNative,
 
       - name: Download Linux SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: Linux-sdk
           path: package-dev/Plugins/Linux/Sentry~
+          producer: sdk (Linux,
 
       - name: Download LinuxArm64 SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: LinuxArm64-sdk
           path: package-dev/Plugins/Linux/Sentry~
+          producer: sdk (Linux, Arm64,
 
       - name: Download LinuxNative SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: LinuxNative-sdk
           path: package-dev/Plugins/Linux/SentryNative~
+          producer: sdk (LinuxNative,
 
       - name: Download LinuxNativeArm64 SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: LinuxNativeArm64-sdk
           path: package-dev/Plugins/Linux/SentryNative~
+          producer: sdk (LinuxNative, Arm64,
 
       - name: Download Windows SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: Windows-sdk
           path: package-dev/Plugins/Windows/Sentry~
+          producer: sdk (Windows,
 
       - name: Download WindowsNative SDK
         uses: ./.github/actions/wait-for-artifact
         with:
           name: WindowsNative-sdk
           path: package-dev/Plugins/Windows/SentryNative~
+          producer: sdk (WindowsNative,
 
       # Unity copies the macOS plugins into the app and signs it with the user's identity, keeping nested signatures.
       # The package ships them signed with Sentry's Developer ID and notarized. Signing on `main` too catches an expired
@@ -175,7 +185,7 @@ jobs:
 
       - name: Package for release
         run: |
-          docker exec unity dotnet msbuild /t:UnityConfigureSentryOptions /p:Configuration=Release /p:OutDir=other src/Sentry.Unity
+          docker exec -e GITHUB_STEP_SUMMARY unity dotnet msbuild /t:UnityConfigureSentryOptions /p:Configuration=Release /p:OutDir=other src/Sentry.Unity
           ./scripts/pack.ps1
 
       - name: Upload release artifacts
@@ -197,14 +207,14 @@ jobs:
           path: test/Scripts.Integration.Test/DependencyConflictPackage/DependencyConflict
 
       - name: Run Unity tests (playmode)
-        run: docker exec unity dotnet msbuild /t:UnityPlayModeTest /p:Configuration=Release /p:OutDir=other test/Sentry.Unity.Tests
+        run: docker exec -e GITHUB_STEP_SUMMARY unity dotnet msbuild /t:UnityPlayModeTest /p:Configuration=Release /p:OutDir=other test/Sentry.Unity.Tests
 
       - name: Run Unity tests (editmode)
-        run: docker exec unity dotnet msbuild /t:UnityEditModeTest /p:Configuration=Release /p:OutDir=other test/Sentry.Unity.Editor.Tests
+        run: docker exec -e GITHUB_STEP_SUMMARY unity dotnet msbuild /t:UnityEditModeTest /p:Configuration=Release /p:OutDir=other test/Sentry.Unity.Editor.Tests
 
       - name: Publish Test Results
         uses: dorny/test-reporter@a6ddd83ac95ff4586f5d3aceeb314d9a1841db95 # v3.0.0
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         with:
           name: Unity Test Results - ${{ env.UNITY_VERSION }}
           path: artifacts/test/**/*.xml

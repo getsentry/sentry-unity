@@ -12,7 +12,7 @@ public class IntegrationOptionsConfiguration : SentryOptionsConfiguration
     {
         Debug.Log("Sentry: IntegrationOptionsConfig::Configure() called");
 
-        // DSN is baked into SentryOptions.asset at build time by configure-sentry.ps1
+        // DSN is baked into SentryOptions.asset by the first build-project.ps1 run after Sentry is added,
         // which passes the SENTRY_DSN env var to ConfigureOptions via the -dsn argument.
         // At test-run time, Integration.Tests.ps1 also reads SENTRY_DSN to verify events.
 
@@ -45,8 +45,9 @@ public class IntegrationOptionsConfiguration : SentryOptionsConfiguration
         options.DisableAnrIntegration();
 #pragma warning restore CS0618 // Type or member is obsolete
 
-        // App Hang tracking
-        options.EnableAppHangTracking = true;
+        // App hang tracking is on only for the app hang test: on a slow device the 2s watchdog also fires
+        // in the other tests, and its hang event carries their tags (a second event for the crash ID, say).
+        options.EnableAppHangTracking = IntegrationTester.GetTestArg() == "app-hang-capture";
         options.AppHangTimeout = TimeSpan.FromSeconds(2);
 
         // Runtime initialization for integration tests
