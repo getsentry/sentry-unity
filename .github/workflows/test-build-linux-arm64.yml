@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: Linux Server arm64 ${{ inputs.unity-version }}
     # Unity has no arm64 Linux editor and the GameCI images lack the arm64 server player, so this
     # cross-compiles on x86_64 with the Unity CLI install instead. Pinned to 24.04: Unity's bundled
@@ -122,7 +123,7 @@ jobs:
           key: it-library-linux-arm64-${{ env.UNITY_VERSION }}-${{ github.run_id }}
 
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-desktop-linux-arm64-${{ env.UNITY_VERSION }}

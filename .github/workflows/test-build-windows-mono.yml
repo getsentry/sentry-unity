@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: Windows Mono ${{ inputs.unity-version }}
     runs-on: windows-latest
     env:
@@ -104,7 +105,7 @@ jobs:
           key: it-library-windows-mono-${{ env.UNITY_VERSION }}-${{ github.run_id }}
 
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-desktop-windows-mono-${{ env.UNITY_VERSION }}
