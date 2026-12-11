@@ -7,7 +7,13 @@ imageVariant=$(echo "$2" | tr '[:upper:]' '[:lower:]')
 licenseConfig=$3
 
 container="unity"
-image="unityci/editor:ubuntu-$unityVersion-$imageVariant-3"
+# GameCI publishes no -4 images for Unity 2021 and older, so those stay on -3.
+if [[ "$unityVersion" == 2021.* ]]; then
+    imageVersion=3
+else
+    imageVersion=4
+fi
+image="unityci/editor:ubuntu-$unityVersion-$imageVariant-$imageVersion"
 cwd="${GITHUB_WORKSPACE:-$(pwd)}"
 user="gh"
 uid=$(id -u)
