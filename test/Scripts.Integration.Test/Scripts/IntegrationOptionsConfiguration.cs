@@ -47,13 +47,7 @@ public class IntegrationOptionsConfiguration : SentryOptionsConfiguration
 
         // App hang tracking is on only for the app hang test: on a slow device the 2s watchdog also fires
         // in the other tests, and its hang event carries their tags (a second event for the crash ID, say).
-#if UNITY_EDITOR && UNITY_ANDROID
-        // At build time there is no test argument. The Android build-time initialization leg bakes this value
-        // into the manifest for every test, and its app hang test needs it on.
-        options.EnableAppHangTracking = true;
-#else
         options.EnableAppHangTracking = IntegrationTester.GetTestArg() == "app-hang-capture";
-#endif
         options.AppHangTimeout = TimeSpan.FromSeconds(2);
 
         // Runtime initialization for integration tests
