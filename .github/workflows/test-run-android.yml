@@ -84,6 +84,7 @@ jobs:
           # `adb connect` (localhost:5555). Pin a single serial so bare `adb` commands in the test
           # (e.g. the launcher-activity dumpsys) don't fail/misfire with "more than one device".
           ANDROID_SERIAL: localhost:5555
+          SENTRY_TEST_INIT_TYPE: ${{ inputs.init-type }}
         run: |
           $ErrorActionPreference = "Stop"
           # adbd inside Redroid takes a while to come up. `adb connect` reports success even when the

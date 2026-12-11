@@ -28,7 +28,7 @@ defaults:
 
 jobs:
   run:
-    timeout-minutes: 45
+    timeout-minutes: 75
     name: ${{ inputs.unity-version }} ${{ inputs.ios-version }} ${{ inputs.init-type }}
     runs-on: macos-15 # Pinning to get the oldest, supported version of iOS simulator
     # Map the job outputs to step outputs
@@ -57,7 +57,8 @@ jobs:
           xcode-version: '16.4' # to run iOS 18.5 we need Xcode 16.4
 
       # A launch within ~2 minutes of the boot can stall past the run timeout, so boot while the app compiles.
-      # The step limits (8 + 17 + 15 minutes) stay within the job's 45.
+      # The app wait leaves room for a slow or queued Compile iOS job (a failed one ends it early);
+      # the step limits (8 + 50 + 15 minutes) stay within the job's 75.
       - name: Boot simulator
         timeout-minutes: 8
         run: |
@@ -67,7 +68,7 @@ jobs:
           "SIMULATOR_BOOTED_AT=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" >> $env:GITHUB_ENV
 
       - name: Download app artifact
-        timeout-minutes: 17
+        timeout-minutes: 50
         uses: ./.github/actions/wait-for-artifact
         with:
           name: testapp-ios-compiled-${{ env.UNITY_VERSION }}-${{ env.INIT_TYPE }}

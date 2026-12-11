@@ -7,7 +7,13 @@ imageVariant=$(echo "$2" | tr '[:upper:]' '[:lower:]')
 licenseConfig=$3
 
 container="unity"
-image="unityci/editor:ubuntu-$unityVersion-$imageVariant-3"
+# GameCI publishes no -4 images for Unity 2021 and older, so those stay on -3.
+if [[ "$unityVersion" == 2021.* ]]; then
+    imageVersion=3
+else
+    imageVersion=4
+fi
+image="unityci/editor:ubuntu-$unityVersion-$imageVariant-$imageVersion"
 cwd="${GITHUB_WORKSPACE:-$(pwd)}"
 user="gh"
 uid=$(id -u)
@@ -31,6 +37,13 @@ uniqueHostname="${GITHUB_JOB:-local}-${imageVariant}-${GITHUB_RUN_ID:-0}"
 # Sanitize hostname: replace underscores and spaces with hyphens, ensure lowercase
 uniqueHostname=$(echo "$uniqueHostname" | tr '[:upper:]_ ' '[:lower:]--' | tr -s '-')
 
+# The runner's temp folder holds each step's job summary file: mounted at the same path, `docker exec -e GITHUB_STEP_SUMMARY`
+# lets scripts in the container add to the job summary.
+runnerTemp=()
+if [[ -n "${RUNNER_TEMP:-}" ]]; then
+    runnerTemp=(-v "$RUNNER_TEMP":"$RUNNER_TEMP")
+fi
+
 # We use the host dotnet installation - it's much faster than installing inside the docker container.
 set -x
 docker run -td --name $container \
@@ -42,6 +55,7 @@ docker run -td --name $container \
     -v $JAVA_HOME_11_X64:$JAVA_HOME_11_X64 \
     -v /usr/share/dotnet:/usr/share/dotnet \
     -v /opt/microsoft/powershell/7:/opt/microsoft/powershell/7 \
+    ${runnerTemp[@]+"${runnerTemp[@]}"} \
     -e UNITY_VERSION=$unityVersion \
     -e GITHUB_ACTIONS="${GITHUB_ACTIONS}" \
     -e SENTRY_AUTH_TOKEN="${SENTRY_AUTH_TOKEN:-}" \
