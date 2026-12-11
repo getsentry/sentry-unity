@@ -69,4 +69,16 @@ public class LowMemoryIntegrationTests
 
         Assert.AreEqual(3, _fixture.Hub.ConfigureScopeCalls.Count);
     }
+
+    [Test]
+    public void LowMemory_AfterDispose_NoBreadcrumbAdded()
+    {
+        var sut = _fixture.GetSut();
+
+        sut.Register(_fixture.Hub, _fixture.Options);
+        sut.Dispose();
+        _fixture.Application.OnLowMemory();
+
+        Assert.Zero(_fixture.Hub.ConfigureScopeCalls.Count);
+    }
 }

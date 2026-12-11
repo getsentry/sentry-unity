@@ -25,6 +25,7 @@ jobs:
     # arm64 Linux runner.
     runs-on: ubuntu-24.04-arm
     env:
+      INIT_TYPE: ${{ inputs.init-type }}
       ARTIFACTS_PATH: samples/IntegrationTest/test-artifacts/
       HOMEBREW_NO_INSTALL_CLEANUP: 1
       SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}

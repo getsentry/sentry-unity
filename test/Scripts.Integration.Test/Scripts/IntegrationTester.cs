@@ -24,6 +24,20 @@ public class IntegrationTester : MonoBehaviour
         };
 
         ExerciseConflictingDependencies();
+
+        // The SDK initialized at startup. Each test initializes it again before it captures, and its event must carry
+        // only the second initialization's scope.
+        SentrySdk.ConfigureScope(scope => scope.SetTag("test.first_init", "true"));
+    }
+
+    private IEnumerator Reinitialize()
+    {
+        // Wait for the scope sync to reach the native SDK on platforms that use a background thread (e.g. Android JNI)
+        yield return new WaitForSeconds(0.5f);
+
+        Logger.Log("Initializing the SDK again");
+        SentrySdk.Init(ScriptableSentryUnityOptions.LoadSentryUnityOptions());
+        Logger.Log("SDK re-initialized");
     }
 
     // Invokes the DependencyConflict package, which ships plain, UNALIASED
@@ -118,6 +132,7 @@ public class IntegrationTester : MonoBehaviour
 
         SentrySdk.ConfigureScope(scope =>
         {
+            scope.SetTag("test.second_init", "true");
             scope.SetTag("test.suite", "integration");
             scope.SetTag("test.type", testType);
             scope.User = new SentryUser
@@ -158,6 +173,7 @@ public class IntegrationTester : MonoBehaviour
 
     private IEnumerator MessageCapture()
     {
+        yield return Reinitialize();
         AddIntegrationTestContext("message-capture");
         EmitLogAndMetric("message-capture");
 
@@ -169,6 +185,7 @@ public class IntegrationTester : MonoBehaviour
 
     private IEnumerator ExceptionCapture()
     {
+        yield return Reinitialize();
         AddIntegrationTestContext("exception-capture");
         EmitLogAndMetric("exception-capture");
 
@@ -220,6 +237,7 @@ public class IntegrationTester : MonoBehaviour
 
     private IEnumerator CrashCapture()
     {
+        yield return Reinitialize();
         var crashId = Guid.NewGuid().ToString();
 
         AddIntegrationTestContext("crash-capture");
@@ -244,6 +262,7 @@ public class IntegrationTester : MonoBehaviour
 
     private IEnumerator AppHangCapture()
     {
+        yield return Reinitialize();
         var hangId = Guid.NewGuid().ToString();
 
         AddIntegrationTestContext("app-hang-capture");

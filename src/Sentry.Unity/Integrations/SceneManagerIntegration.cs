@@ -1,11 +1,15 @@
+using System;
 using Sentry.Integrations;
 using UnityEngine.SceneManagement;
 
 namespace Sentry.Unity.Integrations;
 
-internal class SceneManagerIntegration : ISdkIntegration
+internal class SceneManagerIntegration : ISdkIntegration, IDisposable
 {
     private readonly ISceneManager _sceneManager;
+    private Action<SceneAdapter, LoadSceneMode>? _onSceneLoaded;
+    private Action<SceneAdapter>? _onSceneUnloaded;
+    private Action<SceneAdapter, SceneAdapter>? _onActiveSceneChanged;
 
     public SceneManagerIntegration() : this(SceneManagerAdapter.Instance)
     {
@@ -15,9 +19,12 @@ internal class SceneManagerIntegration : ISdkIntegration
 
     public void Register(IHub hub, SentryOptions options)
     {
-        _sceneManager.SceneLoaded += OnSceneManagerOnSceneLoaded;
-        _sceneManager.SceneUnloaded += SceneManagerOnSceneUnloaded;
-        _sceneManager.ActiveSceneChanged += SceneManagerOnActiveSceneChanged;
+        _onSceneLoaded = OnSceneManagerOnSceneLoaded;
+        _onSceneUnloaded = SceneManagerOnSceneUnloaded;
+        _onActiveSceneChanged = SceneManagerOnActiveSceneChanged;
+        _sceneManager.SceneLoaded += _onSceneLoaded;
+        _sceneManager.SceneUnloaded += _onSceneUnloaded;
+        _sceneManager.ActiveSceneChanged += _onActiveSceneChanged;
 
         void OnSceneManagerOnSceneLoaded(SceneAdapter scene, LoadSceneMode mode)
         {
@@ -59,5 +66,15 @@ internal class SceneManagerIntegration : ISdkIntegration
                     : $"Changed active scene '{fromScene.Name}' to '{toScene.Name}'",
                 category: "scene.changed");
         }
+    }
+
+    public void Dispose()
+    {
+        _sceneManager.SceneLoaded -= _onSceneLoaded;
+        _sceneManager.SceneUnloaded -= _onSceneUnloaded;
+        _sceneManager.ActiveSceneChanged -= _onActiveSceneChanged;
+        _onSceneLoaded = null;
+        _onSceneUnloaded = null;
+        _onActiveSceneChanged = null;
     }
 }

@@ -10,7 +10,7 @@ namespace Sentry.Unity.Integrations;
 /// Intercepts Unity's log handler to capture `Debug.LogException` calls with actual exception objects.
 /// Other log types are handled by ApplicationLoggingIntegration.
 /// </summary>
-internal sealed class UnityLogHandlerIntegration : ISdkIntegration, ILogHandler
+internal sealed class UnityLogHandlerIntegration : ISdkIntegration, ILogHandler, IDisposable
 {
     private IHub? _hub;
     private SentryUnityOptions _options = null!; // Set during register
@@ -32,6 +32,17 @@ internal sealed class UnityLogHandlerIntegration : ISdkIntegration, ILogHandler
 
         _unityLogHandler = Debug.unityLogger.logHandler;
         Debug.unityLogger.logHandler = this;
+    }
+
+    /// <summary>
+    /// Gives Unity its log handler back when the SDK closes, so a later initialization doesn't chain onto this one.
+    /// </summary>
+    public void Dispose()
+    {
+        if (Debug.unityLogger.logHandler == this)
+        {
+            Debug.unityLogger.logHandler = _unityLogHandler;
+        }
     }
 
     public void LogException(Exception exception, UnityEngine.Object context)

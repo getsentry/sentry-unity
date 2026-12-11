@@ -56,8 +56,8 @@ internal static class SentryCocoaBridgeProxy
             OptionsSetDouble(cOptions, "sampleRate", options.SampleRate.Value);
         }
 
-        Logger?.LogDebug("Setting SendDefaultPii: {0}", options.SendDefaultPii);
-        OptionsSetInt(cOptions, "sendDefaultPii", options.SendDefaultPii ? 1 : 0);
+        Logger?.LogDebug("Setting SendDefaultPii: {0}", options.CollectsUserInfo);
+        OptionsSetInt(cOptions, "sendDefaultPii", options.CollectsUserInfo ? 1 : 0);
 
         var attachScreenshot = ShouldAttachScreenshot(options, platform);
         if (options.AttachScreenshot && platform == RuntimePlatform.IPhonePlayer && !attachScreenshot)
@@ -88,8 +88,8 @@ internal static class SentryCocoaBridgeProxy
         Logger?.LogDebug("Setting CaptureFailedRequests: {0}", options.CaptureFailedRequests);
         OptionsSetInt(cOptions, "enableCaptureFailedRequests", options.CaptureFailedRequests ? 1 : 0);
 
-        Logger?.LogDebug("Setting EnableLogs: {0}", options.EnableLogs);
-        OptionsSetInt(cOptions, "enableLogs", options.EnableLogs ? 1 : 0);
+        // Logs are always on, so logs that native code sends go out. This starts no automatic log capture.
+        OptionsSetInt(cOptions, "enableLogs", 1);
 
         foreach (var range in options.FailedRequestStatusCodes)
         {

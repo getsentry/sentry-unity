@@ -182,33 +182,12 @@ namespace Sentry.Unity.Tests
         [TestCase(LogType.Log)]
         [TestCase(LogType.Warning)]
         [TestCase(LogType.Error)]
-        public void OnLogMessageReceived_ExperimentalLogsEnabledWithAttachBreadcrumbsFalse_BreadcrumbsNotAdded(LogType unityLogType)
+        public void OnLogMessageReceived_SentAsStructuredLogWithBreadcrumbsOn_AddsBreadcrumb(LogType unityLogType)
         {
-            _fixture.SentryOptions.EnableLogs = true;
-            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = false;
-            _fixture.SentryOptions.AddBreadcrumbsForLogType[unityLogType] = true;
-            var sut = _fixture.GetSut();
-            var message = TestContext.CurrentContext.Test.Name;
-
-            sut.OnLogMessageReceived(message, string.Empty, unityLogType);
-
-            var scope = new Scope(_fixture.SentryOptions);
-            foreach (var configureScopeCall in _fixture.Hub.ConfigureScopeCalls)
-            {
-                configureScopeCall.Invoke(scope);
-            }
-
-            Assert.AreEqual(0, scope.Breadcrumbs.Count);
-        }
-
-        [Test]
-        [TestCase(LogType.Log)]
-        [TestCase(LogType.Warning)]
-        [TestCase(LogType.Error)]
-        public void OnLogMessageReceived_ExperimentalLogsEnabledWithAttachBreadcrumbsTrue_BreadcrumbsAdded(LogType unityLogType)
-        {
-            _fixture.SentryOptions.EnableLogs = true;
-            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = true;
+            _fixture.SentryOptions.CaptureStructuredLogsForLogType[unityLogType] = true;
+#pragma warning disable CS0618 // Type or member is obsolete
+            _fixture.SentryOptions.AddBreadcrumbsWithStructuredLogs = false; // Has no effect
+#pragma warning restore CS0618 // Type or member is obsolete
             _fixture.SentryOptions.AddBreadcrumbsForLogType[unityLogType] = true;
             var sut = _fixture.GetSut();
             var message = TestContext.CurrentContext.Test.Name;
@@ -224,27 +203,6 @@ namespace Sentry.Unity.Tests
             Assert.AreEqual(1, scope.Breadcrumbs.Count);
             Assert.AreEqual(message, scope.Breadcrumbs.Single().Message);
             Assert.AreEqual("unity.logger", scope.Breadcrumbs.Single().Category);
-        }
-
-        [Test]
-        [TestCase(LogType.Log)]
-        [TestCase(LogType.Warning)]
-        [TestCase(LogType.Error)]
-        public void OnLogMessageReceived_ExperimentalLogsDisabled_BreadcrumbsAddedAsNormal(LogType unityLogType)
-        {
-            _fixture.SentryOptions.EnableLogs = false;
-            _fixture.SentryOptions.AddBreadcrumbsForLogType[unityLogType] = true;
-            var sut = _fixture.GetSut();
-            var message = TestContext.CurrentContext.Test.Name;
-
-            sut.OnLogMessageReceived(message, string.Empty, unityLogType);
-
-            var scope = new Scope(_fixture.SentryOptions);
-            _fixture.Hub.ConfigureScopeCalls.Single().Invoke(scope);
-            var breadcrumb = scope.Breadcrumbs.Single();
-
-            Assert.AreEqual(message, breadcrumb.Message);
-            Assert.AreEqual("unity.logger", breadcrumb.Category);
         }
 
         [Test]
@@ -305,7 +263,6 @@ namespace Sentry.Unity.Tests
         [Test]
         public void OnLogMessageReceived_ExperimentalCaptureEnabled_CapturesStructuredLog()
         {
-            _fixture.SentryOptions.EnableLogs = true;
             _fixture.SentryOptions.CaptureStructuredLogsForLogType[LogType.Exception] = true;
             var sut = _fixture.GetSut();
             var message = TestContext.CurrentContext.Test.Name;
@@ -322,7 +279,6 @@ namespace Sentry.Unity.Tests
         [Test]
         public void OnLogMessageReceived_ExperimentalCaptureDisabled_DoesNotCaptureStructuredLog()
         {
-            _fixture.SentryOptions.EnableLogs = true;
             _fixture.SentryOptions.CaptureStructuredLogsForLogType[LogType.Exception] = false;
             var sut = _fixture.GetSut();
             var message = TestContext.CurrentContext.Test.Name;
@@ -336,7 +292,6 @@ namespace Sentry.Unity.Tests
         [Test]
         public void OnLogMessageReceived_WithSentryLogTag_DoesNotCaptureStructuredLog()
         {
-            _fixture.SentryOptions.EnableLogs = true;
             _fixture.SentryOptions.CaptureStructuredLogsForLogType[LogType.Error] = true;
             var sut = _fixture.GetSut();
             var message = $"{UnityLogger.LogTag}: Test message";
@@ -348,14 +303,33 @@ namespace Sentry.Unity.Tests
         }
 
         [Test]
-        public void OnLogMessageReceived_WithEnableLogsFalse_DoesNotCaptureStructuredLog()
+        public void OnLogMessageReceived_EnableLogsFalse_StillCapturesStructuredLog()
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             _fixture.SentryOptions.EnableLogs = false;
+#pragma warning restore CS0618
             _fixture.SentryOptions.CaptureStructuredLogsForLogType[LogType.Error] = true;
             var sut = _fixture.GetSut();
             var message = TestContext.CurrentContext.Test.Name;
 
             sut.OnLogMessageReceived(message, string.Empty, LogType.Error);
+
+            var logger = (TestStructuredLogger)_fixture.Hub.Logger;
+            Assert.AreEqual(1, logger.CapturedLogs.Count);
+        }
+
+        [Test]
+        [TestCase(LogType.Log)]
+        [TestCase(LogType.Warning)]
+        [TestCase(LogType.Assert)]
+        [TestCase(LogType.Error)]
+        [TestCase(LogType.Exception)]
+        public void OnLogMessageReceived_DefaultOptions_DoesNotCaptureStructuredLog(LogType logType)
+        {
+            var sut = _fixture.GetSut();
+            var message = TestContext.CurrentContext.Test.Name;
+
+            sut.OnLogMessageReceived(message, string.Empty, logType);
 
             var logger = (TestStructuredLogger)_fixture.Hub.Logger;
             Assert.AreEqual(0, logger.CapturedLogs.Count);
@@ -372,7 +346,6 @@ namespace Sentry.Unity.Tests
         [TestCase(LogType.Assert, SentryLogLevel.Error, false)]
         public void OnLogMessageReceived_WithExperimentalFlag_CapturesStructuredLogWhenEnabled(LogType logType, SentryLogLevel expectedLevel, bool captureEnabled)
         {
-            _fixture.SentryOptions.EnableLogs = true;
             _fixture.SentryOptions.CaptureStructuredLogsForLogType[logType] = captureEnabled;
             var sut = _fixture.GetSut();
             var message = TestContext.CurrentContext.Test.Name;

@@ -110,13 +110,6 @@ public static class SentryUnityOptionsExtensions
     }
 
     /// <summary>
-    /// Disables the application-not-responding detection.
-    /// </summary>
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This method will be removed in a future version.")]
-    public static void DisableAnrIntegration(this SentryUnityOptions options) =>
-        options.RemoveIntegration<AnrIntegration>();
-
-    /// <summary>
     /// Disables the automatic filtering of Bad Gateway exception of type Exception.
     /// </summary>
     public static void DisableBadGatewayExceptionFilter(this SentryUnityOptions options) =>

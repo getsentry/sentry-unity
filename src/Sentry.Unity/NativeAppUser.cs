@@ -10,9 +10,9 @@ namespace Sentry.Unity;
 /// carry it, read on every event, and so do its logs, read at start and whenever the game resumes. A user the game
 /// sets itself takes precedence.
 /// </summary>
-internal sealed class NativeAppUser : ISentryEventProcessor, ISdkIntegration
+internal sealed class NativeAppUser : ISentryEventProcessor, ISdkIntegration, IDisposable
 {
-    // Set on events by the SDK with `SendDefaultPii`.
+    // Set on events by the SDK when it collects user info.
     private const string AutoIpAddress = "{{auto}}";
 
     private readonly SentryUnityOptions _options;
@@ -21,6 +21,8 @@ internal sealed class NativeAppUser : ISentryEventProcessor, ISdkIntegration
     // game set.
     private volatile SentryUser? _default;
     private volatile SentryUser? _applied;
+    private Action? _onResuming;
+    private SentryMonoBehaviour? _monoBehaviour;
 
     internal NativeAppUser(SentryUnityOptions options, Func<SentryUser?> getAppUser)
     {
@@ -31,6 +33,9 @@ internal sealed class NativeAppUser : ISentryEventProcessor, ISdkIntegration
     internal static void Use(SentryUnityOptions options, Func<SentryUser?> getAppUser)
     {
         var appUser = new NativeAppUser(options, getAppUser);
+        // The same options can initialize the SDK again: replace the earlier one
+        options.RemoveEventProcessor<NativeAppUser>();
+        options.RemoveIntegration<NativeAppUser>();
         options.AddEventProcessor(appUser);
         options.AddIntegration(appUser);
     }
@@ -38,13 +43,27 @@ internal sealed class NativeAppUser : ISentryEventProcessor, ISdkIntegration
     public void Register(IHub hub, SentryOptions options)
     {
         hub.ConfigureScope(Initialize);
-        SentryMonoBehaviour.Instance.ApplicationResuming += () =>
+        _onResuming = () =>
         {
             if (hub.IsEnabled)
             {
                 hub.ConfigureScope(Apply);
             }
         };
+        _monoBehaviour = SentryMonoBehaviour.Instance;
+        _monoBehaviour.ApplicationResuming += _onResuming;
+    }
+
+    public void Dispose()
+    {
+        // The subscribed instance, not Instance, which would create a new one on quit
+        if (_monoBehaviour is not null && _onResuming is not null)
+        {
+            _monoBehaviour.ApplicationResuming -= _onResuming;
+        }
+
+        _onResuming = null;
+        _monoBehaviour = null;
     }
 
     public SentryEvent Process(SentryEvent @event)

@@ -30,6 +30,12 @@ public class ScriptableSentryUnityOptionsTests
         public override void Configure(SentryUnityOptions options) => GotCalled = true;
     }
 
+    class UserInfoOffConfiguration : SentryOptionsConfiguration
+    {
+        public override void Configure(SentryUnityOptions options) =>
+            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
+    }
+
     [SetUp]
     public void Setup() => _fixture = new Fixture();
     private Fixture _fixture = null!;
@@ -45,16 +51,12 @@ public class ScriptableSentryUnityOptionsTests
             Dsn = "test",
             CaptureInEditor = false,
             TracesSampleRate = 1.0f,
-#pragma warning disable CS0618 // Type or member is obsolete
-            EnableLogDebouncing = true,
-#pragma warning restore CS0618
             AutoSessionTracking = false,
             AutoSessionTrackingInterval = TimeSpan.FromSeconds(1),
             AttachStacktrace = true,
             AttachScreenshot = true,
             MaxBreadcrumbs = 1,
             ReportAssembliesMode = ReportAssembliesMode.None,
-            SendDefaultPii = true,
             IsEnvironmentUser = true,
             MaxCacheItems = 1,
             CacheDirectoryPath = enableOfflineCaching ? _fixture.Application.PersistentDataPath : null,
@@ -67,14 +69,12 @@ public class ScriptableSentryUnityOptionsTests
             Debug = true,
             DiagnosticLevel = SentryLevel.Info,
         };
+        expectedOptions.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
 
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
         scriptableOptions.Enabled = expectedOptions.Enabled;
         scriptableOptions.Dsn = expectedOptions.Dsn;
         scriptableOptions.CaptureInEditor = expectedOptions.CaptureInEditor;
-#pragma warning disable CS0618 // Type or member is obsolete
-        scriptableOptions.EnableLogDebouncing = expectedOptions.EnableLogDebouncing;
-#pragma warning restore CS0618
         scriptableOptions.TracesSampleRate = (double)expectedOptions.TracesSampleRate;
         scriptableOptions.AutoSessionTracking = expectedOptions.AutoSessionTracking;
         scriptableOptions.AutoSessionTrackingInterval = (int)expectedOptions.AutoSessionTrackingInterval.TotalMilliseconds;
@@ -82,7 +82,7 @@ public class ScriptableSentryUnityOptionsTests
         scriptableOptions.AttachScreenshot = expectedOptions.AttachScreenshot;
         scriptableOptions.MaxBreadcrumbs = expectedOptions.MaxBreadcrumbs;
         scriptableOptions.ReportAssembliesMode = expectedOptions.ReportAssembliesMode;
-        scriptableOptions.SendDefaultPii = expectedOptions.SendDefaultPii;
+        scriptableOptions.CollectUserInfo = expectedOptions.CollectsUserInfo;
         scriptableOptions.IsEnvironmentUser = expectedOptions.IsEnvironmentUser;
         scriptableOptions.MaxCacheItems = expectedOptions.MaxCacheItems;
         scriptableOptions.EnableOfflineCaching = enableOfflineCaching;
@@ -115,6 +115,29 @@ public class ScriptableSentryUnityOptionsTests
 
         Assert.AreEqual(releaseOverridden, options.ReleaseOverridden);
         Assert.AreEqual(environmentOverridden, options.EnvironmentOverridden);
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_NewOptions_CaptureNoStructuredLogs()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.IsTrue(options.CaptureStructuredLogsForLogType.Values.All(capture => !capture));
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_OneStructuredLogToggle_CapturesOnlyThatType()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.StructuredLogOnDebugLogWarning = true;
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        CollectionAssert.AreEquivalent(
+            new[] { LogType.Warning },
+            options.CaptureStructuredLogsForLogType.Where(pair => pair.Value).Select(pair => pair.Key));
     }
 
     [Test]
@@ -171,6 +194,31 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ToSentryUnityOptions_CollectUserInfo_SetsUserInfo(bool collectUserInfo)
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.CollectUserInfo = collectUserInfo;
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.AreEqual(collectUserInfo, options.CollectsUserInfo);
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_CollectUserInfoWithOptionsConfiguration_ConfigurationOverridesUserInfo()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.CollectUserInfo = true;
+        scriptableOptions.OptionsConfiguration = ScriptableObject.CreateInstance<UserInfoOffConfiguration>();
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.IsFalse(options.CollectsUserInfo);
+    }
+
+    [Test]
     public void ToSentryUnityOptions_WebExceptionFilterAdded()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
@@ -204,29 +252,6 @@ public class ScriptableSentryUnityOptionsTests
         var exceptionFiltersPropertyInfo = typeof(SentryOptions).GetProperty("ExceptionFilters", BindingFlags.NonPublic | BindingFlags.Instance);
         var filters = exceptionFiltersPropertyInfo.GetValue(options) as List<IExceptionFilter>;
         Assert.True(filters.OfType<UnityBadGatewayExceptionFilter>().Any());
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_CSharpAnrWatchdog_IsNotRegisteredByDefault()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.That(options.Integrations.OfType<AnrIntegration>(), Is.Empty);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_CSharpAnrWatchdog_IsRegisteredWhenExplicitlyEnabled()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-#pragma warning disable CS0618 // Type or member is obsolete
-        scriptableOptions.AnrDetectionEnabled = true;
-#pragma warning restore CS0618
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(1, options.Integrations.OfType<AnrIntegration>().Count());
     }
 
     [Test]
@@ -291,9 +316,6 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(expected.Enabled, actual.Enabled);
         Assert.AreEqual(expected.Dsn, actual.Dsn);
         Assert.AreEqual(expected.CaptureInEditor, actual.CaptureInEditor);
-#pragma warning disable CS0618 // Type or member is obsolete
-        Assert.AreEqual(expected.EnableLogDebouncing, actual.EnableLogDebouncing);
-#pragma warning restore CS0618
         Assert.AreEqual(expected.TracesSampleRate, actual.TracesSampleRate);
         Assert.AreEqual(expected.AutoSessionTracking, actual.AutoSessionTracking);
         Assert.AreEqual(expected.AutoSessionTrackingInterval, actual.AutoSessionTrackingInterval);
@@ -301,7 +323,7 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(expected.AttachScreenshot, actual.AttachScreenshot);
         Assert.AreEqual(expected.MaxBreadcrumbs, actual.MaxBreadcrumbs);
         Assert.AreEqual(expected.ReportAssembliesMode, actual.ReportAssembliesMode);
-        Assert.AreEqual(expected.SendDefaultPii, actual.SendDefaultPii);
+        Assert.AreEqual(expected.CollectsUserInfo, actual.CollectsUserInfo);
         Assert.AreEqual(expected.IsEnvironmentUser, actual.IsEnvironmentUser);
         Assert.AreEqual(expected.MaxCacheItems, actual.MaxCacheItems);
         Assert.AreEqual(expected.InitCacheFlushTimeout, actual.InitCacheFlushTimeout);

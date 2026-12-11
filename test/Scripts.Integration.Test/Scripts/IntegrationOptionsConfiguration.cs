@@ -26,8 +26,6 @@ public class IntegrationOptionsConfiguration : SentryOptionsConfiguration
         options.DiagnosticLogger = Logger.Instance;
         options.TracesSampleRate = 1.0d;
 
-        options.EnableLogs = true;
-
         // No custom HTTP handler -- events go to real sentry.io
 
         // Filtering test output from breadcrumbs
@@ -39,11 +37,6 @@ public class IntegrationOptionsConfiguration : SentryOptionsConfiguration
             { LogType.Log, false },
             { LogType.Exception, true },
         };
-
-        // Disable ANR to avoid test interference
-#pragma warning disable CS0618 // Type or member is obsolete
-        options.DisableAnrIntegration();
-#pragma warning restore CS0618 // Type or member is obsolete
 
         // App Hang tracking
         options.EnableAppHangTracking = true;

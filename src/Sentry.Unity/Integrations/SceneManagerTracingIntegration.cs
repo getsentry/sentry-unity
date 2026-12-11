@@ -6,8 +6,10 @@ using UnityEngine.SceneManagement;
 
 namespace Sentry.Unity;
 
-internal class SceneManagerTracingIntegration : ISdkIntegration
+internal class SceneManagerTracingIntegration : ISdkIntegration, IDisposable
 {
+    private SceneManagerTracingAPI? _api;
+
     public void Register(IHub hub, SentryOptions sentryOptions)
     {
         // This should never happen, but if it does...
@@ -21,16 +23,28 @@ internal class SceneManagerTracingIntegration : ISdkIntegration
                 options.LogWarning("Registering '{0}' integration - overwriting the previous SceneManagerAPI.overrideAPI.", nameof(SceneManagerTracingIntegration));
             }
 
-            SceneManagerAPI.overrideAPI = new SceneManagerTracingAPI(options.DiagnosticLogger);
+            _api = new SceneManagerTracingAPI(options.DiagnosticLogger);
+            SceneManagerAPI.overrideAPI = _api;
         }
         else
         {
             options.LogDebug("Skipping registering '{0}'.  Either 'TracesSampleRate' set to '0' or 'AutoSceneLoadTraces' is set to 'false'", nameof(SceneManagerTracingIntegration));
         }
     }
+
+    public void Dispose()
+    {
+        // Something else may have replaced it since: leave that in place
+        if (_api is not null && ReferenceEquals(SceneManagerAPI.overrideAPI, _api))
+        {
+            SceneManagerAPI.overrideAPI = null;
+        }
+
+        _api = null;
+    }
 }
 
-public class SceneManagerTracingAPI : SceneManagerAPI
+internal class SceneManagerTracingAPI : SceneManagerAPI
 {
     public const string TransactionOperation = "scene.load";
     private const string SpanOperation = "scene.load";

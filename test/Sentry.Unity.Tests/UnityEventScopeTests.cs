@@ -122,10 +122,10 @@ public sealed class UnityEventProcessorThreadingTests
             Dsn = "https://b8fd848b31444e80aa102e96d2a6a648@o510466.ingest.sentry.io/5606182",
             Enabled = true,
             AttachStacktrace = true,
-            SendDefaultPii = true, // for Device.DeviceUniqueIdentifier
             Debug = true,
             DiagnosticLogger = _testLogger
         };
+        options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true); // for Device.DeviceUniqueIdentifier
 
         // In an actual build, the collection is automatically triggered before the SDK initializes
         MainThreadData.SentrySystemInfo = systemInfo;
@@ -173,7 +173,7 @@ public sealed class UnityEventProcessorThreadingTests
         Assert.AreEqual(systemInfo.RenderingThreadingMode!.Value, unityContext.RenderingThreadingMode);
         Assert.AreEqual(captureOnUiThread ? SceneManager.GetActiveScene().name : null, unityContext.ActiveSceneName);
 
-        Assert.IsNull(@event.ServerName);
+        Assert.IsNull(@event.ServerName, "The machine name is sent only with AttachServerName, even with user info on.");
     }
 }
 
@@ -245,7 +245,7 @@ public sealed class UnityEventProcessorTests
     };
 
     [Test]
-    public void DeviceUniqueIdentifierWithSendDefaultPii_IsNotNull()
+    public void DeviceUniqueIdentifierWithUserInfo_IsNotNull()
     {
         // arrange
         MainThreadData.SentrySystemInfo = new TestSentrySystemInfo
@@ -254,29 +254,33 @@ public sealed class UnityEventProcessorTests
         };
         MainThreadData.CollectData();
 
-        var sentryOptions = new SentryUnityOptions(application: _testApplication) { SendDefaultPii = true };
+        var sentryOptions = new SentryUnityOptions(application: _testApplication);
+        sentryOptions.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
         var sut = new UnityScopeUpdater(sentryOptions, _testApplication);
         var scope = new Scope(sentryOptions);
 
         // act
         sut.ConfigureScope(scope);
-
-        // act
 
         // assert
         Assert.IsNotNull(scope.Contexts.Device.DeviceUniqueIdentifier);
     }
 
     [Test]
-    [TestCase(true)]
-    [TestCase(false)]
-    public void DeviceName_SetOnlyWithSendDefaultPii(bool sendDefaultPii)
+    [TestCase(true, false)]
+    [TestCase(false, false)]
+    [TestCase(false, true)] // SendDefaultPii no longer turns it on
+    public void DeviceName_SetOnlyWithUserInfo(bool collectUserInfo, bool sendDefaultPii)
     {
         // arrange
         MainThreadData.SentrySystemInfo = new TestSentrySystemInfo { DeviceName = "Jane's iPhone" };
         MainThreadData.CollectData();
 
-        var sentryOptions = new SentryUnityOptions(application: _testApplication) { SendDefaultPii = sendDefaultPii };
+        var sentryOptions = new SentryUnityOptions(application: _testApplication);
+#pragma warning disable CS0618 // Checks that the obsolete option has no effect
+        sentryOptions.SendDefaultPii = sendDefaultPii;
+#pragma warning restore CS0618
+        sentryOptions.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = collectUserInfo);
         var sut = new UnityScopeUpdater(sentryOptions, _testApplication);
         var scope = new Scope(sentryOptions);
 
@@ -284,7 +288,7 @@ public sealed class UnityEventProcessorTests
         sut.ConfigureScope(scope);
 
         // assert
-        Assert.AreEqual(sendDefaultPii ? "Jane's iPhone" : null, scope.Contexts.Device.Name);
+        Assert.AreEqual(collectUserInfo ? "Jane's iPhone" : null, scope.Contexts.Device.Name);
     }
 
     [Test]
@@ -577,7 +581,7 @@ public sealed class UnityEventProcessorTests
         MainThreadData.SentrySystemInfo = systemInfo;
         MainThreadData.CollectData();
 
-        _sentryOptions.SendDefaultPii = true; // for Device.Name
+        _sentryOptions.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true); // for Device.Name
         var sut = new UnityScopeUpdater(_sentryOptions, _testApplication);
         var scope = new Scope(_sentryOptions);
 

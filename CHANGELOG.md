@@ -1,5 +1,61 @@
 # Changelog
 
+## Unreleased (v5)
+
+### Breaking Changes
+
+The .NET SDK update to 7.x removes or hides these APIs:
+
+- `Scope.Release` and `Scope.Distribution` are removed. Set `Release` and `Distribution` on the options instead. ([#5671](https://github.com/getsentry/sentry-dotnet/pull/5671))
+- `SentryOptions.ApplyDefaultTags` is removed. Tags in `DefaultTags` are still applied. ([#5671](https://github.com/getsentry/sentry-dotnet/pull/5671))
+- `SentryOptions.EnableMetrics` is removed. Drop metrics by returning `null` from `SetBeforeSendMetric`. ([#5690](https://github.com/getsentry/sentry-dotnet/pull/5690))
+- `SentryOptions.CrashedLastRun` is internal, and `ScopeObserver` and `EnableScopeSync` can only be set by subclasses of `SentryOptions`. The SDK sets them for its native integrations, and `SentrySdk.GetLastRunState()` tells whether the last run crashed. ([#5631](https://github.com/getsentry/sentry-dotnet/pull/5631), [#5930](https://github.com/getsentry/sentry-dotnet/pull/5930))
+- `SentryOptions.EnableLogs` is removed, and logs written through `SentrySdk.Logger` are always sent. Drop them by returning `null` from `options.SetBeforeSendLog`. ([#5642](https://github.com/getsentry/sentry-dotnet/pull/5642))
+- `SentrySdk.CaptureFeedback(message, email, name, addScreenshot)` is removed. The .NET SDK's `CaptureFeedback(message, contactEmail, name, ...)` takes `addScreenshot` as its last parameter: `CaptureFeedback(message, email, name, addScreenshot: true)`. The screenshot is added to the attachments of the `hint` passed in. ([#2969](https://github.com/getsentry/sentry-unity/pull/2969))
+
+Structured logs are chosen per log type, with no master switch:
+
+- `SentryUnityOptions.EnableLogs` is obsolete and has no effect, and so is `ScriptableSentryUnityOptions.EnableStructuredLogging`. Choose which `Debug.Log` types are sent as structured logs with `CaptureStructuredLogsForLogType`, or with the Structured Logs column of the "Debug.Log forwarding" matrix in the Logging tab. Code that set `options.EnableLogs = true` now sets `CaptureStructuredLogsForLogType` to `true` for the log types it wants. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- The Logging tab shows "Debug.Log forwarding" as one matrix: `Debug.Log`, `Debug.LogWarning`, `Debug.LogAssertion`, `Debug.LogError` and `Debug.LogException` as rows, and Breadcrumbs and Structured Logs as columns. It has no "Enable Structured Logging" switch. The Structured Logs column, and `CaptureStructuredLogsForLogType`, are off by default. Existing projects keep sending the structured logs they send: a project that had the switch off has all five Structured Logs toggles turned off when it loads, and a project that had it on keeps its toggles. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- `SentryUnityOptions.AddBreadcrumbsWithStructuredLogs` and `ScriptableSentryUnityOptions.AddBreadcrumbsWithStructuredLogs` are obsolete and have no effect, and the Logging tab has no "Attach logs as breadcrumbs in addition to sending them as structured logs" switch. `AddBreadcrumbsForLogType`, the Breadcrumbs column, alone decides which log types add breadcrumbs, whether or not they are sent as structured logs. A project that had the switch off has the Breadcrumbs cell of each log type it sends as a structured log turned off once when it loads, so those log types still add no breadcrumbs; the log types it doesn't send as structured logs now add breadcrumbs as their Breadcrumbs cell says. Code that sets `CaptureStructuredLogsForLogType` sets `AddBreadcrumbsForLogType` to `false` for the log types that shouldn't also add breadcrumbs. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- When the Unity SDK initializes the native SDKs at runtime, which is the default for `AndroidNativeInitializationType` and `IosNativeInitializationType` and how it starts the macOS SDK, they have logs enabled, so logs that native code sends go to Sentry. With build-time initialization on Android or iOS, logs stay off in the native SDK, and when the app starts the native SDK itself, its own options decide. This starts no automatic capture of native log output. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+
+Options that were marked obsolete are removed. An options asset saved with them keeps working: the Sentry options carry over when it loads, and the Editor saves the asset once and logs one warning that says what changed:
+
+- Log debouncing is removed: `EnableLogDebouncing`, `DebounceTimeLog`, `DebounceTimeWarning` and `DebounceTimeError` on `SentryUnityOptions` and `ScriptableSentryUnityOptions`, the debouncer classes, and the "Deprecated Settings" block of the Logging tab. Use Error Event Throttling (`EnableErrorEventThrottling` and `ThrottleDedupeWindow`) instead. An asset that had debouncing on gets Error Event Throttling turned on, with the debounce time for errors as its dedupe window, unless throttling was already on and keeps its own window. Throttling applies to repeated error events only: warnings and logs are no longer debounced. ([#2479](https://github.com/getsentry/sentry-unity/pull/2479), [#2970](https://github.com/getsentry/sentry-unity/pull/2970))
+- The C# ANR watchdog is removed: `ScriptableSentryUnityOptions.AnrDetectionEnabled` and `AnrTimeout`, `SentryUnityOptions.AnrTimeout`, `DisableAnrIntegration()`, `ApplicationNotRespondingException`, and the "C# Watchdog" settings of the Advanced tab. Use `EnableAppHangTracking` and `AppHangTimeout` instead. An asset that had the watchdog on gets App Hang Tracking turned on, with the watchdog's timeout, unless App Hang Tracking was already on and keeps its own timeout. ([#2784](https://github.com/getsentry/sentry-unity/pull/2784), [#2787](https://github.com/getsentry/sentry-unity/pull/2787), [#2970](https://github.com/getsentry/sentry-unity/pull/2970))
+- `Experimental.EnableNativeAppHangTracking` is removed. Use `EnableAppHangTracking` instead. An asset that had it on gets App Hang Tracking turned on, which also covers iOS and macOS, where the experimental switch had no effect. ([#2970](https://github.com/getsentry/sentry-unity/pull/2970))
+- `ScriptableSentryUnityOptions.EnableMetrics` is removed. Metrics are always on: turn off the individual `Auto*Metrics` options, or filter metrics with `SetBeforeSendMetric`. ([#2828](https://github.com/getsentry/sentry-unity/pull/2828), [#2970](https://github.com/getsentry/sentry-unity/pull/2970))
+
+Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
+
+What the SDK collects about the player is set through data collection, not `SendDefaultPii` ([#2977](https://github.com/getsentry/sentry-unity/pull/2977)):
+
+- `SendDefaultPii` has no effect, and a player build warns in the Editor when the options, with the options configuration script applied, set it. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+- User info covers the device's name and ID, the environment user name (with `IsEnvironmentUser`), the user's IP address and credentials in URLs, in C# events and in the native SDKs on Android, iOS and macOS. With it off, URL credentials in breadcrumbs and spans are replaced with `[Filtered]`.
+- `ScriptableSentryUnityOptions.SendDefaultPii` is renamed to `CollectUserInfo`, and the Enrichment tab's "Send default PII" toggle to "Collect user info". An options asset saved with the toggle on loads with "Collect user info" on. A `SentryOptionsConfiguration` script runs after the toggle is applied and can change it.
+- Events for failed HTTP requests and GraphQL errors carry no cookies, request or response headers, bodies or GraphQL documents and variables, whether or not user info is on. Turn each on with `ConfigureDataCollection`, for example `dataCollection.Cookies = KeyValueCollectionBehavior.DenyList()` or `dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList()`. Query strings are sent with sensitive parameters filtered, as before, and URL fragments are now sent filtered the same way.
+
+### Behavioral Changes
+
+- Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+- A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+
+### Features
+
+- A platform can leave Sentry out of its players: add `SENTRY_UNITY_DISABLE` to its Scripting Define Symbols, and its player builds carry none of the SDK's assemblies or native SDKs. On a minimal macOS IL2CPP project the app is 90.4 MiB with Sentry and 46.2 MiB with the define, the same as without the package. While a platform with the define is the active build target, the Editor leaves out the SDK's editor code too: the Sentry window, the options inspector, the build-time setup and the symbol upload. Scripts that call `SentrySdk` or derive from `SentryOptionsConfiguration` need `#if !SENTRY_UNITY_DISABLE` around them; the configuration scripts the SDK generates have it. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
+
+### Fixes
+
+- Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- A second `SentrySdk.Init` while the SDK runs closes it and initializes it again with the new options and a cleared scope, and the native SDK Unity started at runtime restarts with it. A native SDK that the build or the app started keeps running as it is, with what the earlier initialization synced to its scope. With "Enable Sentry" checked in the Sentry options, a later `SentrySdk.Init` call from code replaces those options. ([#2972](https://github.com/getsentry/sentry-unity/pull/2972))
+
+### Dependencies
+
+- Bump .NET SDK from v6.12.1 to v7.1.0-43-g2575c3ad ([#2967](https://github.com/getsentry/sentry-unity/pull/2967), [#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+  - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2575c3ad)
+
 ## Unreleased
 
 ### Features

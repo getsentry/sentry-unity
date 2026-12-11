@@ -3,14 +3,14 @@ using UnityEngine;
 
 namespace Sentry.Unity;
 
-public interface ISentryUnityInfo
+internal interface ISentryUnityInfo
 {
     public bool IL2CPP { get; }
     public Il2CppMethods? Il2CppMethods { get; }
     public bool TryGetFrameThreadTimings(out double gameThreadTime, out double renderThreadTime);
 }
 
-public class Il2CppMethods
+internal class Il2CppMethods
 {
     public Il2CppMethods(
         Il2CppGcHandleGetTarget il2CppGcHandleGetTarget,
@@ -27,11 +27,11 @@ public class Il2CppMethods
     public Il2CppFree Il2CppFree { get; }
 }
 
-public delegate IntPtr Il2CppGcHandleGetTarget(IntPtr gchandle);
-public delegate void Il2CppNativeStackTrace(
+internal delegate IntPtr Il2CppGcHandleGetTarget(IntPtr gchandle);
+internal delegate void Il2CppNativeStackTrace(
     IntPtr exc,
     out IntPtr addresses,
     out int numFrames,
     out string? imageUUID,
     out string? imageName);
-public delegate void Il2CppFree(IntPtr ptr);
+internal delegate void Il2CppFree(IntPtr ptr);

@@ -58,31 +58,6 @@ public sealed class SentryUnityOptions : SentryOptions
     /// </remarks>
     public IThrottler? Throttler { get; set; }
 
-    /// <summary>
-    /// Whether the SDK debounces log messages of the same type.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public bool EnableLogDebouncing { get; set; } = false;
-
-    /// <summary>
-    /// The time that has to pass between events of LogType.Log before the SDK sends it again.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public TimeSpan DebounceTimeLog { get; set; } = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// The time that has to pass between events of LogType.Warning before the SDK sends it again.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public TimeSpan DebounceTimeWarning { get; set; } = TimeSpan.FromSeconds(1);
-
-    /// <summary>
-    /// The time that has to pass between events of LogType.Error, LogType.Exception and LogType.Assert
-    /// before the SDK sends it again.
-    /// </summary>
-    [Obsolete("Use Throttler instead. This property will be removed in a future version.")]
-    public TimeSpan DebounceTimeError { get; set; } = TimeSpan.FromSeconds(1);
-
     private CompressionLevelWithAuto _requestBodyCompressionLevel = CompressionLevelWithAuto.Auto;
 
     /// <summary>
@@ -191,15 +166,28 @@ public sealed class SentryUnityOptions : SentryOptions
     public int ScreenshotCompression { get; set; } = 75;
 
     /// <summary>
-    /// Controls whether structured logs should be captured for each Unity log type.
+    /// Has no effect. Choose which of Unity's <c>Debug.Log</c> calls are sent as structured logs with
+    /// <see cref="CaptureStructuredLogsForLogType"/>.
     /// </summary>
+    [Obsolete("Has no effect: choose which Debug.Log types are sent as structured logs with CaptureStructuredLogsForLogType. This property will be removed in a future version.")]
+    public bool EnableLogs { get; set; }
+
+    /// <summary>
+    /// Which Unity log types the SDK captures as structured logs. Every log type is off by default.
+    /// </summary>
+    /// <remarks>
+    /// Whether a log type also adds breadcrumbs is up to <see cref="AddBreadcrumbsForLogType"/>, whether or not it is
+    /// sent as a structured log.
+    /// </remarks>
+    /// <seealso href="https://develop.sentry.dev/sdk/telemetry/logs/"/>
     public Dictionary<LogType, bool> CaptureStructuredLogsForLogType { get; set; }
 
     /// <summary>
-    /// When set to true, breadcrumbs will be added on top of structured logging.
-    /// Defaults to false.
+    /// Has no effect. <see cref="AddBreadcrumbsForLogType"/> decides on its own which log types add breadcrumbs,
+    /// whether or not they are sent as structured logs.
     /// </summary>
-    public bool AddBreadcrumbsWithStructuredLogs { get; set; } = false;
+    [Obsolete("Has no effect: AddBreadcrumbsForLogType decides on its own which log types add breadcrumbs, whether or not they are sent as structured logs. This property will be removed in a future version.")]
+    public bool AddBreadcrumbsWithStructuredLogs { get; set; }
 
     /// <summary>
     /// Whether the SDK automatically captures events for 'Debug.LogError'.
@@ -207,15 +195,10 @@ public sealed class SentryUnityOptions : SentryOptions
     public bool CaptureLogErrorEvents { get; set; } = true;
 
     /// <summary>
-    /// Whether the SDK should automatically add breadcrumbs per LogType
+    /// Whether the SDK should automatically add breadcrumbs per LogType, whether or not that log type is also sent as a
+    /// structured log. Breadcrumbs for <c>LogType.Exception</c> are added by the .NET SDK when it captures the exception.
     /// </summary>
     public Dictionary<LogType, bool> AddBreadcrumbsForLogType { get; set; }
-
-    /// <summary>
-    /// The duration in [ms] for how long the game has to be unresponsive before an ANR event is reported.
-    /// </summary>
-    [Obsolete("The C# ANR watchdog is deprecated. Use EnableAppHangTracking instead. This property will be removed in a future version.")]
-    public TimeSpan AnrTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// Whether the SDK should automatically filter `Bad Gateway Exceptions` caused by Unity.
@@ -247,17 +230,6 @@ public sealed class SentryUnityOptions : SentryOptions
     /// reports an app hang.
     /// </summary>
     public TimeSpan AppHangTimeout { get; set; } = TimeSpan.FromSeconds(5);
-
-    // TODO: Remove with the next mayor. This is so we still support the experimental option
-    internal bool NativeAppHangTrackingEnabled
-    {
-        get
-        {
-#pragma warning disable CS0618 // Type or member is obsolete
-            return EnableAppHangTracking || Experimental.EnableNativeAppHangTracking;
-#pragma warning restore CS0618 // Type or member is obsolete
-        }
-    }
 
     /// <summary>
     /// Whether the SDK should initialize the native SDK before the game starts. This bakes the options at build-time into
@@ -296,12 +268,10 @@ public sealed class SentryUnityOptions : SentryOptions
     /// Enables ANR detection on Android through the native (sentry-java) SDK.
     /// On API ≥ 30 this uses Android's <c>ApplicationExitInfo</c> to report ANRs detected by the OS
     /// in prior runs (ANR v2). On API &lt; 30, sentry-java falls back to its in-process watchdog.
-    /// The Unity SDK's C# ANR watchdog continues to run on all API levels.
     /// </summary>
     /// <remarks>
-    /// The Java and C# watchdogs observe different threads and are complementary: the Java watchdog
-    /// monitors the Android UI (Looper) main thread, while the C# watchdog monitors the Unity engine
-    /// main thread (the player loop). A hang that blocks both threads can produce one event from each.
+    /// sentry-java monitors the Android UI (Looper) main thread. Hangs of the Unity engine main thread (the player
+    /// loop) are reported by <see cref="EnableAppHangTracking"/>.
     /// </remarks>
     public bool AndroidNativeAnrEnabled { get; set; } = true;
 
@@ -415,6 +385,10 @@ public sealed class SentryUnityOptions : SentryOptions
     internal bool AttachNativeCrashScreenshot =>
         AttachScreenshot && BeforeCaptureScreenshotInternal is null && BeforeSendScreenshotInternal is null;
 
+    // Whether the SDK collects information that identifies the player: the device's name and ID, the environment user
+    // name, and the native SDKs' user data. Set with `ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+    internal bool CollectsUserInfo => DataCollectionResolver.UserInfo;
+
     /// <summary>
     /// Configures a callback function to be invoked before capturing and attaching a screenshot to an event.
     /// </summary>
@@ -495,9 +469,6 @@ public sealed class SentryUnityOptions : SentryOptions
         }
     }
 
-    // Whether components & integrations can use multi-threading.
-    internal bool MultiThreading = true;
-
     /// <summary>
     /// Used to synchronize context from .NET to the native SDK
     /// </summary>
@@ -539,9 +510,9 @@ public sealed class SentryUnityOptions : SentryOptions
     internal Func<(string? Type, string? EffectiveType)>? NativeConnection { get; set; } = null;
 
     /// <summary>
-    /// Used to close down the native SDK
+    /// Used to close down the native SDK. The argument is <c>true</c> when the SDK closes to initialize again.
     /// </summary>
-    internal Action? NativeSupportCloseCallback { get; set; } = null;
+    internal Action<bool>? NativeSupportCloseCallback { get; set; } = null;
 
     internal Func<bool>? NetworkAvailabilityProbe { get; set; } = null;
 
@@ -625,6 +596,22 @@ public sealed class SentryUnityOptions : SentryOptions
 
         IsGlobalModeEnabled = true;
 
+        // On a player's device the machine name is the device's name: send it only when asked to.
+        AttachServerName = false;
+
+        // Nothing that identifies the player by default. Query strings keep the .NET SDK's default: collected, with
+        // sensitive keys filtered out.
+        ConfigureDataCollection(dataCollection =>
+        {
+            dataCollection.UserInfo = false;
+            dataCollection.Cookies = KeyValueCollectionBehavior.Off;
+            dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.Off;
+            dataCollection.HttpHeaders.Response = KeyValueCollectionBehavior.Off;
+            dataCollection.HttpBodies = HttpBodyTypes.None;
+            dataCollection.GraphQL.Document = false;
+            dataCollection.GraphQL.Variables = false;
+        });
+
         AutoSessionTracking = true;
         RequestBodyCompressionLevel = CompressionLevelWithAuto.NoCompression;
         InitCacheFlushTimeout = System.TimeSpan.Zero;
@@ -674,10 +661,10 @@ public sealed class SentryUnityOptions : SentryOptions
         CaptureStructuredLogsForLogType = new Dictionary<LogType, bool>
         {
             { LogType.Log, false },
-            { LogType.Warning, true },
-            { LogType.Assert, true },
-            { LogType.Error, true },
-            { LogType.Exception, true }
+            { LogType.Warning, false },
+            { LogType.Assert, false },
+            { LogType.Error, false },
+            { LogType.Exception, false }
         };
 
         AddBreadcrumbsForLogType = new Dictionary<LogType, bool>

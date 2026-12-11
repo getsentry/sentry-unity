@@ -41,7 +41,7 @@ public class ScriptableSentryUnityOptionsEditor : UnityEditor.Editor
         EditorGUILayout.Toggle("Attach Hierarchy", options.AttachViewHierarchy);
         EditorGUILayout.IntField("Max Breadcrumbs", options.MaxBreadcrumbs);
         EditorGUILayout.EnumPopup("Report Assemblies Mode", options.ReportAssembliesMode);
-        EditorGUILayout.Toggle("Send Default Pii", options.SendDefaultPii);
+        EditorGUILayout.Toggle("Collect User Info", options.CollectUserInfo);
         EditorGUILayout.Toggle("Auto Set UserName", options.IsEnvironmentUser);
 
         EditorGUILayout.Space();
@@ -67,12 +67,6 @@ public class ScriptableSentryUnityOptionsEditor : UnityEditor.Editor
         EditorGUILayout.Space();
         EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
         EditorGUILayout.Space();
-
-        EditorGUILayout.LabelField("C# Watchdog (Deprecated)", EditorStyles.boldLabel);
-#pragma warning disable CS0618 // Type or member is obsolete
-        EditorGUILayout.Toggle("Enable", options.AnrDetectionEnabled);
-        EditorGUILayout.IntField("Watchdog Timeout [ms]", options.AnrTimeout);
-#pragma warning restore CS0618 // Type or member is obsolete
 
         EditorGUILayout.LabelField("App Hang Tracking (Experimental)", EditorStyles.boldLabel);
         EditorGUILayout.Toggle("Enable", options.EnableAppHangTracking);

@@ -92,10 +92,6 @@ public sealed class SentryUnityOptionsTests
     public void Ctor_IsGlobalModeEnabled_IsTrue() => Assert.IsTrue(_fixture.GetSut().IsGlobalModeEnabled);
 
     [Test]
-    public void Ctor_CSharpAnrWatchdog_IsNotRegistered() =>
-        Assert.That(_fixture.GetSut().Integrations.OfType<AnrIntegration>(), Is.Empty);
-
-    [Test]
     public void Ctor_RegistersAnIntegrationForEachAutoMetricsMonitor()
     {
         var integrations = _fixture.GetSut().Integrations;
@@ -277,16 +273,5 @@ public sealed class SentryUnityOptionsTests
         var options = new SentryUnityOptions();
         options.EnableAppHangTracking = true;
         Assert.IsTrue(options.EnableAppHangTracking);
-    }
-
-    [Test]
-    public void Options_LegacyNativeAppHangTracking_EnablesNativeAppHangTracking()
-    {
-        var options = new SentryUnityOptions();
-#pragma warning disable CS0618 // Type or member is obsolete
-        options.Experimental.EnableNativeAppHangTracking = true;
-#pragma warning restore CS0618 // Type or member is obsolete
-
-        Assert.IsTrue(options.NativeAppHangTrackingEnabled);
     }
 }

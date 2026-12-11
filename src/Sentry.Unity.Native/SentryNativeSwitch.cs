@@ -10,7 +10,7 @@ namespace Sentry.Unity.Native;
 /// <summary>
 /// Configure Sentry for Nintendo Switch
 /// </summary>
-public static class SentryNativeSwitch
+internal static class SentryNativeSwitch
 {
     // P/Invoke to sentry_switch_utils.cpp
     [DllImport("__Internal", CallingConvention = CallingConvention.Cdecl)]
@@ -128,7 +128,8 @@ public static class SentryNativeSwitch
             return;
         }
 
-        ApplicationAdapter.Instance.Quitting += () =>
+        // Closes with the Unity SDK: on quit, on SentrySdk.Close, and before a later Init starts it again.
+        options.NativeSupportCloseCallback += _ =>
         {
             Logger?.LogDebug("Closing the sentry-switch SDK.");
             SentryNativeBridge.Close();

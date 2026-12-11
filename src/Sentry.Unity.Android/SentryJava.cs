@@ -206,7 +206,7 @@ internal class SentryJava : ISentryJava
 
                 androidOptions.Call("setMaxBreadcrumbs", options.MaxBreadcrumbs);
                 androidOptions.Call("setMaxCacheItems", options.MaxCacheItems);
-                androidOptions.Call("setSendDefaultPii", options.SendDefaultPii);
+                androidOptions.Call("setSendDefaultPii", options.CollectsUserInfo);
                 androidOptions.Call("setEnableNdk", options.NdkIntegrationEnabled);
                 androidOptions.Call("setEnableScopeSync", options.NdkScopeSyncEnabled);
                 androidOptions.Call("setNativeSdkName", "sentry.native.android.unity");
@@ -215,7 +215,7 @@ internal class SentryJava : ISentryJava
                 androidOptions.Call("setEnableScopePersistence", options.AndroidNativeAnrEnabled);
                 androidOptions.Call("setReportHistoricalAnrs", options.AndroidReportHistoricalAnrs);
                 androidOptions.Call("setAttachAnrThreadDump", options.AndroidAttachAnrThreadDump);
-                androidOptions.Call("setEnableNdkAppHangTracking", options.NativeAppHangTrackingEnabled);
+                androidOptions.Call("setEnableNdkAppHangTracking", options.EnableAppHangTracking);
                 androidOptions.Call("setNdkAppHangTimeoutIntervalMillis", (long)Math.Max(0, options.AppHangTimeout.TotalMilliseconds));
 
                 androidOptions.Call("setTombstoneEnabled", options.AndroidTombstoneEnabled);
@@ -253,9 +253,10 @@ internal class SentryJava : ISentryJava
                     }
                 }
 
+                // Logs are always on, so logs that native code sends go out. This starts no automatic log capture.
                 using (var logsOptions = androidOptions.Call<AndroidJavaObject>("getLogs"))
                 {
-                    logsOptions.Call("setEnabled", options.EnableLogs);
+                    logsOptions.Call("setEnabled", true);
                 }
 
                 // Options that are not to be set by the user
