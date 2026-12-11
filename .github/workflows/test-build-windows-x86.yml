@@ -19,6 +19,7 @@ defaults:
 
 jobs:
   build:
+    timeout-minutes: 120
     name: Windows x86 ${{ inputs.unity-version }}
     runs-on: windows-latest
     env:
@@ -55,6 +56,7 @@ jobs:
         uses: ./.github/actions/wait-for-artifact
         with:
           name: package-release
+          producer: Build Unity SDK
 
       - name: Extract UPM package
         run: ./test/Scripts.Integration.Test/extract-package.ps1
@@ -67,14 +69,10 @@ jobs:
         with:
           name: dependency-conflict-package
           path: dependency-conflict-package
+          producer: Build Unity SDK
 
       - name: Add DependencyConflict to the project
         run: ./test/Scripts.Integration.Test/add-dependency-conflict.ps1 -PackagePath "dependency-conflict-package"
-
-      - name: Configure Sentry
-        run: ./test/Scripts.Integration.Test/configure-sentry.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows
-        env:
-          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
       # Native backend only. The point of this job is that a 32-bit player loads a 32-bit
       # sentry-native at all; covering both backends here would double Unity licence usage
@@ -90,9 +88,12 @@ jobs:
         run: ./test/Scripts.Integration.Test/build-project.ps1 -UnityPath "$env:UNITY_PATH" -Platform Windows-x86 -UnityVersion "$env:UNITY_VERSION"
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_DSN: ${{ secrets.SENTRY_TEST_DSN }}
 
       - name: Assert symbols and sources were uploaded
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath unity.log
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # We create tar explicitly because upload-artifact is slow for many files.
       - name: Create archive
@@ -122,7 +123,7 @@ jobs:
           key: ${{ steps.cache-library.outputs.cache-primary-key }}
 
       - name: Upload IntegrationTest project on failure
-        if: ${{ failure() }}
+        if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: failed-project-desktop-windows-x86-${{ env.UNITY_VERSION }}

@@ -10,6 +10,8 @@
 #   SENTRY_TEST_APP: path to the test app (APK, executable, .app bundle, WebGL build directory,
 #                    or Xbox packaged build directory containing a .xvc)
 #   SENTRY_TEST_SCRIPTING_BACKEND: set to "mono" for a Mono player; empty means IL2CPP
+#   SENTRY_TEST_INIT_TYPE: set to "buildtime" for a build that initializes the native SDK from options
+#                          written at build time; empty means runtime initialization
 #
 # Platform-specific environment variables:
 #   iOS:     SENTRY_IOS_VERSION - iOS simulator version (e.g. "18.5" or "latest")
@@ -218,6 +220,39 @@ BeforeAll {
         }
     }
 
+    # A launch that hangs before the Unity engine starts logs no Unity line, and app-runner force-stops it
+    # after the run timeout. Relaunch once per run. After a second such launch, stop launching: each one
+    # costs the full run timeout and the job would time out instead of reporting the failure.
+    function Invoke-App {
+        param([string]$Action)
+
+        if ($script:AndroidUninitialisedLaunches -ge 2) {
+            throw "Not launching ${Action}: the Android app already failed to initialise twice."
+        }
+
+        $runResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments (Get-AppArguments -Action $Action)
+
+        if ($script:Platform -eq "Android" -and -not (Test-AndroidAppInitialised $runResult)) {
+            $script:AndroidUninitialisedLaunches++
+            Write-Host "::group::App output ($Action, never initialised)"
+            $runResult.Output | ForEach-Object { Write-Host $_ }
+            Write-Host "::endgroup::"
+
+            if ($script:AndroidUninitialisedLaunches -eq 1) {
+                Write-Host "::warning::Android app never initialised on ${Action}, relaunching (1/1)"
+                return Invoke-App -Action $Action
+            }
+        }
+
+        return $runResult
+    }
+
+    function Test-AndroidAppInitialised {
+        param($RunResult)
+
+        return [bool]($RunResult.Output | Where-Object { $_ -match 'EVENT_CAPTURED:|\s[VDIWEF] Unity\s*:' })
+    }
+
     # Run integration test action
     function Invoke-TestAction {
         param (
@@ -231,8 +266,7 @@ BeforeAll {
             return Invoke-WebGLTestAction -Action $Action
         }
 
-        $appArgs = Get-AppArguments -Action $Action
-        $runResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments $appArgs
+        $runResult = Invoke-App -Action $Action
 
         # On Xbox, console output is not available in non-development builds.
         # Retrieve the log file the app writes directly to disk.
@@ -247,8 +281,7 @@ BeforeAll {
         if ($Action -eq "crash-capture") {
             Write-Host "Running crash-send to ensure crash report is sent..."
 
-            $sendArgs = Get-AppArguments -Action "crash-send"
-            $sendResult = Invoke-DeviceApp -ExecutablePath $script:ExecutablePath -Arguments $sendArgs
+            $sendResult = Invoke-App -Action "crash-send"
 
             if ($script:Platform -eq "Xbox") {
                 $sendResult = Get-XboxLogOutput -RunResult $sendResult -Action "crash-send"
@@ -266,13 +299,58 @@ BeforeAll {
             $runResult | Add-Member -NotePropertyName "CrashSendOutput" -NotePropertyValue $sendResult.Output
         }
 
+        # A shutdown flush that times out leaves the event in the offline cache until the next launch.
+        # Relaunch once per job; a second timeout points at the SDK rather than a slow first request.
+        if ($Action -ne "crash-capture" -and ($runResult.Output -match "Timeout when trying to flush queue")) {
+            if ($script:FlushTimeoutRelaunched) {
+                Write-Host "::warning::$Action quit before the SDK flushed its queue again (signature: shutdown-flush-timeout). Not relaunching a second time, its event may stay in the offline cache."
+            }
+            else {
+                $script:FlushTimeoutRelaunched = $true
+                Write-Host "::warning::$Action quit before the SDK flushed its queue (signature: shutdown-flush-timeout). Relaunching with crash-send to send the cached envelopes."
+
+                # crash-send starts the SDK, which sends the cached envelopes, and flushes before quitting.
+                # This launch doesn't count against the Android relaunch-once limit of the test's own launches.
+                $uninitialisedLaunches = $script:AndroidUninitialisedLaunches
+                try {
+                    $resendResult = Invoke-App -Action "crash-send"
+                }
+                finally {
+                    $script:AndroidUninitialisedLaunches = $uninitialisedLaunches
+                }
+                if ($script:Platform -eq "Xbox") {
+                    $resendResult = Get-XboxLogOutput -RunResult $resendResult -Action "crash-send"
+                }
+
+                $resendResult | ConvertTo-Json -Depth 5 | Out-File -FilePath (Get-OutputFilePath "crash-send-after-$Action-result.json")
+                Write-Host "::group::App output (crash-send after $Action)"
+                $resendResult.Output | ForEach-Object { Write-Host $_ }
+                Write-Host "::endgroup::"
+            }
+        }
+
         # Print app output so it's visible in CI logs
         Write-Host "::group::App output ($Action)"
         $runResult.Output | ForEach-Object { Write-Host $_ }
         Write-Host "::endgroup::"
 
+        # sentry-cocoa sends the crash report on crash-send and deletes the envelope if sentry.io answers with a 5xx. Rerun once per job.
+        $ingest5xx = $Action -eq "crash-capture" -and [bool]($sendResult.Output -match "Received response status code: 5\d\d")
+        if ($ingest5xx -and $script:Ingest5xxRetried) {
+            Write-Host "::warning::sentry.io answered the crash report with a 5xx again (signature: ingest-5xx). Not running $Action a third time."
+        }
+        elseif ($ingest5xx) {
+            $script:Ingest5xxRetried = $true
+            Write-Host "::warning::sentry.io answered the crash report with a 5xx and the SDK dropped it (signature: ingest-5xx). Running $Action again."
+            return Invoke-TestAction -Action $Action
+        }
+
         return $runResult
     }
+
+    $script:Ingest5xxRetried = $false
+    $script:FlushTimeoutRelaunched = $false
+    $script:AndroidUninitialisedLaunches = 0
 
     $script:Platform = $env:SENTRY_TEST_PLATFORM
     if ([string]::IsNullOrEmpty($script:Platform)) {
@@ -527,8 +605,11 @@ if ($env:SENTRY_TEST_PLATFORM -ne "WebGL") {
 # is active for the desktop sentry-native configurations and Android with NDK integration. The exception
 # is macOS with the Cocoa backend: there the SDK uses sentry-cocoa, which has its own app-hang path
 # and never starts the in-proc heartbeat, so skip that one configuration.
+# The app turns app hang tracking on only for this test. Build-time initialization writes the options
+# in the Editor, where no test runs, so those builds have it off and skip this test.
 $isCocoaBackend = $env:SENTRY_TEST_BACKEND -eq "cocoa"
-if ($env:SENTRY_TEST_PLATFORM -in "Desktop", "Android" -and -not $isCocoaBackend) {
+$isBuildTimeInit = $env:SENTRY_TEST_INIT_TYPE -eq "buildtime"
+if ($env:SENTRY_TEST_PLATFORM -in "Desktop", "Android" -and -not $isCocoaBackend -and -not $isBuildTimeInit) {
     Describe "Unity $($env:SENTRY_TEST_PLATFORM) App Hang Tests" {
 
         Context "App Hang Capture" {
