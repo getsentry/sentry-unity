@@ -29,7 +29,7 @@ if ($Platform -eq "Switch")
 # The first build after Sentry was added configures its options: they're saved as assets, which later builds keep
 $optionsAssets = @("$(GetNewProjectAssetsPath)/Plugins/Sentry/SentryCliOptions.asset", "$(GetNewProjectAssetsPath)/Resources/Sentry/SentryOptions.asset")
 $manifest = Get-Content "$(GetNewProjectPath)/Packages/manifest.json" -Raw | ConvertFrom-Json
-$hasSentry = $null -ne $manifest.dependencies.'io.sentry.unity'
+$hasSentry = $manifest.dependencies.PSObject.Properties.Name -contains "io.sentry.unity"
 $configureSentry = $hasSentry -and ($optionsAssets | Where-Object { !(Test-Path $_) })
 
 if ($configureSentry)
