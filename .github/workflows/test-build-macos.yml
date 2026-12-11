@@ -98,6 +98,8 @@ jobs:
 
       - name: Assert symbols and sources were uploaded (Cocoa backend)
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath unity.log
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - name: Assert the app is signed and ships only the Cocoa backend
         shell: bash
@@ -148,6 +150,8 @@ jobs:
 
       - name: Assert symbols and sources were uploaded (Native backend)
         run: ./test/Scripts.Integration.Test/assert-symbol-upload.ps1 -LogPath unity.log
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       # Built over the Cocoa app, so this also checks that the Cocoa backend's files are gone.
       - name: Assert the app is signed and ships only the Native backend
