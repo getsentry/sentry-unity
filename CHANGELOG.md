@@ -12,9 +12,9 @@
 
 ### Dependencies
 
-- Bump Native SDK from v0.17.6 to v0.17.7 ([#2960](https://github.com/getsentry/sentry-unity/pull/2960))
-  - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0177)
-  - [diff](https://github.com/getsentry/sentry-native/compare/0.17.6...0.17.7)
+- Bump Native SDK from v0.17.6 to v0.17.8 ([#2960](https://github.com/getsentry/sentry-unity/pull/2960), [#2980](https://github.com/getsentry/sentry-unity/pull/2980))
+  - [changelog](https://github.com/getsentry/sentry-native/blob/master/CHANGELOG.md#0178)
+  - [diff](https://github.com/getsentry/sentry-native/compare/0.17.6...0.17.8)
 - Bump Java SDK from v8.64.0 to v8.67.0 ([#2946](https://github.com/getsentry/sentry-unity/pull/2946), [#2955](https://github.com/getsentry/sentry-unity/pull/2955), [#2966](https://github.com/getsentry/sentry-unity/pull/2966), [#2968](https://github.com/getsentry/sentry-unity/pull/2968))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8670)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.64.0...8.67.0)
