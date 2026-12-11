@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using Sentry.Extensibility;
+using Sentry.Unity.Integrations;
 using Sentry.Unity.NativeUtils;
 
 namespace Sentry.Unity;
@@ -51,6 +52,10 @@ public static partial class SentrySdk
         {
             return;
         }
+
+        // Both the options asset and options built in code come through here, before the native SDK reads the
+        // timeout in its configuration.
+        options.ApplyNativeBackendShutdownTimeout(ApplicationAdapter.Instance.Platform);
 
         try
         {

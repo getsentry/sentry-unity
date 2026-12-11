@@ -90,7 +90,7 @@ public class BuildPostProcessTests
         BuildTarget target, WindowsBackend backend, string expectedBackendDir, string expectedArchDir)
     {
         var options = new SentryUnityOptions();
-        options.Experimental.WindowsBackend = backend;
+        options.WindowsBackend = backend;
 
         var actual = BuildPostProcess.GetWindowsBackendDir(target, options);
 
@@ -106,11 +106,26 @@ public class BuildPostProcessTests
         LinuxBackend backend, string expectedBackendDir, string arch)
     {
         var options = new SentryUnityOptions();
-        options.Experimental.LinuxBackend = backend;
+        options.LinuxBackend = backend;
 
         var actual = BuildPostProcess.GetLinuxBackendDir(options, arch);
 
         Assert.AreEqual(arch, Path.GetFileName(actual));
         Assert.AreEqual(expectedBackendDir, Path.GetFileName(Path.GetDirectoryName(actual)));
+    }
+
+    [TestCase(MacosBackend.Auto, false, "Sentry~")]
+    [TestCase(MacosBackend.Auto, true, "SentryNative~")]
+    [TestCase(MacosBackend.Cocoa, true, "Sentry~")]
+    [TestCase(MacosBackend.Native, false, "SentryNative~")]
+    public void GetMacosBackendDir_ResolvesBackendByScriptingBackend(
+        MacosBackend backend, bool isMono, string expectedBackendDir)
+    {
+        var options = new SentryUnityOptions();
+        options.MacosBackend = backend;
+
+        var actual = BuildPostProcess.GetMacosBackendDir(options, isMono);
+
+        Assert.AreEqual(expectedBackendDir, Path.GetFileName(actual));
     }
 }

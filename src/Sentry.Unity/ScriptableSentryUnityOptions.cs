@@ -7,7 +7,7 @@ using UnityEngine.Serialization;
 
 namespace Sentry.Unity;
 
-public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver
+public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver, IDesktopBackendOptions
 {
     /// <summary>
     /// Relative to Assets/Resources
@@ -175,6 +175,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool WindowsNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool MacosNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool LinuxNativeSupportEnabled { get; set; } = true;
+    [field: SerializeField] public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Native;
+    [field: SerializeField] public MacosBackend MacosBackend { get; set; } = MacosBackend.Auto;
+    [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Native;
     [field: SerializeField] public bool XboxNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool PlayStationNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool SwitchNativeSupportEnabled { get; set; } = true;
@@ -192,10 +195,14 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [NonSerialized] private bool _migratedOnLoad;
     [NonSerialized] private List<string>? _migrationNotes;
 
+    private void OnEnable() => Experimental.SetOwner(this);
+
     void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
     void ISerializationCallbackReceiver.OnAfterDeserialize()
     {
+        Experimental.SetOwner(this);
+
         // The structured log toggles settle first: a log type that ends up not sent as a structured log keeps its
         // breadcrumbs.
         MigrateStructuredLogToggles();
@@ -204,6 +211,7 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // The experimental switch settles first: App Hang Tracking it turns on counts as already on for the watchdog.
         MigrateNativeAppHangTracking();
         MigrateAnrWatchdog();
+        MigrateDesktopBackends();
     }
 
     /// <summary>
@@ -293,6 +301,20 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         EnableAppHangTracking = true;
         AddMigrationNote("Experimental native app hang tracking was removed. It was on, so App Hang Tracking is " +
                          "now on, which also covers iOS and macOS.");
+    }
+
+    internal void MigrateDesktopBackends()
+    {
+        if (!Experimental.TakeLegacyDesktopBackends())
+        {
+            return;
+        }
+
+        _migratedOnLoad = true;
+        AddMigrationNote("The desktop crash backends moved out of Experimental to Advanced → Native Support, and the " +
+                         "backends saved under Experimental no longer apply. Windows and Linux now use the Native " +
+                         "backend (sentry-native), and macOS uses Auto: Cocoa under IL2CPP, Native under Mono. To " +
+                         "switch back, pick Crashpad for Windows, Breakpad for Linux or Cocoa for macOS there.");
     }
 
     internal void MigrateAnrWatchdog()
@@ -408,9 +430,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             }
         };
 
-        options.Experimental.MacosBackend = Experimental.MacosBackend;
-        options.Experimental.WindowsBackend = Experimental.WindowsBackend;
-        options.Experimental.LinuxBackend = Experimental.LinuxBackend;
+        options.MacosBackend = MacosBackend;
+        options.WindowsBackend = WindowsBackend;
+        options.LinuxBackend = LinuxBackend;
 
         // By default, the cacheDirectoryPath gets set on known platforms. We're overwriting this behaviour here.
         if (!EnableOfflineCaching)
@@ -448,23 +470,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         {
             options.LogDebug("OptionsConfiguration found. Calling configure.");
             OptionsConfiguration.Configure(options);
-        }
-
-        // The macOS / Windows / Linux Native backends hand crash uploads to an out-of-process handler that gets
-        // killed when the player exits. Enforce a floor so the handler has time to flush.
-        if (options.Experimental.MacosBackend == MacosBackend.Native
-            || options.Experimental.WindowsBackend == WindowsBackend.Native
-            || options.Experimental.LinuxBackend == LinuxBackend.Native)
-        {
-            var minimum = TimeSpan.FromSeconds(10);
-            if (options.ShutdownTimeout < minimum)
-            {
-                options.LogInfo(
-                    "Native backend: raising ShutdownTimeout from {0}ms to the {1}ms floor.",
-                    (int)options.ShutdownTimeout.TotalMilliseconds,
-                    (int)minimum.TotalMilliseconds);
-                options.ShutdownTimeout = minimum;
-            }
         }
 
         if (EnableErrorEventThrottling && options.Throttler is null)

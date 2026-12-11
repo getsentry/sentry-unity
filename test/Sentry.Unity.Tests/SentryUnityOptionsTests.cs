@@ -216,48 +216,30 @@ public sealed class SentryUnityOptionsTests
     }
 
     [Test]
-    public void Options_Experimental_MacosBackend_DefaultsToCocoa()
+    public void Options_DesktopBackends_DefaultToNativeAndAuto()
     {
         var options = new SentryUnityOptions();
-        Assert.AreEqual(MacosBackend.Cocoa, options.Experimental.MacosBackend);
+
+        Assert.AreEqual(WindowsBackend.Native, options.WindowsBackend);
+        Assert.AreEqual(LinuxBackend.Native, options.LinuxBackend);
+        Assert.AreEqual(MacosBackend.Auto, options.MacosBackend);
     }
 
     [Test]
-    public void Options_Experimental_MacosBackend_IsSettable()
+    public void Options_ExperimentalBackends_ForwardToTheOptions()
     {
         var options = new SentryUnityOptions();
-        options.Experimental.MacosBackend = MacosBackend.Native;
+
+#pragma warning disable CS0618 // Type or member is obsolete
+        options.Experimental.WindowsBackend = WindowsBackend.Crashpad;
+        options.Experimental.LinuxBackend = LinuxBackend.Breakpad;
+        options.Experimental.MacosBackend = MacosBackend.Cocoa;
+        options.MacosBackend = MacosBackend.Native;
+
+        Assert.AreEqual(WindowsBackend.Crashpad, options.WindowsBackend);
+        Assert.AreEqual(LinuxBackend.Breakpad, options.LinuxBackend);
         Assert.AreEqual(MacosBackend.Native, options.Experimental.MacosBackend);
-    }
-
-    [Test]
-    public void Options_Experimental_WindowsBackend_DefaultsToCrashpad()
-    {
-        var options = new SentryUnityOptions();
-        Assert.AreEqual(WindowsBackend.Crashpad, options.Experimental.WindowsBackend);
-    }
-
-    [Test]
-    public void Options_Experimental_WindowsBackend_IsSettable()
-    {
-        var options = new SentryUnityOptions();
-        options.Experimental.WindowsBackend = WindowsBackend.Native;
-        Assert.AreEqual(WindowsBackend.Native, options.Experimental.WindowsBackend);
-    }
-
-    [Test]
-    public void Options_Experimental_LinuxBackend_DefaultsToBreakpad()
-    {
-        var options = new SentryUnityOptions();
-        Assert.AreEqual(LinuxBackend.Breakpad, options.Experimental.LinuxBackend);
-    }
-
-    [Test]
-    public void Options_Experimental_LinuxBackend_IsSettable()
-    {
-        var options = new SentryUnityOptions();
-        options.Experimental.LinuxBackend = LinuxBackend.Native;
-        Assert.AreEqual(LinuxBackend.Native, options.Experimental.LinuxBackend);
+#pragma warning restore CS0618
     }
 
     [Test]

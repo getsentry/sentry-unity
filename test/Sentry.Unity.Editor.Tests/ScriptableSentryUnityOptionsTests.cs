@@ -279,6 +279,18 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    public void LoadLegacyAsset_ExperimentalBackend_IsIgnoredWithNote()
+    {
+        // Crashpad was 0 in the old enum.
+        var options = LoadWithLegacyKeys(_ => { },
+            ("_legacyDesktopBackends: -1", "<WindowsBackend>k__BackingField: 0"));
+
+        Assert.AreEqual(WindowsBackend.Native, options.WindowsBackend);
+        Assert.IsTrue(options.TakeLoadMigration(out var notes));
+        Assert.AreEqual(1, notes.Count);
+    }
+
+    [Test]
     public void Migrate_LegacyAsset_SavesAndWarnsOnce()
     {
         var options = LoadWithLegacyKeys(_ => { },

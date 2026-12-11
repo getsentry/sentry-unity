@@ -74,6 +74,60 @@ public static class SentryUnityOptionsExtensions
         };
     }
 
+    /// <summary>
+    /// Whether the player on <paramref name="platform"/> reports crashes through the out-of-process sentry-native
+    /// backend: native support is on there and its backend is, or on macOS resolves to, Native.
+    /// </summary>
+    internal static bool UsesNativeDesktopBackend(this SentryUnityOptions options, RuntimePlatform platform)
+    {
+        if (!options.IsNativeSupportEnabled(platform))
+        {
+            return false;
+        }
+
+        return platform switch
+        {
+            RuntimePlatform.WindowsPlayer or RuntimePlatform.WindowsServer => options.WindowsBackend == WindowsBackend.Native,
+            RuntimePlatform.LinuxPlayer or RuntimePlatform.LinuxServer => options.LinuxBackend == LinuxBackend.Native,
+            RuntimePlatform.OSXPlayer or RuntimePlatform.OSXServer =>
+                options.MacosBackend.Resolve(options.UnityInfo.IL2CPP) == MacosBackend.Native,
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// The Native backends hand crash uploads to an out-of-process handler that uploads in the background once the
+    /// crashed player exits, for as long as <c>ShutdownTimeout</c> allows. When the player on
+    /// <paramref name="platform"/> uses one, raise the untouched default <c>ShutdownTimeout</c> of 2 seconds to
+    /// 10 seconds so the handler has time to upload, and keep a value the user chose, with a warning when it is below
+    /// 10 seconds.
+    /// </summary>
+    internal static void ApplyNativeBackendShutdownTimeout(this SentryUnityOptions options, RuntimePlatform platform)
+    {
+        if (!options.UsesNativeDesktopBackend(platform))
+        {
+            return;
+        }
+
+        var recommended = TimeSpan.FromSeconds(10);
+        var defaultTimeout = TimeSpan.FromSeconds(2);
+        if (options.ShutdownTimeout == defaultTimeout)
+        {
+            options.LogInfo(
+                "Native backend: raising the default ShutdownTimeout from {0}ms to {1}ms.",
+                (int)defaultTimeout.TotalMilliseconds,
+                (int)recommended.TotalMilliseconds);
+            options.ShutdownTimeout = recommended;
+        }
+        else if (options.ShutdownTimeout < recommended)
+        {
+            options.LogWarning(
+                "Native backend: ShutdownTimeout of {0}ms is below the recommended {1}ms. Crash reports may not finish uploading in time.",
+                (int)options.ShutdownTimeout.TotalMilliseconds,
+                (int)recommended.TotalMilliseconds);
+        }
+    }
+
     internal static void SetupUnityLogging(this SentryUnityOptions options)
     {
         if (options.Debug)

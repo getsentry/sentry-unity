@@ -2,7 +2,7 @@
 
 ## Architecture
 
-- `src/Sentry.Unity.Native/` supports Windows, Linux, experimental macOS native backend, Xbox, PS5, and Switch variants.
+- `src/Sentry.Unity.Native/` supports Windows, Linux, the macOS Native backend, Xbox, PS5, and Switch variants.
 - It initializes sentry-native, synchronizes scope/context/debug images, caches crashed-last-run by database path, and closes at quit.
 - `sentry_get_crashed_last_run` clears native state; SDK caches its result for the process lifetime. Do not make it repeatable.
 - Native backend reinstalls before first scene after Unity takes crash/signal handlers.
@@ -12,17 +12,21 @@
 
 ## Backend Choices
 
-| Platform | Default | Experimental native |
-| --- | --- | --- |
-| Windows | Crashpad | `sentry-crash.exe` |
-| Linux | In-process Breakpad | `sentry-crash` |
-| macOS | Cocoa | `sentry-crash` |
+`WindowsBackend`, `MacosBackend` and `LinuxBackend` on the options choose the backend; the Advanced tab shows them under Native Support.
 
-Experimental native modes raise minimum shutdown timeout to 10 seconds.
+| Platform | Default | Alternative |
+| --- | --- | --- |
+| Windows | Native (`sentry-crash.exe`) | Crashpad |
+| Linux | Native (`sentry-crash`) | In-process Breakpad |
+| macOS | Auto | Cocoa, or Native (`sentry-crash`) |
+
+macOS Auto resolves to Cocoa under IL2CPP and Native under Mono, at build time from the Standalone scripting backend (`BuildPostProcess.GetMacosBackendDir`) and at runtime from `UnityInfo.IL2CPP` (`MacosBackendExtensions.Resolve`).
+
+When the player uses a Native backend, the untouched default 2 s shutdown timeout is raised to 10 seconds; a user-set value is kept, with a warning when it is below 10 seconds.
 
 ## Post-Build Behavior
 
-`Sentry.Unity.Editor/Native/BuildPostProcess.cs` selects legacy `Sentry~` or experimental `SentryNative~`, clears stale handler artifacts when switching backend, copies runtime libraries to player locations, and leaves symbols in package for upload.
+`Sentry.Unity.Editor/Native/BuildPostProcess.cs` selects `SentryNative~` (Native) or `Sentry~` (Crashpad, Breakpad, Cocoa), clears stale handler artifacts when switching backend, copies runtime libraries to player locations, and leaves symbols in package for upload.
 
 - Windows: runtime files beside player `.exe`; the library lands as `sentry-native.dll`. Both
   architectures ship, under `x86/` and `x64/` inside each backend folder, because Unity still

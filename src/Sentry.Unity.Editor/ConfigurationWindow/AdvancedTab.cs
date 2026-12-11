@@ -9,7 +9,6 @@ internal static class AdvancedTab
 {
     private static bool UnfoldAutomaticOptions;
     private static bool UnfoldNativeOptions;
-    private static bool UnfoldExperimentalOptions;
 
     internal static void Display(ScriptableSentryUnityOptions options, SentryCliOptions? cliOptions)
     {
@@ -44,9 +43,9 @@ internal static class AdvancedTab
 
                 options.EnableAppHangTracking = EditorGUILayout.Toggle(
                     new GUIContent("Enable",
-                        "Enables experimental app hang detection via sentry-cocoa on iOS and macOS with the Cocoa " +
-                        "backend, and via sentry-native on Android and native desktop backends. Android requires NDK " +
-                        "Integration; macOS requires the Native backend when using sentry-native."),
+                        "Enables experimental app hang detection via sentry-cocoa on iOS and on macOS with the Cocoa " +
+                        "backend, and via sentry-native on Android and on the Native desktop backend. Android " +
+                        "requires NDK Integration."),
                     options.EnableAppHangTracking);
 
                 options.AppHangTimeout = EditorGUILayout.IntField(
@@ -95,17 +94,45 @@ internal static class AdvancedTab
         {
             GUILayout.Label("Desktop", EditorStyles.boldLabel);
 
-            options.WindowsNativeSupportEnabled = EditorGUILayout.Toggle(
-                new GUIContent("Windows", "Whether to enable native crashes support on Windows."),
-                options.WindowsNativeSupportEnabled);
+            (options.WindowsNativeSupportEnabled, options.WindowsBackend) = DesktopBackendPopup(
+                new GUIContent(
+                    "Windows",
+                    "The native crash backend on Windows.\n" +
+                    "Disabled: no native crash support.\n" +
+                    "Native: sentry-native with its out-of-process sentry-crash.exe handler. Uploads crashes " +
+                    "as they happen.\n" +
+                    "Crashpad: sentry-native with crashpad_handler.exe as the out-of-process handler."),
+                options.WindowsNativeSupportEnabled, options.WindowsBackend);
 
-            options.MacosNativeSupportEnabled = EditorGUILayout.Toggle(
-                new GUIContent("macOS", "Whether to enable native crashes support on macOS."),
-                options.MacosNativeSupportEnabled);
+            (options.MacosNativeSupportEnabled, options.MacosBackend) = DesktopBackendPopup(
+                new GUIContent(
+                    "macOS",
+                    "The native crash backend on macOS.\n" +
+                    "Disabled: no native crash support.\n" +
+                    "Auto: Cocoa under IL2CPP, Native under Mono.\n" +
+                    "Cocoa: sentry-cocoa via the Objective-C bridge. Requires IL2CPP.\n" +
+                    "Native: sentry-native with its out-of-process sentry-crash handler. Uploads crashes as " +
+                    "they happen and supports both IL2CPP and Mono."),
+                options.MacosNativeSupportEnabled, options.MacosBackend);
+            if (options.MacosNativeSupportEnabled && options.MacosBackend == MacosBackend.Auto)
+            {
+                var il2cpp = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone) == ScriptingImplementation.IL2CPP;
+                EditorGUILayout.LabelField(" ", il2cpp
+                        ? "Uses Cocoa: the scripting backend is IL2CPP."
+                        : "Uses Native: the scripting backend is Mono.",
+                    EditorStyles.miniLabel);
+            }
 
-            options.LinuxNativeSupportEnabled = EditorGUILayout.Toggle(
-                new GUIContent("Linux", "Whether to enable native crashes support on Linux."),
-                options.LinuxNativeSupportEnabled);
+            (options.LinuxNativeSupportEnabled, options.LinuxBackend) = DesktopBackendPopup(
+                new GUIContent(
+                    "Linux",
+                    "The native crash backend on Linux.\n" +
+                    "Disabled: no native crash support.\n" +
+                    "Native: sentry-native with its out-of-process sentry-crash handler. Uploads crashes as " +
+                    "they happen.\n" +
+                    "Breakpad: sentry-native with the in-process Breakpad handler. Crashes upload on the next " +
+                    "launch."),
+                options.LinuxNativeSupportEnabled, options.LinuxBackend);
 
             GUILayout.Label("Mobile", EditorStyles.boldLabel);
 
@@ -268,55 +295,23 @@ internal static class AdvancedTab
             EditorGUI.indentLevel--;
             EditorGUILayout.EndToggleGroup();
         }
+    }
 
-        EditorGUILayout.Space();
-        EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
-        EditorGUILayout.Space();
-
-        UnfoldExperimentalOptions = EditorGUILayout.BeginFoldoutHeaderGroup(UnfoldExperimentalOptions, "Experimental");
-        EditorGUI.indentLevel++;
-        if (UnfoldExperimentalOptions)
+    // One popup for a desktop platform's native support: Disabled, or the backend to use. Disabled turns
+    // support off and keeps the backend, so turning it back on restores the earlier pick.
+    private static (bool Enabled, T Backend) DesktopBackendPopup<T>(GUIContent label, bool enabled, T backend)
+        where T : struct, Enum
+    {
+        var backends = (T[])Enum.GetValues(typeof(T));
+        var choices = new GUIContent[backends.Length + 1];
+        choices[0] = new GUIContent("Disabled");
+        for (var i = 0; i < backends.Length; i++)
         {
-            EditorGUILayout.HelpBox(
-                "Experimental options. Behavior and defaults may change between releases. " +
-                "Set the values you depend on explicitly.",
-                MessageType.Warning);
-
-            using (new EditorGUI.DisabledScope(!options.MacosNativeSupportEnabled))
-            {
-                options.Experimental.MacosBackend = (MacosBackend)EditorGUILayout.EnumPopup(
-                    new GUIContent(
-                        "macOS Backend",
-                        "Cocoa: uses sentry-cocoa via the Objective-C bridge. Requires IL2CPP.\n" +
-                        "Native: uses sentry-native with the new out-of-process crash daemon. " +
-                        "Uploads crashes immediately and supports both IL2CPP and Mono."),
-                    options.Experimental.MacosBackend);
-            }
-
-            using (new EditorGUI.DisabledScope(!options.WindowsNativeSupportEnabled))
-            {
-                options.Experimental.WindowsBackend = (WindowsBackend)EditorGUILayout.EnumPopup(
-                    new GUIContent(
-                        "Windows Backend",
-                        "Crashpad: ships crashpad_handler.exe as the out-of-process handler.\n" +
-                        "Native: uses sentry-native's new out-of-process sentry-crash.exe daemon. " +
-                        "Uploads crashes immediately."),
-                    options.Experimental.WindowsBackend);
-            }
-
-            using (new EditorGUI.DisabledScope(!options.LinuxNativeSupportEnabled))
-            {
-                options.Experimental.LinuxBackend = (LinuxBackend)EditorGUILayout.EnumPopup(
-                    new GUIContent(
-                        "Linux Backend",
-                        "Breakpad: in-process handler; crashes are uploaded on the next launch.\n" +
-                        "Native: uses sentry-native's new out-of-process sentry-crash daemon. " +
-                        "Uploads crashes immediately."),
-                    options.Experimental.LinuxBackend);
-            }
-
+            choices[i + 1] = new GUIContent(backends[i].ToString());
         }
-        EditorGUI.indentLevel--;
-        EditorGUILayout.EndFoldoutHeaderGroup();
+
+        var selected = enabled ? Array.IndexOf(backends, backend) + 1 : 0;
+        var picked = EditorGUILayout.Popup(label, selected, choices);
+        return picked == 0 ? (false, backend) : (true, backends[picked - 1]);
     }
 }

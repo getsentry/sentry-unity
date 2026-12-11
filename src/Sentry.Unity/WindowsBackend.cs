@@ -6,12 +6,12 @@ namespace Sentry.Unity;
 public enum WindowsBackend
 {
     /// <summary>
-    /// Use the Crashpad backend (default). Ships <c>crashpad_handler.exe</c> as the out-of-process handler.
-    /// </summary>
-    Crashpad,
-    /// <summary>
-    /// Use the sentry-native SDK's own out-of-process crash daemon (<c>sentry-crash.exe</c>).
+    /// Use the sentry-native SDK's out-of-process crash daemon (<c>sentry-crash.exe</c>) (default).
     /// Uploads crashes immediately.
     /// </summary>
     Native,
+    /// <summary>
+    /// Use the Crashpad backend. Ships <c>crashpad_handler.exe</c> as the out-of-process handler.
+    /// </summary>
+    Crashpad,
 }

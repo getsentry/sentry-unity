@@ -114,7 +114,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 CleanupStaleLinuxArtifacts(logger, buildOutputDir, linuxArch);
             }
 
-            foreach (var artifact in GetNativePluginArtifact(target, options, executablePath, buildOutputDir, linuxArch))
+            foreach (var artifact in GetNativePluginArtifact(target, options, executablePath, buildOutputDir, linuxArch, isMono))
             {
                 _ = Directory.CreateDirectory(Path.GetDirectoryName(artifact.Destination));
                 logger.LogDebug("Copying '{0}' to '{1}'", artifact.Source, artifact.Destination);
@@ -155,7 +155,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
     // load the x64 library, so `native-sdks.targets` writes each backend into an `x86`/`x64` subfolder.
     internal static string GetWindowsBackendDir(BuildTarget target, SentryUnityOptions options)
     {
-        var backend = options.Experimental.WindowsBackend == WindowsBackend.Native ? "SentryNative~" : "Sentry~";
+        var backend = options.WindowsBackend == WindowsBackend.Native ? "SentryNative~" : "Sentry~";
         var arch = target == BuildTarget.StandaloneWindows ? "x86" : "x64";
         return Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/Windows/{backend}/{arch}");
     }
@@ -164,8 +164,15 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
     // so the architecture comes from the Linux build settings.
     internal static string GetLinuxBackendDir(SentryUnityOptions options, string arch)
     {
-        var backend = options.Experimental.LinuxBackend == LinuxBackend.Native ? "SentryNative~" : "Sentry~";
+        var backend = options.LinuxBackend == LinuxBackend.Native ? "SentryNative~" : "Sentry~";
         return Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/Linux/{backend}/{arch}");
+    }
+
+    // macOS Auto resolves by the scripting backend the player is built with: Cocoa under IL2CPP, Native under Mono.
+    internal static string GetMacosBackendDir(SentryUnityOptions options, bool isMono)
+    {
+        var backend = options.MacosBackend.Resolve(il2cpp: !isMono) == MacosBackend.Native ? "SentryNative~" : "Sentry~";
+        return Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/{backend}");
     }
 
     // Unity's Linux build picks the player from `UnityEditor.LinuxStandalone.UserBuildSettings.architecture`.
@@ -186,10 +193,9 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
     }
 
     private static IEnumerable<NativePluginArtifact> GetNativePluginArtifact(
-        BuildTarget target, SentryUnityOptions options, string executablePath, string buildOutputDir, string linuxArch)
+        BuildTarget target, SentryUnityOptions options, string executablePath, string buildOutputDir, string linuxArch,
+        bool isMono)
     {
-        var pluginsPath = Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins");
-
         switch (target)
         {
             case BuildTarget.StandaloneWindows:
@@ -197,7 +203,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 var windowsBackendSourcePath = GetWindowsBackendDir(target, options);
                 if (!Directory.Exists(windowsBackendSourcePath))
                 {
-                    var buildTarget = options.Experimental.WindowsBackend == WindowsBackend.Native ? "BuildWindowsNativeSDK" : "BuildWindowsSDK";
+                    var buildTarget = options.WindowsBackend == WindowsBackend.Native ? "BuildWindowsNativeSDK" : "BuildWindowsSDK";
                     throw new BuildFailedException(
                         $"Sentry Windows plugin directory not found: {windowsBackendSourcePath}\n" +
                         $"Run 'dotnet msbuild /t:{buildTarget} src/Sentry.Unity' (or 'dotnet msbuild /t:DownloadNativeSDKs src/Sentry.Unity') to populate it.");
@@ -217,9 +223,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 break;
 
             case BuildTarget.StandaloneOSX:
-                var backendSourcePath = options.Experimental.MacosBackend == MacosBackend.Native
-                    ? Path.Combine(pluginsPath, "macOS", "SentryNative~")
-                    : Path.Combine(pluginsPath, "macOS", "Sentry~");
+                var backendSourcePath = GetMacosBackendDir(options, isMono);
                 var contents = Path.Combine(executablePath, "Contents");
                 foreach (var file in Directory.GetFiles(backendSourcePath))
                 {
@@ -238,7 +242,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 var linuxBackendSourcePath = GetLinuxBackendDir(options, linuxArch);
                 if (!Directory.Exists(linuxBackendSourcePath))
                 {
-                    var buildTarget = options.Experimental.LinuxBackend == LinuxBackend.Native ? "BuildLinuxNativeSDK" : "BuildLinuxSDK";
+                    var buildTarget = options.LinuxBackend == LinuxBackend.Native ? "BuildLinuxNativeSDK" : "BuildLinuxSDK";
                     throw new BuildFailedException(
                         $"Sentry Linux plugin directory not found: {linuxBackendSourcePath}\n" +
                         $"Run 'dotnet msbuild /t:{buildTarget} src/Sentry.Unity' (or 'dotnet msbuild /t:DownloadNativeSDKs src/Sentry.Unity') to populate it.");
@@ -515,15 +519,15 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
                 AddPath(paths, Path.Combine(buildOutputDir, executableName), logger, required: true);
 
                 // Sentry dSYM from package
-                if (options.Experimental.MacosBackend == MacosBackend.Native)
+                var macosBackendDir = GetMacosBackendDir(options, isMono);
+                if (Path.GetFileName(macosBackendDir) == "SentryNative~")
                 {
-                    var packageMacOSDir = $"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/SentryNative~";
-                    AddPath(paths, Path.GetFullPath($"{packageMacOSDir}/libsentry-native.dylib.dSYM"), logger);
-                    AddPath(paths, Path.GetFullPath($"{packageMacOSDir}/sentry-crash.dSYM"), logger);
+                    AddPath(paths, Path.Combine(macosBackendDir, "libsentry-native.dylib.dSYM"), logger);
+                    AddPath(paths, Path.Combine(macosBackendDir, "sentry-crash.dSYM"), logger);
                 }
                 else
                 {
-                    AddPath(paths, Path.GetFullPath($"Packages/{SentryPackageInfo.GetName()}/Plugins/macOS/Sentry~/Sentry.dylib.dSYM"), logger);
+                    AddPath(paths, Path.Combine(macosBackendDir, "Sentry.dylib.dSYM"), logger);
                 }
 
                 if (!isMono) // IL2CPP

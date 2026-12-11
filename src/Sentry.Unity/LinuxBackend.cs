@@ -6,12 +6,12 @@ namespace Sentry.Unity;
 public enum LinuxBackend
 {
     /// <summary>
-    /// Use the Breakpad backend (default). In-process crash handler; crashes are uploaded on the next launch.
-    /// </summary>
-    Breakpad,
-    /// <summary>
-    /// Use the sentry-native SDK's own out-of-process crash daemon (<c>sentry-crash</c>).
+    /// Use the sentry-native SDK's out-of-process crash daemon (<c>sentry-crash</c>) (default).
     /// Uploads crashes immediately.
     /// </summary>
     Native,
+    /// <summary>
+    /// Use the Breakpad backend. In-process crash handler; crashes are uploaded on the next launch.
+    /// </summary>
+    Breakpad,
 }
