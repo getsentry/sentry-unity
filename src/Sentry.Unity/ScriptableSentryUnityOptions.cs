@@ -7,7 +7,7 @@ using UnityEngine.Serialization;
 
 namespace Sentry.Unity;
 
-public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver
+public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCallbackReceiver, IDesktopBackendOptions
 {
     /// <summary>
     /// Relative to Assets/Resources
@@ -125,7 +125,13 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public int MaxBreadcrumbs { get; set; } = SentryConstants.DefaultMaxBreadcrumbs;
 
     [field: SerializeField] public ReportAssembliesMode ReportAssembliesMode { get; set; } = ReportAssembliesMode.Version;
-    [field: SerializeField] public bool SendDefaultPii { get; set; }
+    /// <summary>
+    /// Whether the SDK collects information that identifies the player: the device's name and ID, the environment user
+    /// name, and the native SDKs' user data. Sets <c>UserInfo</c> through <c>ConfigureDataCollection</c>.
+    /// </summary>
+    [field: SerializeField]
+    [field: FormerlySerializedAs("<SendDefaultPii>k__BackingField")]
+    public bool CollectUserInfo { get; set; }
     [field: SerializeField] public bool IsEnvironmentUser { get; set; }
 
     [field: SerializeField] public bool EnableOfflineCaching { get; set; } = true;
@@ -169,6 +175,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [field: SerializeField] public bool WindowsNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool MacosNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool LinuxNativeSupportEnabled { get; set; } = true;
+    [field: SerializeField] public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Native;
+    [field: SerializeField] public MacosBackend MacosBackend { get; set; } = MacosBackend.Auto;
+    [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Native;
     [field: SerializeField] public bool XboxNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool PlayStationNativeSupportEnabled { get; set; } = true;
     [field: SerializeField] public bool SwitchNativeSupportEnabled { get; set; } = true;
@@ -186,10 +195,14 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     [NonSerialized] private bool _migratedOnLoad;
     [NonSerialized] private List<string>? _migrationNotes;
 
+    private void OnEnable() => Experimental.SetOwner(this);
+
     void ISerializationCallbackReceiver.OnBeforeSerialize() { }
 
     void ISerializationCallbackReceiver.OnAfterDeserialize()
     {
+        Experimental.SetOwner(this);
+
         // The structured log toggles settle first: a log type that ends up not sent as a structured log keeps its
         // breadcrumbs.
         MigrateStructuredLogToggles();
@@ -198,6 +211,7 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         // The experimental switch settles first: App Hang Tracking it turns on counts as already on for the watchdog.
         MigrateNativeAppHangTracking();
         MigrateAnrWatchdog();
+        MigrateDesktopBackends();
     }
 
     /// <summary>
@@ -289,6 +303,20 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
                          "now on, which also covers iOS and macOS.");
     }
 
+    internal void MigrateDesktopBackends()
+    {
+        if (!Experimental.TakeLegacyDesktopBackends())
+        {
+            return;
+        }
+
+        _migratedOnLoad = true;
+        AddMigrationNote("The desktop crash backends moved out of Experimental to Advanced → Native Support, and the " +
+                         "backends saved under Experimental no longer apply. Windows and Linux now use the Native " +
+                         "backend (sentry-native), and macOS uses Auto: Cocoa under IL2CPP, Native under Mono. To " +
+                         "switch back, pick Crashpad for Windows, Breakpad for Linux or Cocoa for macOS there.");
+    }
+
     internal void MigrateAnrWatchdog()
     {
         if (!_legacyAnrWatchdog)
@@ -364,7 +392,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             NetworkMetricsInterval = TimeSpan.FromSeconds(NetworkMetricsIntervalSeconds),
             MaxBreadcrumbs = MaxBreadcrumbs,
             ReportAssembliesMode = ReportAssembliesMode,
-            SendDefaultPii = SendDefaultPii,
             IsEnvironmentUser = IsEnvironmentUser,
             MaxCacheItems = MaxCacheItems,
             InitCacheFlushTimeout = TimeSpan.FromMilliseconds(InitCacheFlushTimeout),
@@ -403,9 +430,9 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             }
         };
 
-        options.Experimental.MacosBackend = Experimental.MacosBackend;
-        options.Experimental.WindowsBackend = Experimental.WindowsBackend;
-        options.Experimental.LinuxBackend = Experimental.LinuxBackend;
+        options.MacosBackend = MacosBackend;
+        options.WindowsBackend = WindowsBackend;
+        options.LinuxBackend = LinuxBackend;
         options.Experimental.SessionReplay.SessionSampleRate = Experimental.SessionReplay.SessionSampleRate;
         options.Experimental.SessionReplay.OnErrorSampleRate = Experimental.SessionReplay.OnErrorSampleRate;
         options.Experimental.SessionReplay.Quality = Experimental.SessionReplay.Quality;
@@ -428,6 +455,8 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             options.EnvironmentOverridden = true;
         }
 
+        options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = CollectUserInfo);
+
         options.AddBreadcrumbsForLogType[LogType.Log] = BreadcrumbsForLogs;
         options.AddBreadcrumbsForLogType[LogType.Warning] = BreadcrumbsForWarnings;
         options.AddBreadcrumbsForLogType[LogType.Assert] = BreadcrumbsForAsserts;
@@ -444,23 +473,6 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
         {
             options.LogDebug("OptionsConfiguration found. Calling configure.");
             OptionsConfiguration.Configure(options);
-        }
-
-        // The macOS / Windows / Linux Native backends hand crash uploads to an out-of-process handler that gets
-        // killed when the player exits. Enforce a floor so the handler has time to flush.
-        if (options.Experimental.MacosBackend == MacosBackend.Native
-            || options.Experimental.WindowsBackend == WindowsBackend.Native
-            || options.Experimental.LinuxBackend == LinuxBackend.Native)
-        {
-            var minimum = TimeSpan.FromSeconds(10);
-            if (options.ShutdownTimeout < minimum)
-            {
-                options.LogInfo(
-                    "Native backend: raising ShutdownTimeout from {0}ms to the {1}ms floor.",
-                    (int)options.ShutdownTimeout.TotalMilliseconds,
-                    (int)minimum.TotalMilliseconds);
-                options.ShutdownTimeout = minimum;
-            }
         }
 
         if (EnableErrorEventThrottling && options.Throttler is null)

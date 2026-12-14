@@ -35,7 +35,7 @@ static SentryObjCOptions* getSentryOptions()
         @""enableCaptureFailedRequests"": @{ToObjCString(options.CaptureFailedRequests)},
         @""failedRequestStatusCodes"" : @[{failedRequestStatusCodesArray}],
         {GetSampleRateEntry(options.SampleRate)}
-        @""sendDefaultPii"" : @{ToObjCString(options.SendDefaultPii)},
+        @""sendDefaultPii"" : @{ToObjCString(options.CollectsUserInfo)},
         @""attachScreenshot"" : @{ToObjCString(options.AttachNativeCrashScreenshot)},
         // Screenshots for C# events come from the Unity SDK. sentry-cocoa attaches one only to native crashes,
         // as its crash-time screenshot doesn't call this block.

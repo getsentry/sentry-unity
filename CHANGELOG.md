@@ -27,7 +27,24 @@ Options that were marked obsolete are removed. An options asset saved with them 
 - `Experimental.EnableNativeAppHangTracking` is removed. Use `EnableAppHangTracking` instead. An asset that had it on gets App Hang Tracking turned on, which also covers iOS and macOS, where the experimental switch had no effect. ([#2970](https://github.com/getsentry/sentry-unity/pull/2970))
 - `ScriptableSentryUnityOptions.EnableMetrics` is removed. Metrics are always on: turn off the individual `Auto*Metrics` options, or filter metrics with `SetBeforeSendMetric`. ([#2828](https://github.com/getsentry/sentry-unity/pull/2828), [#2970](https://github.com/getsentry/sentry-unity/pull/2970))
 
+Native is the default crash backend on Windows and Linux, and on macOS under Mono:
+
+- `SentryUnityOptions.WindowsBackend`, `MacosBackend` and `LinuxBackend` choose the desktop crash backend, and the Advanced tab shows them under Native Support. Windows and Linux use the Native backend by default: sentry-native with its out-of-process `sentry-crash` handler. A crashed player closes as soon as the crash is captured, and the handler uploads it in the background. macOS uses Auto: Cocoa under IL2CPP and Native under Mono, so Mono players on macOS report native crashes. To keep the earlier backend, set `WindowsBackend` to `Crashpad`, `LinuxBackend` to `Breakpad` or `MacosBackend` to `Cocoa`. ([#2976](https://github.com/getsentry/sentry-unity/pull/2976))
+- `Experimental.WindowsBackend`, `Experimental.MacosBackend` and `Experimental.LinuxBackend` are obsolete and set the options' backends. An options asset that saved a backend under Experimental uses the new defaults: the Editor saves it once and logs one warning that says how to switch back. ([#2976](https://github.com/getsentry/sentry-unity/pull/2976))
+
 Types the SDK only uses within itself are internal: `SentryPlatformServices`, `ISentryUnityInfo`, `SentryUnityInfo`, `Il2CppMethods` and its delegates, `ScopeObserver`, `SentryWebGL`, `ScreenshotEventProcessor`, `ViewHierarchyEventProcessor`, `ApplicationAdapter`, `SceneManagerTracingAPI`, `SentryNativeCocoa`, `SentryNativeMacos`, `SentryNativeAndroid`, `SentryNative`, `SentryNativeSwitch` and `NativeScopeObserver`. The SDK sets up the platform integrations itself; configure them through the options. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
+
+What the SDK collects about the player is set through data collection, not `SendDefaultPii` ([#2977](https://github.com/getsentry/sentry-unity/pull/2977)):
+
+- `SendDefaultPii` has no effect, and a player build warns in the Editor when the options, with the options configuration script applied, set it. User info is off by default. To collect it, turn on "Collect user info" in the Enrichment tab, or call `options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true)`.
+- User info covers the device's name and ID, the environment user name (with `IsEnvironmentUser`), the user's IP address and credentials in URLs, in C# events and in the native SDKs on Android, iOS and macOS. With it off, URL credentials in breadcrumbs and spans are replaced with `[Filtered]`.
+- `ScriptableSentryUnityOptions.SendDefaultPii` is renamed to `CollectUserInfo`, and the Enrichment tab's "Send default PII" toggle to "Collect user info". An options asset saved with the toggle on loads with "Collect user info" on. A `SentryOptionsConfiguration` script runs after the toggle is applied and can change it.
+- Events for failed HTTP requests and GraphQL errors carry no cookies, request or response headers, bodies or GraphQL documents and variables, whether or not user info is on. Turn each on with `ConfigureDataCollection`, for example `dataCollection.Cookies = KeyValueCollectionBehavior.DenyList()` or `dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList()`. Query strings are sent with sensitive parameters filtered, as before, and URL fragments are now sent filtered the same way.
+
+### Behavioral Changes
+
+- Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+- A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
 
 ### Features
 
@@ -36,17 +53,19 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 
 ### Fixes
 
+- A `ShutdownTimeout` you set yourself is kept on the Native desktop crash backend. Only the default of 2 seconds is raised to 10 seconds, so the crash handler has time to upload; a value set to exactly 2 seconds can't be told apart from the default and is raised too. Any other value below 10 seconds logs a warning. ([#2976](https://github.com/getsentry/sentry-unity/pull/2976))
 - Android builds with minification apply all of the SDK's options to the Android SDK at runtime initialization again. Setting its logs option failed and skipped the options after it. ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
 - A second `SentrySdk.Init` while the SDK runs closes it and initializes it again with the new options and a cleared scope, and the native SDK Unity started at runtime restarts with it. A native SDK that the build or the app started keeps running as it is, with what the earlier initialization synced to its scope. With "Enable Sentry" checked in the Sentry options, a later `SentrySdk.Init` call from code replaces those options. ([#2972](https://github.com/getsentry/sentry-unity/pull/2972))
 
 ### Dependencies
 
-- Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
+- Bump .NET SDK from v6.12.1 to v7.1.0-43-g2575c3ad ([#2967](https://github.com/getsentry/sentry-unity/pull/2967), [#2977](https://github.com/getsentry/sentry-unity/pull/2977))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
   - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
 - Bump Java SDK from v8.66.0 to v8.68.0-14-ge6b7af4c ([#2948](https://github.com/getsentry/sentry-unity/pull/2948))
   - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8680)
   - [diff](https://github.com/getsentry/sentry-java/compare/8.66.0...e6b7af4c)
+  - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...2575c3ad)
 
 ## Unreleased
 

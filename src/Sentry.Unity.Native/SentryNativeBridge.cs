@@ -125,6 +125,16 @@ internal static class SentryNativeBridge
         Logger?.LogDebug("Setting ShutdownTimeout: {0}ms", shutdownTimeoutMs);
         sentry_options_set_shutdown_timeout(cOptions, shutdownTimeoutMs);
 
+#if !SENTRY_NATIVE_SWITCH
+        // The crashed player exits as soon as the crash is captured, and the `sentry-crash` handler uploads it in the
+        // background, within the shutdown timeout. The other backends ignore the upload mode.
+        if (options.UsesNativeDesktopBackend(Application.platform))
+        {
+            Logger?.LogDebug("Setting CrashUploadMode: Async");
+            sentry_options_set_crash_upload_mode(cOptions, SentryCrashUploadModeAsync);
+        }
+#endif
+
         if (options.UnityInfo.IL2CPP)
         {
             Logger?.LogDebug("Setting the native logger");
@@ -217,6 +227,14 @@ internal static class SentryNativeBridge
 
     [DllImport(SentryLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void sentry_options_set_shutdown_timeout(IntPtr options, ulong shutdown_timeout);
+
+#if !SENTRY_NATIVE_SWITCH
+    // see sentry.h: sentry_crash_upload_mode_t
+    private const int SentryCrashUploadModeAsync = 1;
+
+    [DllImport(SentryLib, CallingConvention = CallingConvention.Cdecl)]
+    private static extern void sentry_options_set_crash_upload_mode(IntPtr options, int mode);
+#endif
 
     [DllImport(SentryLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void sentry_options_set_enable_app_hang_tracking(IntPtr options, int enabled);

@@ -38,7 +38,7 @@ public class ScriptableSentryUnityOptionsTests
         StringAssert.Contains("ScreenshotCompression", optionsAsString);
         StringAssert.Contains("MaxBreadcrumbs", optionsAsString);
         StringAssert.Contains("ReportAssembliesMode", optionsAsString);
-        StringAssert.Contains("SendDefaultPii", optionsAsString);
+        StringAssert.Contains("CollectUserInfo", optionsAsString);
         StringAssert.Contains("IsEnvironmentUser", optionsAsString);
         StringAssert.Contains("EnableOfflineCaching", optionsAsString);
         StringAssert.Contains("MaxCacheItems", optionsAsString);
@@ -163,6 +163,15 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    public void LoadLegacyAsset_SendDefaultPiiOn_CollectUserInfoOn()
+    {
+        var options = LoadWithLegacyKeys(_ => { },
+            ("<CollectUserInfo>k__BackingField: 0", "<SendDefaultPii>k__BackingField: 1"));
+
+        Assert.IsTrue(options.CollectUserInfo);
+    }
+
+    [Test]
     public void LoadLegacyAsset_LogDebouncingOn_TurnsOnThrottlingWithErrorDebounceTime()
     {
         var options = LoadWithLegacyKeys(_ => { },
@@ -267,6 +276,18 @@ public class ScriptableSentryUnityOptionsTests
         Assert.IsTrue(options.EnableAppHangTracking);
         Assert.IsTrue(options.TakeLoadMigration(out var notes));
         Assert.AreEqual(0, notes.Count);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_ExperimentalBackend_IsIgnoredWithNote()
+    {
+        // Crashpad was 0 in the old enum.
+        var options = LoadWithLegacyKeys(_ => { },
+            ("_legacyDesktopBackends: -1", "<WindowsBackend>k__BackingField: 0"));
+
+        Assert.AreEqual(WindowsBackend.Native, options.WindowsBackend);
+        Assert.IsTrue(options.TakeLoadMigration(out var notes));
+        Assert.AreEqual(1, notes.Count);
     }
 
     [Test]
