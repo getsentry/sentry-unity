@@ -100,7 +100,8 @@ public static class SentryUnityOptionsExtensions
     /// crashed player exits, for as long as <c>ShutdownTimeout</c> allows. When the player on
     /// <paramref name="platform"/> uses one, raise the untouched default <c>ShutdownTimeout</c> of 2 seconds to
     /// 10 seconds so the handler has time to upload, and keep a value the user chose, with a warning when it is below
-    /// 10 seconds.
+    /// 10 seconds. <c>ShutdownTimeout</c> is a plain property and the options asset always sets it, so a value set to
+    /// exactly 2 seconds can't be told apart from the default and is raised too.
     /// </summary>
     internal static void ApplyNativeBackendShutdownTimeout(this SentryUnityOptions options, RuntimePlatform platform)
     {
