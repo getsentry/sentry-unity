@@ -47,6 +47,7 @@ Development builds report the environment `debug`, not `production`. Events, ses
 
 - Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
 - A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+- The Sentry window's Enrichment tab shows the "Override Release" and "Override Environment" boxes only when they hold a saved value, to edit or clear it. Set the release or environment in code through Options Configuration instead. Saved overrides keep working. ([#2914](https://github.com/getsentry/sentry-unity/issues/2914))
 
 ### Features
 
