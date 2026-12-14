@@ -46,6 +46,6 @@ internal static class SentryScriptableObject
     {
         var scriptableOptions = Load<ScriptableSentryUnityOptions>(ScriptableSentryUnityOptions.GetConfigPath());
         return scriptableOptions?.ToSentryUnityOptions(isBuilding: isBuilding,
-            isDevelopmentBuild: isBuilding && EditorUserBuildSettings.development);
+            isDevelopmentBuild: isBuilding && DevelopmentBuildFlag.IsDevelopmentBuild);
     }
 }
