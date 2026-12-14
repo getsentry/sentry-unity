@@ -11,34 +11,93 @@ namespace Sentry.Unity;
 [Serializable]
 public class ExperimentalSentryUnityOptions
 {
-    /// <summary>
-    /// Selects the native backend to use on macOS. Defaults to <see cref="Sentry.Unity.MacosBackend.Cocoa"/>,
-    /// which requires IL2CPP. Use <see cref="Sentry.Unity.MacosBackend.Native"/> for the out-of-process
-    /// sentry-native backend, which uploads crashes immediately and supports both IL2CPP and Mono.
-    /// When set to <see cref="Sentry.Unity.MacosBackend.Native"/>, <c>ShutdownTimeout</c> is raised to
-    /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
-    /// </summary>
-    [field: SerializeField] public MacosBackend MacosBackend { get; set; } = MacosBackend.Cocoa;
+    // The options these forwarders write to: the SentryUnityOptions or the options asset that holds this instance.
+    // Without one, the values stay here.
+    [NonSerialized] private IDesktopBackendOptions? _owner;
+    [NonSerialized] private MacosBackend _macosBackend;
+    [NonSerialized] private WindowsBackend _windowsBackend;
+    [NonSerialized] private LinuxBackend _linuxBackend;
+
+    public ExperimentalSentryUnityOptions() { }
+
+    internal ExperimentalSentryUnityOptions(IDesktopBackendOptions owner) => _owner = owner;
+
+    internal void SetOwner(IDesktopBackendOptions owner) => _owner = owner;
 
     /// <summary>
-    /// Selects the native backend to use on Windows. Defaults to <see cref="Sentry.Unity.WindowsBackend.Crashpad"/>,
-    /// which ships <c>crashpad_handler.exe</c> as the out-of-process handler. Use
-    /// <see cref="Sentry.Unity.WindowsBackend.Native"/> for sentry-native's new out-of-process <c>sentry-crash.exe</c>
-    /// daemon, which uploads crashes immediately.
-    /// When set to <see cref="Sentry.Unity.WindowsBackend.Native"/>, <c>ShutdownTimeout</c> is raised to
-    /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// Forwards to <see cref="SentryUnityOptions.MacosBackend"/>.
     /// </summary>
-    [field: SerializeField] public WindowsBackend WindowsBackend { get; set; } = WindowsBackend.Crashpad;
+    [Obsolete("Use SentryUnityOptions.MacosBackend instead. This property will be removed in a future version.")]
+    public MacosBackend MacosBackend
+    {
+        get => _owner?.MacosBackend ?? _macosBackend;
+        set
+        {
+            if (_owner is null)
+            {
+                _macosBackend = value;
+            }
+            else
+            {
+                _owner.MacosBackend = value;
+            }
+        }
+    }
 
     /// <summary>
-    /// Selects the native backend to use on Linux. Defaults to <see cref="Sentry.Unity.LinuxBackend.Breakpad"/>,
-    /// the in-process handler that uploads crashes on the next launch. Use
-    /// <see cref="Sentry.Unity.LinuxBackend.Native"/> for sentry-native's new out-of-process <c>sentry-crash</c>
-    /// daemon, which uploads crashes immediately.
-    /// When set to <see cref="Sentry.Unity.LinuxBackend.Native"/>, <c>ShutdownTimeout</c> is raised to
-    /// a minimum of 10 seconds so the out-of-process handler has time to flush before the player exits.
+    /// Forwards to <see cref="SentryUnityOptions.WindowsBackend"/>.
     /// </summary>
-    [field: SerializeField] public LinuxBackend LinuxBackend { get; set; } = LinuxBackend.Breakpad;
+    [Obsolete("Use SentryUnityOptions.WindowsBackend instead. This property will be removed in a future version.")]
+    public WindowsBackend WindowsBackend
+    {
+        get => _owner?.WindowsBackend ?? _windowsBackend;
+        set
+        {
+            if (_owner is null)
+            {
+                _windowsBackend = value;
+            }
+            else
+            {
+                _owner.WindowsBackend = value;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Forwards to <see cref="SentryUnityOptions.LinuxBackend"/>.
+    /// </summary>
+    [Obsolete("Use SentryUnityOptions.LinuxBackend instead. This property will be removed in a future version.")]
+    public LinuxBackend LinuxBackend
+    {
+        get => _owner?.LinuxBackend ?? _linuxBackend;
+        set
+        {
+            if (_owner is null)
+            {
+                _linuxBackend = value;
+            }
+            else
+            {
+                _owner.LinuxBackend = value;
+            }
+        }
+    }
+
+    // Reads the backends that options assets saved before carry under Experimental. They no longer apply: any of them
+    // being there sets this, and the options asset says so once on load.
+    [SerializeField]
+    [FormerlySerializedAs("<MacosBackend>k__BackingField")]
+    [FormerlySerializedAs("<WindowsBackend>k__BackingField")]
+    [FormerlySerializedAs("<LinuxBackend>k__BackingField")]
+    private int _legacyDesktopBackends = -1;
+
+    internal bool TakeLegacyDesktopBackends()
+    {
+        var found = _legacyDesktopBackends >= 0;
+        _legacyDesktopBackends = -1;
+        return found;
+    }
 
     // Reads the experimental native app hang tracking switch that options assets saved before carry. The options asset
     // turns App Hang Tracking on once on load when it was on.

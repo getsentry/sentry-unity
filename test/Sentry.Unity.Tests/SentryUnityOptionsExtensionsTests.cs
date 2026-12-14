@@ -237,4 +237,45 @@ public class SentryUnityOptionsExtensionsTests
         Assert.IsFalse(RuntimePlatform.PS5.IsSwitch2());
         Assert.IsFalse(RuntimePlatform.WindowsPlayer.IsSwitch2());
     }
+
+    [Test]
+    public void ApplyNativeBackendShutdownTimeout_NativeBackendWithDefaultShutdownTimeout_RaisesToTenSeconds()
+    {
+        var options = new SentryUnityOptions(unityInfo: new TestUnityInfo());
+
+        options.ApplyNativeBackendShutdownTimeout(RuntimePlatform.WindowsPlayer);
+
+        Assert.AreEqual(TimeSpan.FromSeconds(10), options.ShutdownTimeout);
+    }
+
+    [Test]
+    public void ApplyNativeBackendShutdownTimeout_NativeBackendWithUserShutdownTimeout_KeepsIt()
+    {
+        var options = new SentryUnityOptions(unityInfo: new TestUnityInfo()) { ShutdownTimeout = TimeSpan.FromSeconds(5) };
+
+        options.ApplyNativeBackendShutdownTimeout(RuntimePlatform.LinuxPlayer);
+
+        Assert.AreEqual(TimeSpan.FromSeconds(5), options.ShutdownTimeout);
+    }
+
+    [Test]
+    public void ApplyNativeBackendShutdownTimeout_PlayerNotOnNativeBackend_KeepsDefaultShutdownTimeout()
+    {
+        var options = new SentryUnityOptions(unityInfo: new TestUnityInfo()) { WindowsBackend = WindowsBackend.Crashpad };
+
+        options.ApplyNativeBackendShutdownTimeout(RuntimePlatform.WindowsPlayer);
+
+        Assert.AreEqual(TimeSpan.FromSeconds(2), options.ShutdownTimeout);
+    }
+
+    [TestCase(true, 2)]
+    [TestCase(false, 10)]
+    public void ApplyNativeBackendShutdownTimeout_MacosAuto_RaisesOnlyUnderMono(bool il2cpp, int expectedSeconds)
+    {
+        var options = new SentryUnityOptions(unityInfo: new TestUnityInfo { IL2CPP = il2cpp });
+
+        options.ApplyNativeBackendShutdownTimeout(RuntimePlatform.OSXPlayer);
+
+        Assert.AreEqual(TimeSpan.FromSeconds(expectedSeconds), options.ShutdownTimeout);
+    }
 }

@@ -46,10 +46,6 @@ public class IntegrationOptionsConfiguration : SentryOptionsConfiguration
         options.AndroidNativeInitializationType = NativeInitializationType.Runtime;
         options.IosNativeInitializationType = NativeInitializationType.Runtime;
 
-        options.Experimental.MacosBackend = MacosBackend.Cocoa;
-        options.Experimental.WindowsBackend = WindowsBackend.Crashpad;
-        options.Experimental.LinuxBackend = LinuxBackend.Breakpad;
-
         Debug.Log("Sentry: IntegrationOptionsConfig::Configure() finished");
     }
 }
