@@ -40,9 +40,12 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
 - Replay stays off without async GPU readback, or when Unity's recorder fails to install: the replay's sample rates
   stay unset, so sentry-java never starts one. Errors and sessions still report.
 - Unity captures the frames, and sentry-java encodes and sends them, through sentry-android-replay's internal hooks
-  for hybrid SDKs (`ReplayIntegration.setRecorderFactory`, `ReplayFrameReceiver.onFrame`).
+  for hybrid SDKs: `ReplayIntegration.setRecorder` in the options callback, and each frame's RGBA pixels to the
+  integration's `onScreenshotRecorded(byte[], int, int)` in one JNI call.
 - sentry-java works out the recording's size from the window and hands it to the recorder's
   `onConfigurationChanged`, again on each rotation. Unity never reports a size: each config starts a new segment.
+  sentry-java sizes a recorder set with `setRecorder` only while `SentryReplayOptions.isTrackConfiguration`
+  is on (the default): Unity must leave it on.
 - Unity's pause and resume drive the replay through its manual pause, so no segment covers the time away.
   sentry-java's own lifecycle watcher is off: `SentryJava.Init` turns off auto session tracking and app lifecycle
   breadcrumbs, which it needs. After a background longer than `AutoSessionTrackingInterval`, a new replay starts.

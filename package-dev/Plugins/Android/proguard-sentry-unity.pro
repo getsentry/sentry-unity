@@ -21,14 +21,12 @@
 -keep class io.sentry.protocol.** { *; }
 -keep class io.sentry.android.core.internal.util.AndroidConnectionStatusProvider { *; }
 -keep class io.sentry.android.core.internal.util.NetworkConnection { *; }
-# Experimental session replay: options, the replay controller and the recorder Unity provides through the
-# replay's internal hooks for Hybrid SDKs.
+# Experimental session replay: options, the replay controller, and the replay integration and recorder interface
+# Unity reaches through the replay's internal hooks for hybrid SDKs (`setRecorder`, `onScreenshotRecorded`).
 -keep class io.sentry.SentryReplayOptions { *; }
 -keep class io.sentry.SentryReplayOptions$SentryReplayQuality { *; }
 -keep interface io.sentry.ReplayController { *; }
 -keep class io.sentry.android.replay.ReplayIntegration { *; }
 -keep interface io.sentry.android.replay.Recorder { *; }
--keep interface io.sentry.android.replay.ReplayRecorderFactory { *; }
--keep interface io.sentry.android.replay.ReplayFrameReceiver { *; }
 -keep class io.sentry.android.replay.ScreenshotRecorderConfig { *; }
 -dontwarn io.sentry.**

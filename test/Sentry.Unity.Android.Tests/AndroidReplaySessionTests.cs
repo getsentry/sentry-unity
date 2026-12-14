@@ -133,6 +133,19 @@ public class AndroidReplaySessionTests
     }
 
     [Test]
+    public void CloseCallback_DropsTheReplayControllerForTheNextInit()
+    {
+        var options = new SentryUnityOptions();
+        options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+        SentryNativeAndroid.Configure(options);
+
+        options.NativeSupportCloseCallback!.Invoke(false);
+
+        // The old controller holds the closed bridge: the next Init must create one on its own.
+        Assert.IsNull(SentryNativeAndroid.ReplayController);
+    }
+
+    [Test]
     public void Configure_SessionReplay_PausesOncePerBackground()
     {
         var options = new SentryUnityOptions { AutoSessionTrackingInterval = TimeSpan.FromHours(1) };

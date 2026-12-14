@@ -135,7 +135,7 @@ public class NativeAppUserTests
     }
 
     [Test]
-    public void Process_SendDefaultPiiDefaults_UsesAppUserAndKeepsIpAddress()
+    public void Process_UserInfoDefaults_UsesAppUserAndKeepsIpAddress()
     {
         var sut = GetSut();
         var scope = new Scope(new SentryOptions());

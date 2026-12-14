@@ -30,6 +30,12 @@ public class ScriptableSentryUnityOptionsTests
         public override void Configure(SentryUnityOptions options) => GotCalled = true;
     }
 
+    class UserInfoOffConfiguration : SentryOptionsConfiguration
+    {
+        public override void Configure(SentryUnityOptions options) =>
+            options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
+    }
+
     [SetUp]
     public void Setup() => _fixture = new Fixture();
     private Fixture _fixture = null!;
@@ -51,7 +57,6 @@ public class ScriptableSentryUnityOptionsTests
             AttachScreenshot = true,
             MaxBreadcrumbs = 1,
             ReportAssembliesMode = ReportAssembliesMode.None,
-            SendDefaultPii = true,
             IsEnvironmentUser = true,
             MaxCacheItems = 1,
             CacheDirectoryPath = enableOfflineCaching ? _fixture.Application.PersistentDataPath : null,
@@ -64,6 +69,7 @@ public class ScriptableSentryUnityOptionsTests
             Debug = true,
             DiagnosticLevel = SentryLevel.Info,
         };
+        expectedOptions.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = true);
 
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
         scriptableOptions.Enabled = expectedOptions.Enabled;
@@ -76,7 +82,7 @@ public class ScriptableSentryUnityOptionsTests
         scriptableOptions.AttachScreenshot = expectedOptions.AttachScreenshot;
         scriptableOptions.MaxBreadcrumbs = expectedOptions.MaxBreadcrumbs;
         scriptableOptions.ReportAssembliesMode = expectedOptions.ReportAssembliesMode;
-        scriptableOptions.SendDefaultPii = expectedOptions.SendDefaultPii;
+        scriptableOptions.CollectUserInfo = expectedOptions.CollectsUserInfo;
         scriptableOptions.IsEnvironmentUser = expectedOptions.IsEnvironmentUser;
         scriptableOptions.MaxCacheItems = expectedOptions.MaxCacheItems;
         scriptableOptions.EnableOfflineCaching = enableOfflineCaching;
@@ -188,6 +194,31 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ToSentryUnityOptions_CollectUserInfo_SetsUserInfo(bool collectUserInfo)
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.CollectUserInfo = collectUserInfo;
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.AreEqual(collectUserInfo, options.CollectsUserInfo);
+    }
+
+    [Test]
+    public void ToSentryUnityOptions_CollectUserInfoWithOptionsConfiguration_ConfigurationOverridesUserInfo()
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.CollectUserInfo = true;
+        scriptableOptions.OptionsConfiguration = ScriptableObject.CreateInstance<UserInfoOffConfiguration>();
+
+        var options = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
+
+        Assert.IsFalse(options.CollectsUserInfo);
+    }
+
+    [Test]
     public void ToSentryUnityOptions_WebExceptionFilterAdded()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
@@ -224,60 +255,28 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
-    public void Experimental_MacosBackend_DefaultValue_IsCocoa()
+    public void DesktopBackends_DefaultValues_AreNativeAndAuto()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
 
-        Assert.AreEqual(MacosBackend.Cocoa, scriptableOptions.Experimental.MacosBackend);
+        Assert.AreEqual(WindowsBackend.Native, scriptableOptions.WindowsBackend);
+        Assert.AreEqual(LinuxBackend.Native, scriptableOptions.LinuxBackend);
+        Assert.AreEqual(MacosBackend.Auto, scriptableOptions.MacosBackend);
     }
 
     [Test]
-    public void ToSentryUnityOptions_MacosBackendNative_Propagates()
+    public void ToSentryUnityOptions_DesktopBackends_Propagate()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.MacosBackend = MacosBackend.Native;
+        scriptableOptions.WindowsBackend = WindowsBackend.Crashpad;
+        scriptableOptions.LinuxBackend = LinuxBackend.Breakpad;
+        scriptableOptions.MacosBackend = MacosBackend.Cocoa;
 
         var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
 
-        Assert.AreEqual(MacosBackend.Native, options.Experimental.MacosBackend);
-    }
-
-    [Test]
-    public void Experimental_WindowsBackend_DefaultValue_IsCrashpad()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-
-        Assert.AreEqual(WindowsBackend.Crashpad, scriptableOptions.Experimental.WindowsBackend);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_WindowsBackendNative_Propagates()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.WindowsBackend = WindowsBackend.Native;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(WindowsBackend.Native, options.Experimental.WindowsBackend);
-    }
-
-    [Test]
-    public void Experimental_LinuxBackend_DefaultValue_IsBreakpad()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-
-        Assert.AreEqual(LinuxBackend.Breakpad, scriptableOptions.Experimental.LinuxBackend);
-    }
-
-    [Test]
-    public void ToSentryUnityOptions_LinuxBackendNative_Propagates()
-    {
-        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
-        scriptableOptions.Experimental.LinuxBackend = LinuxBackend.Native;
-
-        var options = scriptableOptions.ToSentryUnityOptions(_fixture.Application);
-
-        Assert.AreEqual(LinuxBackend.Native, options.Experimental.LinuxBackend);
+        Assert.AreEqual(WindowsBackend.Crashpad, options.WindowsBackend);
+        Assert.AreEqual(LinuxBackend.Breakpad, options.LinuxBackend);
+        Assert.AreEqual(MacosBackend.Cocoa, options.MacosBackend);
     }
 
     [Test]
@@ -307,7 +306,7 @@ public class ScriptableSentryUnityOptionsTests
         Assert.AreEqual(expected.AttachScreenshot, actual.AttachScreenshot);
         Assert.AreEqual(expected.MaxBreadcrumbs, actual.MaxBreadcrumbs);
         Assert.AreEqual(expected.ReportAssembliesMode, actual.ReportAssembliesMode);
-        Assert.AreEqual(expected.SendDefaultPii, actual.SendDefaultPii);
+        Assert.AreEqual(expected.CollectsUserInfo, actual.CollectsUserInfo);
         Assert.AreEqual(expected.IsEnvironmentUser, actual.IsEnvironmentUser);
         Assert.AreEqual(expected.MaxCacheItems, actual.MaxCacheItems);
         Assert.AreEqual(expected.InitCacheFlushTimeout, actual.InitCacheFlushTimeout);
