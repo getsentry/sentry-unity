@@ -50,6 +50,7 @@ public class SentryWindow : EditorWindow
     public event Action<ValidationError> OnValidationError = _ => { };
 
     private int _currentTab = 0;
+    private EnrichmentTab.OverrideBoxes _overrideBoxes;
     private Vector2 _scrollPosition = Vector2.zero;
     private readonly string[] _tabs =
     {
@@ -87,6 +88,7 @@ public class SentryWindow : EditorWindow
         Options = SentryScriptableObject.CreateOrLoad<ScriptableSentryUnityOptions>(OptionsPath);
         CliOptions = SentryScriptableObject.CreateOrLoad<SentryCliOptions>(CliOptionsPath);
         ErrorIcon = EditorGUIUtility.Load("icons/console.erroricon.png") as Texture2D;
+        _overrideBoxes = EnrichmentTab.OverrideBoxes.ForSaved(Options);
     }
 
     internal static void SaveWizardResult(WizardConfiguration config)
@@ -127,6 +129,7 @@ public class SentryWindow : EditorWindow
             // Edge-case: Lose focus so currently selected fields don't "bleed" through like DSN -> Override Release
             GUI.FocusControl(null);
             _currentTab = selectedTab;
+            _overrideBoxes = EnrichmentTab.OverrideBoxes.ForSaved(Options);
         }
 
         EditorGUI.BeginDisabledGroup(!Options.Enabled);
@@ -146,7 +149,7 @@ public class SentryWindow : EditorWindow
                 LoggingTab.Display(Options);
                 break;
             case 2:
-                EnrichmentTab.Display(Options);
+                EnrichmentTab.Display(Options, _overrideBoxes);
                 break;
             case 3:
                 TransportTab.Display(Options);
