@@ -38,7 +38,7 @@ public class ScriptableSentryUnityOptionsTests
         StringAssert.Contains("ScreenshotCompression", optionsAsString);
         StringAssert.Contains("MaxBreadcrumbs", optionsAsString);
         StringAssert.Contains("ReportAssembliesMode", optionsAsString);
-        StringAssert.Contains("SendDefaultPii", optionsAsString);
+        StringAssert.Contains("CollectUserInfo", optionsAsString);
         StringAssert.Contains("IsEnvironmentUser", optionsAsString);
         StringAssert.Contains("EnableOfflineCaching", optionsAsString);
         StringAssert.Contains("MaxCacheItems", optionsAsString);
@@ -160,6 +160,15 @@ public class ScriptableSentryUnityOptionsTests
 
         Assert.IsTrue(reloaded.BreadcrumbsForWarnings);
         Assert.IsFalse(reloaded.BreadcrumbsForErrors);
+    }
+
+    [Test]
+    public void LoadLegacyAsset_SendDefaultPiiOn_CollectUserInfoOn()
+    {
+        var options = LoadWithLegacyKeys(_ => { },
+            ("<CollectUserInfo>k__BackingField: 0", "<SendDefaultPii>k__BackingField: 1"));
+
+        Assert.IsTrue(options.CollectUserInfo);
     }
 
     [Test]

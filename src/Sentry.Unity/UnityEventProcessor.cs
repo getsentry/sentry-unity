@@ -27,6 +27,14 @@ internal class UnityEventProcessor :
     public SentryTransaction Process(SentryTransaction transaction)
     {
         SetEventContext(transaction);
+
+        // The .NET SDK redacts URL credentials only while data collection isn't configured, and Unity always
+        // configures it.
+        if (!_sentryOptions.CollectsUserInfo)
+        {
+            transaction.Redact();
+        }
+
         return transaction;
     }
 
@@ -34,7 +42,10 @@ internal class UnityEventProcessor :
     {
         SetEventContext(@event);
 
-        @event.ServerName = null;
+        if (!_sentryOptions.CollectsUserInfo)
+        {
+            @event.Redact();
+        }
 
         return @event;
     }

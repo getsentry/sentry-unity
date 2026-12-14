@@ -56,8 +56,8 @@ internal static class SentryCocoaBridgeProxy
             OptionsSetDouble(cOptions, "sampleRate", options.SampleRate.Value);
         }
 
-        Logger?.LogDebug("Setting SendDefaultPii: {0}", options.SendDefaultPii);
-        OptionsSetInt(cOptions, "sendDefaultPii", options.SendDefaultPii ? 1 : 0);
+        Logger?.LogDebug("Setting SendDefaultPii: {0}", options.CollectsUserInfo);
+        OptionsSetInt(cOptions, "sendDefaultPii", options.CollectsUserInfo ? 1 : 0);
 
         var attachScreenshot = ShouldAttachScreenshot(options, platform);
         if (options.AttachScreenshot && platform == RuntimePlatform.IPhonePlayer && !attachScreenshot)
