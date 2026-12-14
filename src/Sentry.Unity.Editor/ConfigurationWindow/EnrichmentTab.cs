@@ -18,8 +18,8 @@ internal static class EnrichmentTab
             EditorGUI.indentLevel++;
 
             options.IsEnvironmentUser = EditorGUILayout.Toggle(
-                new GUIContent("Auto Set UserName", "Whether to report the 'Environment.UserName' as " +
-                                                    "the User affected in the event. Disabled by default."),
+                new GUIContent("Environment User Name", "Sends the machine's 'Environment.UserName' as the " +
+                                                        "user's name. Needs 'Collect user info' on."),
                 options.IsEnvironmentUser);
 
             EditorGUI.indentLevel--;
