@@ -27,7 +27,9 @@ Remove-Item "$(GetNewProjectPath)/Library/*.pid" -ErrorAction SilentlyContinue
 
 if ($Platform -eq "Switch")
 {
-    $unityArgs += @("-buildTarget", "Switch")
+    # The first build opens the Sentry window to configure the options. On a runner without a display, the editor
+    # crashes creating that window's Direct3D 12 swap chain, so it runs without a graphics device.
+    $unityArgs += @("-buildTarget", "Switch", "-nographics")
 }
 
 # The first build after Sentry was added configures its options: they're saved as assets, which later builds keep
