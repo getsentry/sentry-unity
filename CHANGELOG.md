@@ -44,6 +44,9 @@ Types the SDK only uses within itself are internal: `SentryPlatformServices`, `I
 - Bump .NET SDK from v6.12.1-53-gd4a1de12 to v7.1.0-26-g9907cb7b ([#2967](https://github.com/getsentry/sentry-unity/pull/2967))
   - [changelog](https://github.com/getsentry/sentry-dotnet/blob/main/CHANGELOG.md#710)
   - [diff](https://github.com/getsentry/sentry-dotnet/compare/6.12.1...9907cb7b)
+- Bump Java SDK from v8.66.0 to v8.68.0-14-ge6b7af4c ([#2948](https://github.com/getsentry/sentry-unity/pull/2948))
+  - [changelog](https://github.com/getsentry/sentry-java/blob/main/CHANGELOG.md#8680)
+  - [diff](https://github.com/getsentry/sentry-java/compare/8.66.0...e6b7af4c)
 
 ## Unreleased
 
