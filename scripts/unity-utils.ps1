@@ -106,6 +106,13 @@ function RunUnity([string] $unityPath, [string[]] $arguments, [switch] $ReturnLo
 
     $arguments += @("-logfile", $logFilePath)
 
+    # Unity runs headless here. On runners without a display, an editor that renders can crash opening a window,
+    # e.g. the Sentry window the first integration test build opens to configure the options.
+    if (-not ($arguments -icontains "-nographics"))
+    {
+        $arguments += "-nographics"
+    }
+
     $stopwatchTotal = [System.Diagnostics.Stopwatch]::new()
     $stopwatchTotal.Start()
     $stopwatch = [System.Diagnostics.Stopwatch]::new()
