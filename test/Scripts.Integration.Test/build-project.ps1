@@ -30,6 +30,13 @@ if ($Platform -eq "Switch")
     $unityArgs += @("-buildTarget", "Switch")
 }
 
+# The first build opens the Sentry window to configure the options. The console builds run on runners without a
+# display, where an editor that renders with Direct3D 12 crashes creating that window's swap chain.
+if ($Platform -in @("Switch", "XSX", "XB1", "PS5"))
+{
+    $unityArgs += "-nographics"
+}
+
 # The first build after Sentry was added configures its options: they're saved as assets, which later builds keep
 $optionsAssets = @("$(GetNewProjectAssetsPath)/Plugins/Sentry/SentryCliOptions.asset", "$(GetNewProjectAssetsPath)/Resources/Sentry/SentryOptions.asset")
 $manifest = Get-Content "$(GetNewProjectPath)/Packages/manifest.json" -Raw | ConvertFrom-Json
