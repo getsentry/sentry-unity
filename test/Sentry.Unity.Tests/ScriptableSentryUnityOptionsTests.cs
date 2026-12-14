@@ -118,6 +118,21 @@ public class ScriptableSentryUnityOptionsTests
     }
 
     [Test]
+    [TestCase("", "debug")]
+    [TestCase("staging", "staging")]
+    public void ToSentryUnityOptions_DevelopmentBuild_EnvironmentOverrideWins(string environmentOverride,
+        string expectedEnvironment)
+    {
+        var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
+        scriptableOptions.EnvironmentOverride = environmentOverride;
+
+        var options = scriptableOptions.ToSentryUnityOptions(
+            application: new TestApplication(isEditor: false, isDevelopmentBuild: true));
+
+        Assert.AreEqual(expectedEnvironment, options.Environment);
+    }
+
+    [Test]
     public void ToSentryUnityOptions_NewOptions_CaptureNoStructuredLogs()
     {
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();

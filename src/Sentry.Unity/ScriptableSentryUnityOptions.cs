@@ -360,11 +360,13 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
     internal SentryUnityOptions ToSentryUnityOptions(
         IApplication? application = null,
         ISentryUnityInfo? unityInfo = null,
-        bool isBuilding = false)
+        bool isBuilding = false,
+        bool isDevelopmentBuild = false)
     {
         application ??= ApplicationAdapter.Instance;
 
-        var options = new SentryUnityOptions(application, unityInfo: unityInfo, isBuilding: isBuilding)
+        var options = new SentryUnityOptions(application, unityInfo: unityInfo, isBuilding: isBuilding,
+            isDevelopmentBuild: isDevelopmentBuild)
         {
             Enabled = Enabled,
             Dsn = Dsn,

@@ -19,9 +19,11 @@ public sealed class TestApplication : IApplication
         string buildGUID = "",
         string unityVersion = "",
         string? persistentDataPath = null,
-        RuntimePlatform platform = RuntimePlatform.WindowsEditor)
+        RuntimePlatform platform = RuntimePlatform.WindowsEditor,
+        bool isDevelopmentBuild = false)
     {
         IsEditor = isEditor;
+        IsDevelopmentBuild = isDevelopmentBuild;
         ProductName = productName;
         Version = version;
         BuildGUID = buildGUID;
@@ -35,6 +37,7 @@ public sealed class TestApplication : IApplication
     public event Action? Quitting;
     public string ActiveSceneName => "TestSceneName";
     public bool IsEditor { get; set; }
+    public bool IsDevelopmentBuild { get; set; }
     public string ProductName { get; }
     public string Version { get; }
     public string BuildGUID { get; }

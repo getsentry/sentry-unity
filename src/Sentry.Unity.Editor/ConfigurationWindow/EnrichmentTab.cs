@@ -114,8 +114,8 @@ internal static class EnrichmentTab
                 options.ReleaseOverride);
 
             options.EnvironmentOverride = EditorGUILayout.TextField(
-                new GUIContent("Override Environment", "Auto detects 'production' or 'editor' by " +
-                                                       "default based on 'Application.isEditor'." +
+                new GUIContent("Override Environment", "Defaults to 'editor' in the Editor, 'debug' in " +
+                                                       "development builds and 'production' otherwise." +
                                                        "\nThis option is an override."),
                 options.EnvironmentOverride);
         }

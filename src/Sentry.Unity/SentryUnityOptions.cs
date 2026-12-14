@@ -566,7 +566,8 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
     internal SentryUnityOptions(IApplication? application = null,
         SentryMonoBehaviour? behaviour = null,
         ISentryUnityInfo? unityInfo = null,
-        bool isBuilding = false)
+        bool isBuilding = false,
+        bool isDevelopmentBuild = false)
     {
         Experimental = new ExperimentalSentryUnityOptions(this);
 
@@ -683,8 +684,10 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
             Release = application.Version;
         }
 
-        Environment = application.IsEditor && !isBuilding
-            ? "editor"
+        // While building, the Editor says whether the player is a development build: in the Editor itself, every
+        // build counts as one.
+        Environment = application.IsEditor && !isBuilding ? "editor"
+            : (isBuilding ? isDevelopmentBuild : application.IsDevelopmentBuild) ? "debug"
             : "production";
 
         DefaultRelease = Release;

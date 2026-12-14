@@ -17,8 +17,10 @@ public sealed class SentryUnityOptionsTests
             buildGUID: "12345",
             persistentDataPath: "test/persistent/data/path");
         public bool IsBuilding { get; set; }
+        public bool IsDevelopmentBuild { get; set; }
 
-        public SentryUnityOptions GetSut() => new(Application, isBuilding: IsBuilding);
+        public SentryUnityOptions GetSut() =>
+            new(Application, isBuilding: IsBuilding, isDevelopmentBuild: IsDevelopmentBuild);
     }
 
     [SetUp]
@@ -26,14 +28,20 @@ public sealed class SentryUnityOptionsTests
     private Fixture _fixture = null!;
 
     [Test]
-    [TestCase(true, true, "production")]
-    [TestCase(true, false, "editor")]
-    [TestCase(false, false, "production")]
-    [TestCase(false, true, "production")]
-    public void Ctor_Environment_IsNull(bool isEditor, bool isBuilding, string expectedEnvironment)
+    // In the Editor
+    [TestCase(true, false, true, false, "editor")]
+    // While building: the Editor's own debug flag doesn't count, the build's does
+    [TestCase(true, true, true, false, "production")]
+    [TestCase(true, true, false, true, "debug")]
+    // In a player
+    [TestCase(false, false, false, false, "production")]
+    [TestCase(false, false, true, false, "debug")]
+    public void Ctor_Environment_DependsOnEditorAndDevelopmentBuild(bool isEditor, bool isBuilding,
+        bool isDebugApplication, bool isDevelopmentBuild, string expectedEnvironment)
     {
-        _fixture.Application = new TestApplication(isEditor: isEditor);
+        _fixture.Application = new TestApplication(isEditor: isEditor, isDevelopmentBuild: isDebugApplication);
         _fixture.IsBuilding = isBuilding;
+        _fixture.IsDevelopmentBuild = isDevelopmentBuild;
 
         var sut = _fixture.GetSut();
 

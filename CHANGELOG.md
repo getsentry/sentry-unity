@@ -41,6 +41,8 @@ What the SDK collects about the player is set through data collection, not `Send
 - `ScriptableSentryUnityOptions.SendDefaultPii` is renamed to `CollectUserInfo`, and the Enrichment tab's "Send default PII" toggle to "Collect user info". An options asset saved with the toggle on loads with "Collect user info" on. A `SentryOptionsConfiguration` script runs after the toggle is applied and can change it.
 - Events for failed HTTP requests and GraphQL errors carry no cookies, request or response headers, bodies or GraphQL documents and variables, whether or not user info is on. Turn each on with `ConfigureDataCollection`, for example `dataCollection.Cookies = KeyValueCollectionBehavior.DenyList()` or `dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList()`. Query strings are sent with sensitive parameters filtered, as before, and URL fragments are now sent filtered the same way.
 
+Development builds report the environment `debug`, not `production`. Events, sessions, structured logs and metrics from a development build use `debug`, and so do the native SDKs, unless the options set an environment. Release builds report `production` and the Editor `editor`, as before. Alerts, dashboards and filters that look for `production` no longer see development builds: to keep a development build in `production`, set `options.Environment = "production"`. ([#590](https://github.com/getsentry/sentry-unity/issues/590))
+
 ### Behavioral Changes
 
 - Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
