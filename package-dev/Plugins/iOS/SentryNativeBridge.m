@@ -499,11 +499,11 @@ char *_Nullable SentryNativeBridgeGetReplayId()
     return replayId.length > 0 ? strdup(replayId.UTF8String) : NULL;
 }
 
-// Lets Unity capture the replay's frames, for every replay started afterwards until the SDK closes: call it after each
-// start of the SDK, before the replay starts. sentry-cocoa sets the provider on the main thread, right away when called
+// Installs Unity's frame provider, which supplies every replay frame until the SDK closes: call it after each start of
+// the SDK, before the replay starts. sentry-cocoa sets the provider on the main thread, right away when called
 // there and otherwise queued ahead of a replay start queued later. Returns 1 when the provider is set, and 0 when the
 // SDK isn't running.
-int SentryNativeBridgeReplayUseUnityCapture()
+int SentryNativeBridgeReplayInstallFrameProvider()
 {
     if (![SentryObjCSDK isEnabled]) {
         return 0;

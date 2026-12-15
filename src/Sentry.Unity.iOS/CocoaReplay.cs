@@ -25,10 +25,10 @@ internal interface ICocoaReplay
     string? GetReplayId();
 
     /// <summary>
-    /// Lets Unity capture the frames of every replay started afterwards. Returns whether sentry-cocoa took Unity's
-    /// frame provider.
+    /// Installs Unity's frame provider in sentry-cocoa, which takes every replay frame from Unity until the SDK closes.
+    /// Returns whether sentry-cocoa took it: when it didn't, replay stays off.
     /// </summary>
-    bool UseUnityCapture();
+    bool InstallFrameProvider();
 
     /// <summary>
     /// Takes the frame request sentry-cocoa made, with the frame's size in points. Returns the request's id, or 0 when
@@ -57,7 +57,7 @@ internal sealed class CocoaReplayBridge : ICocoaReplay
     public void Stop() => SentryCocoaBridgeProxy.ReplayStop();
     public bool Capture() => SentryCocoaBridgeProxy.ReplayCapture() == 1;
     public string? GetReplayId() => SentryCocoaBridgeProxy.GetReplayId();
-    public bool UseUnityCapture() => SentryCocoaBridgeProxy.ReplayUseUnityCapture() == 1;
+    public bool InstallFrameProvider() => SentryCocoaBridgeProxy.ReplayInstallFrameProvider() == 1;
 
     public int TakeFrameRequest(out int width, out int height) =>
         SentryCocoaBridgeProxy.ReplayTakeFrameRequest(out width, out height);
@@ -109,7 +109,7 @@ internal sealed class CocoaReplayLifecycle
     public static CocoaReplaySession? Use(SentryUnityOptions options, ICocoaReplay replay,
         Func<double>? random = null)
     {
-        if (!InstallUnityCapture(options, replay))
+        if (!InstallFrameProvider(options, replay))
         {
             return null;
         }
@@ -127,12 +127,12 @@ internal sealed class CocoaReplayLifecycle
         return lifecycle._session;
     }
 
-    private static bool InstallUnityCapture(SentryUnityOptions options, ICocoaReplay replay)
+    private static bool InstallFrameProvider(SentryUnityOptions options, ICocoaReplay replay)
     {
         const string replayOff = "Failed to install Unity's frame capture in the iOS SDK. Session replay is off.";
         try
         {
-            if (replay.UseUnityCapture())
+            if (replay.InstallFrameProvider())
             {
                 options.DiagnosticLogger?.LogDebug("Session replay records the frames Unity captures.");
                 return true;

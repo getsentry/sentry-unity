@@ -23,7 +23,7 @@
 
 ## Session Replay (Experimental, iOS)
 
-- The options are the ones Android uses: the Session Replay controls in the Advanced tab's Experimental section, or
+- Options: the Session Replay controls in the Advanced tab's Experimental section, or
   `options.Experimental.SessionReplay` in code. Replay is on when either sample rate is above 0.
 - Replay is runtime-init only: `CocoaReplaySession.Setup` logs that build-time and external initialization ignore it.
   `SentryCocoaBridgeProxy.Init` passes the sample rates and quality to sentry-cocoa's `sessionReplay` options.

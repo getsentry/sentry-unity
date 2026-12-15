@@ -26,14 +26,14 @@ public class CocoaReplayTests
     public void TearDown() => _options.NativeSupportCloseCallback?.Invoke(false);
 
     [Test]
-    public void Use_SessionSampled_InstallsUnityCaptureAndStartsSessionReplay()
+    public void Use_SessionSampled_InstallsFrameProviderAndStartsSessionReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 0.5;
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0.4);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start" }, _replay.Calls);
     }
 
     [Test]
@@ -44,7 +44,7 @@ public class CocoaReplayTests
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0.5);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "StartBuffering" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "StartBuffering" }, _replay.Calls);
     }
 
     [Test]
@@ -54,7 +54,7 @@ public class CocoaReplayTests
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0.9);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider" }, _replay.Calls);
     }
 
     [Test]
@@ -68,30 +68,30 @@ public class CocoaReplayTests
     }
 
     [Test]
-    public void Use_UnityCaptureNotInstalled_LeavesReplayOffAndLogsError()
+    public void Use_FrameProviderNotInstalled_LeavesReplayOffAndLogsError()
     {
         _replay.Installed = false;
 
-        var session = UseUnityCapture();
+        var session = UseReplay();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider" }, _replay.Calls);
         Assert.IsNull(session);
         Assert.IsNull(_options.NativeSupportCloseCallback);
         Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
     }
 
     [Test]
-    public void Use_UnityCaptureThrows_LeavesReplayOffAndLogsError()
+    public void Use_FrameProviderInstallThrows_LeavesReplayOffAndLogsError()
     {
-        _replay.UseUnityCaptureThrows = true;
+        _replay.InstallFrameProviderThrows = true;
 
-        var session = UseUnityCapture();
+        var session = UseReplay();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider" }, _replay.Calls);
         Assert.IsNull(session);
         Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error && log.exception is not null));
     }
@@ -147,7 +147,7 @@ public class CocoaReplayTests
     }
 
     [Test]
-    public void Setup_RuntimeInitWithReadback_InstallsUnityCaptureAndReturnsSession()
+    public void Setup_RuntimeInitWithReadback_InstallsFrameProviderAndReturnsSession()
     {
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
@@ -155,7 +155,7 @@ public class CocoaReplayTests
         var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord, _replay, () => 0.5);
 
         Assert.IsInstanceOf<CocoaReplaySession>(session);
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "StartBuffering" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "StartBuffering" }, _replay.Calls);
     }
 
     [Test]
@@ -168,7 +168,7 @@ public class CocoaReplayTests
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Resume" },
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start", "CancelFrameRequest", "Pause", "Resume" },
             _replay.Calls);
     }
 
@@ -185,7 +185,7 @@ public class CocoaReplayTests
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
         CollectionAssert.AreEqual(
-            new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Stop", "StartBuffering" },
+            new[] { "InstallFrameProvider", "Start", "CancelFrameRequest", "Pause", "Stop", "StartBuffering" },
             _replay.Calls);
     }
 
@@ -200,21 +200,22 @@ public class CocoaReplayTests
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest", "Stop" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start", "CancelFrameRequest", "Stop" },
+            _replay.Calls);
     }
 
     // pins existing behaviour
     [Test]
-    public void SdkStartedAgainAfterClose_InstallsUnityCaptureAgainBeforeTheReplayStarts()
+    public void SdkStartedAgainAfterClose_InstallsFrameProviderAgainBeforeTheReplayStarts()
     {
-        UseUnityCapture();
+        UseReplay();
         _options.NativeSupportCloseCallback?.Invoke(false);
         _options.NativeSupportCloseCallback = null;
         _replay.Calls.Clear();
 
         CocoaReplayLifecycle.Use(_options, _replay, () => 0);
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start" }, _replay.Calls);
     }
 
     [Test]
@@ -239,8 +240,8 @@ public class CocoaReplayTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "UseUnityCapture", "StartBuffering", "CancelFrameRequest", "Stop",
-                "UseUnityCapture", "Start", "CancelFrameRequest", "Pause", "Resume",
+                "InstallFrameProvider", "StartBuffering", "CancelFrameRequest", "Stop",
+                "InstallFrameProvider", "Start", "CancelFrameRequest", "Pause", "Resume",
             },
             _replay.Calls);
         Assert.AreEqual(1, SentryMonoBehaviour.Instance.GetComponents<UnityReplayRecorderHost>()
@@ -251,34 +252,34 @@ public class CocoaReplayTests
     public IEnumerator UnityCapture_TakingFrameRequestFails_CancelsItAndStopsCapturing()
     {
         _replay.TakeFrameRequestThrows = true;
-        UseUnityCapture();
+        UseReplay();
 
         yield return null;
         yield return null;
         yield return null;
 
         Assert.AreEqual(1, _replay.FrameRequestsPolled);
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start", "CancelFrameRequest" }, _replay.Calls);
     }
 
     [UnityTest]
     public IEnumerator UnityCapture_FrameRequestWithoutSize_IsCancelledWithoutCapturing()
     {
         _replay.FrameRequests.Enqueue((1, 0, 0));
-        UseUnityCapture();
+        UseReplay();
 
         yield return null;
         yield return null;
         yield return null;
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start", "CancelFrameRequest" }, _replay.Calls);
         Assert.Greater(_replay.FrameRequestsPolled, 1);
     }
 
     [UnityTest]
     public IEnumerator UnityCapture_HostDisabled_CancelsFrameRequestUntilEnabled()
     {
-        UseUnityCapture();
+        UseReplay();
         yield return null;
         var host = SentryMonoBehaviour.Instance.GetComponents<UnityReplayRecorderHost>()
             .Single(component => component.Recorder is not null);
@@ -288,7 +289,7 @@ public class CocoaReplayTests
         yield return null;
         yield return null;
 
-        CollectionAssert.AreEqual(new[] { "UseUnityCapture", "Start", "CancelFrameRequest" }, _replay.Calls);
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start", "CancelFrameRequest" }, _replay.Calls);
         Assert.AreEqual(polled, _replay.FrameRequestsPolled);
 
         host.enabled = true;
@@ -343,7 +344,7 @@ public class CocoaReplayTests
         Assert.IsNull(sut.ActiveReplayId);
     }
 
-    private CocoaReplaySession? UseUnityCapture()
+    private CocoaReplaySession? UseReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
         return CocoaReplayLifecycle.Use(_options, _replay, () => 0);
@@ -370,14 +371,14 @@ public class CocoaReplayTests
         public string? GetReplayId() => ReplayId;
 
         public bool Installed { get; set; } = true;
-        public bool UseUnityCaptureThrows { get; set; }
+        public bool InstallFrameProviderThrows { get; set; }
 
-        public bool UseUnityCapture()
+        public bool InstallFrameProvider()
         {
-            Calls.Add("UseUnityCapture");
-            if (UseUnityCaptureThrows)
+            Calls.Add("InstallFrameProvider");
+            if (InstallFrameProviderThrows)
             {
-                throw new InvalidOperationException("Installing Unity's frame capture failed.");
+                throw new InvalidOperationException("Installing the frame provider failed.");
             }
 
             return Installed;

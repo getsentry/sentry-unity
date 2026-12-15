@@ -221,8 +221,8 @@ internal static class SentryCocoaBridgeProxy
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeGetReplayId")]
     public static extern string? GetReplayId();
 
-    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayUseUnityCapture")]
-    public static extern int ReplayUseUnityCapture();
+    [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayInstallFrameProvider")]
+    public static extern int ReplayInstallFrameProvider();
 
     [DllImport("__Internal", EntryPoint = "SentryNativeBridgeReplayTakeFrameRequest")]
     public static extern int ReplayTakeFrameRequest(out int width, out int height);
