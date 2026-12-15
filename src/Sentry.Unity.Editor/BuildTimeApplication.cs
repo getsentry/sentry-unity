@@ -1,5 +1,8 @@
 using System;
 using Sentry.Unity.Integrations;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 namespace Sentry.Unity.Editor;
@@ -8,18 +11,30 @@ namespace Sentry.Unity.Editor;
 /// The player being built, as the options see it while the Editor builds it: not the Editor, and a development
 /// build when the build is one. Everything else comes from the Editor's <see cref="ApplicationAdapter"/>.
 /// </summary>
-internal sealed class BuildTimeApplication : IApplication
+/// <remarks>
+/// Whether the build is a development build is taken from the build's own options, so a scripted
+/// <c>BuildPipeline.BuildPlayer</c> call matches the player's <c>Debug.isDebugBuild</c> even when the Development
+/// Build checkbox says otherwise. It is recorded before the SDK's other build steps run; outside a build the
+/// checkbox decides. In the Editor, <c>Debug.isDebugBuild</c> is always true, so it can't say what the player will be.
+/// </remarks>
+internal sealed class BuildTimeApplication : IApplication, IPreprocessBuildWithReport
 {
-    public static readonly BuildTimeApplication Instance = new(ApplicationAdapter.Instance);
+    public static readonly BuildTimeApplication Instance = new();
 
-    private readonly IApplication _editor;
+    private static bool? _currentBuildIsDevelopment;
 
-    private BuildTimeApplication(IApplication editor) => _editor = editor;
+    private readonly IApplication _editor = ApplicationAdapter.Instance;
+
+    public int callbackOrder => int.MinValue;
+
+    public void OnPreprocessBuild(BuildReport report) => Remember(report.summary.options);
+
+    internal static void Remember(BuildOptions? buildOptions) =>
+        _currentBuildIsDevelopment = buildOptions?.HasFlag(BuildOptions.Development);
 
     public bool IsEditor => false;
 
-    // In the Editor, Debug.isDebugBuild is always true, so it can't say what the player will be.
-    public bool IsDevelopmentBuild => DevelopmentBuildFlag.IsDevelopmentBuild;
+    public bool IsDevelopmentBuild => _currentBuildIsDevelopment ?? EditorUserBuildSettings.development;
 
     public event Application.LogCallback LogMessageReceived
     {
