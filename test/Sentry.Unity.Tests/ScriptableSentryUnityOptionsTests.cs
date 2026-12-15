@@ -43,7 +43,7 @@ public class ScriptableSentryUnityOptionsTests
     [Test]
     [TestCase(true, true)]
     [TestCase(false, false)]
-    public void ToSentryUnityOptions_ValueMapping_AreEqual(bool isBuilding, bool enableOfflineCaching)
+    public void ToSentryUnityOptions_ValueMapping_AreEqual(bool isEditor, bool enableOfflineCaching)
     {
         var expectedOptions = new SentryUnityOptions
         {
@@ -96,7 +96,8 @@ public class ScriptableSentryUnityOptionsTests
         scriptableOptions.DebugOnlyInEditor = false; // Affects Debug otherwise
         scriptableOptions.DiagnosticLevel = expectedOptions.DiagnosticLevel;
 
-        var optionsActual = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application, isBuilding: isBuilding);
+        _fixture.Application.IsEditor = isEditor;
+        var optionsActual = scriptableOptions.ToSentryUnityOptions(application: _fixture.Application);
 
         AssertOptions(expectedOptions, optionsActual);
     }
@@ -197,13 +198,13 @@ public class ScriptableSentryUnityOptionsTests
     [Test]
     [TestCase(true)]
     [TestCase(false)]
-    public void ToSentryUnityOptions_HasOptionsConfiguration_GetsCalled(bool isBuilding)
+    public void ToSentryUnityOptions_HasOptionsConfiguration_GetsCalled(bool isEditor)
     {
         var optionsConfiguration = ScriptableObject.CreateInstance<TestOptionsConfiguration>();
         var scriptableOptions = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
         scriptableOptions.OptionsConfiguration = optionsConfiguration;
 
-        scriptableOptions.ToSentryUnityOptions(isBuilding: isBuilding);
+        scriptableOptions.ToSentryUnityOptions(application: new TestApplication(isEditor: isEditor));
 
         Assert.True(optionsConfiguration.GotCalled);
     }

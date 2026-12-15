@@ -24,7 +24,7 @@ public class CoreTabTests
         var scriptableOptions = UnityEngine.ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>();
         scriptableOptions.SampleRate = CoreTab.ClampSampleRate(0f);
 
-        var options = scriptableOptions.ToSentryUnityOptions(isBuilding: true);
+        var options = scriptableOptions.ToSentryUnityOptions(BuildTimeApplication.Instance);
 
         Assert.AreEqual(CoreTab.MinSampleRate, options.SampleRate);
     }
