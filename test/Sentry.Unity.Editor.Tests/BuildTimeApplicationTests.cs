@@ -7,21 +7,20 @@ namespace Sentry.Unity.Editor.Tests;
 public class BuildTimeApplicationTests
 {
     [TearDown]
-    public void TearDown() => BuildTimeApplication.Remember(null);
+    public void TearDown() => BuildTimeApplication.CurrentBuildIsDevelopment = null;
 
     [Test]
-    [TestCase(BuildOptions.Development, true)]
-    [TestCase(BuildOptions.Development | BuildOptions.AllowDebugging, true)]
-    [TestCase(BuildOptions.None, false)]
-    public void IsDevelopmentBuild_FollowsTheBuildsOptionsOverTheCheckbox(BuildOptions buildOptions, bool expected)
+    [TestCase(true)]
+    [TestCase(false)]
+    public void IsDevelopmentBuild_FollowsTheBuildOverTheCheckbox(bool buildIsDevelopment)
     {
         var checkbox = EditorUserBuildSettings.development;
         try
         {
-            EditorUserBuildSettings.development = !expected;
-            BuildTimeApplication.Remember(buildOptions);
+            EditorUserBuildSettings.development = !buildIsDevelopment;
+            BuildTimeApplication.CurrentBuildIsDevelopment = buildIsDevelopment;
 
-            Assert.AreEqual(expected, BuildTimeApplication.Instance.IsDevelopmentBuild);
+            Assert.AreEqual(buildIsDevelopment, BuildTimeApplication.Instance.IsDevelopmentBuild);
         }
         finally
         {
@@ -30,13 +29,13 @@ public class BuildTimeApplicationTests
     }
 
     [Test]
-    [TestCase(BuildOptions.Development, "debug")]
-    [TestCase(BuildOptions.None, "production")]
-    public void Options_Environment_FollowsTheBuild(BuildOptions buildOptions, string expectedEnvironment)
+    [TestCase(true, "debug")]
+    [TestCase(false, "production")]
+    public void Options_Environment_FollowsTheBuild(bool buildIsDevelopment, string expectedEnvironment)
     {
         // In the Editor, every Debug.isDebugBuild is true: the build's own option must decide.
         Assert.True(Debug.isDebugBuild);
-        BuildTimeApplication.Remember(buildOptions);
+        BuildTimeApplication.CurrentBuildIsDevelopment = buildIsDevelopment;
 
         var options = ScriptableObject.CreateInstance<ScriptableSentryUnityOptions>()
             .ToSentryUnityOptions(BuildTimeApplication.Instance);

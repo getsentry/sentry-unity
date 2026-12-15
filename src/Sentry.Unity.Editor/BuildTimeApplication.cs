@@ -23,20 +23,18 @@ internal sealed class BuildTimeApplication : IApplication, IPreprocessBuildWithR
 {
     public static readonly BuildTimeApplication Instance = new();
 
-    private static bool? _currentBuildIsDevelopment;
+    internal static bool? CurrentBuildIsDevelopment;
 
     private readonly IApplication _editor = ApplicationAdapter.Instance;
 
     public int callbackOrder => int.MinValue;
 
-    public void OnPreprocessBuild(BuildReport report) => Remember(report.summary.options);
-
-    internal static void Remember(BuildOptions? buildOptions) =>
-        _currentBuildIsDevelopment = buildOptions?.HasFlag(BuildOptions.Development);
+    public void OnPreprocessBuild(BuildReport report) =>
+        CurrentBuildIsDevelopment = report.summary.options.HasFlag(BuildOptions.Development);
 
     public bool IsEditor => false;
 
-    public bool IsDevelopmentBuild => _currentBuildIsDevelopment ?? EditorUserBuildSettings.development;
+    public bool IsDevelopmentBuild => CurrentBuildIsDevelopment ?? EditorUserBuildSettings.development;
 
     public event Application.LogCallback LogMessageReceived
     {
