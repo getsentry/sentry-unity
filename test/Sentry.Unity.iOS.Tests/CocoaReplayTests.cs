@@ -3,7 +3,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
+using Sentry.Extensibility;
 using Sentry.Unity.Tests.SharedClasses;
+using UnityEngine;
 using UnityEngine.TestTools;
 
 namespace Sentry.Unity.iOS.Tests;
@@ -13,6 +15,7 @@ public class CocoaReplayTests
     private FakeCocoaReplay _replay = null!;
     private TestLogger _logger = null!;
     private SentryUnityOptions _options = null!;
+    private readonly List<CocoaReplayIntegration> _integrations = new();
 
     [SetUp]
     public void SetUp()
@@ -20,79 +23,99 @@ public class CocoaReplayTests
         _replay = new FakeCocoaReplay();
         _logger = new TestLogger();
         _options = new SentryUnityOptions { Debug = true, DiagnosticLogger = _logger };
+        // In the foreground, as the game starts: an Editor without focus reports a pause, e.g. in batch mode.
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
     }
 
     [TearDown]
-    public void TearDown() => _options.NativeSupportCloseCallback?.Invoke(false);
+    public void TearDown()
+    {
+        _options.NativeSupportCloseCallback?.Invoke(false);
+        DisposeIntegrations();
+    }
 
     [Test]
-    public void Use_SessionSampled_InstallsFrameProviderAndStartsSessionReplay()
+    public void Register_SessionSampled_InstallsFrameProviderAndStartsSessionReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 0.5;
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0.4);
+        SetupAndRegister(() => 0.4);
 
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start" }, _replay.Calls);
     }
 
     [Test]
-    public void Use_SessionNotSampledWithOnErrorRate_BuffersReplay()
+    public void Register_SessionNotSampledWithOnErrorRate_BuffersReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 0.5;
         _options.Experimental.SessionReplay.OnErrorSampleRate = 0.1;
 
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0.5);
+        SetupAndRegister(() => 0.5);
 
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "StartBuffering" }, _replay.Calls);
     }
 
     [Test]
-    public void Use_SessionNotSampledWithoutOnErrorRate_StartsNothing()
+    public void Register_SessionNotSampledWithoutOnErrorRate_StartsNothing()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 0.5;
 
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0.9);
+        SetupAndRegister(() => 0.9);
 
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider" }, _replay.Calls);
     }
 
     [Test]
-    public void Use_ReturnsCocoaReplaySession()
-    {
-        _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
-
-        var session = CocoaReplayLifecycle.Use(_options, _replay, () => 0);
-
-        Assert.IsInstanceOf<CocoaReplaySession>(session);
-    }
-
-    [Test]
-    public void Use_FrameProviderNotInstalled_LeavesReplayOffAndLogsError()
+    public void Register_FrameProviderNotInstalled_LeavesReplayOffLogsErrorAndLinksNoReplay()
     {
         _replay.Installed = false;
+        _replay.Captured = true;
+        _replay.ReplayId = SentryId.Create().ToString();
 
         var session = UseReplay();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
+        Assert.IsNull(session.CaptureReplay(new SentryEvent()));
+        Assert.IsNull(session.ActiveReplayId);
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider" }, _replay.Calls);
-        Assert.IsNull(session);
-        Assert.IsNull(_options.NativeSupportCloseCallback);
         Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error));
     }
 
     [Test]
-    public void Use_FrameProviderInstallThrows_LeavesReplayOffAndLogsError()
+    public void Register_FrameProviderInstallThrows_LeavesReplayOffLogsErrorAndLinksNoReplay()
     {
         _replay.InstallFrameProviderThrows = true;
+        _replay.Captured = true;
+        _replay.ReplayId = SentryId.Create().ToString();
 
         var session = UseReplay();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
+        Assert.IsNull(session.CaptureReplay(new SentryEvent()));
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider" }, _replay.Calls);
-        Assert.IsNull(session);
+        Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error && log.exception is not null));
+    }
+
+    [Test]
+    public void Register_StartingReplayThrows_LogsErrorStopsAndLinksNoReplay()
+    {
+        _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+        _replay.StartBufferingThrows = true;
+        _replay.Captured = true;
+        _replay.ReplayId = SentryId.Create().ToString();
+
+        var session = Setup(() => 0.5);
+        Assert.DoesNotThrow(RegisterIntegrations);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
+
+        Assert.IsNull(session.CaptureReplay(new SentryEvent()));
+        CollectionAssert.AreEqual(
+            new[] { "InstallFrameProvider", "StartBuffering", "CancelFrameRequest", "Stop" }, _replay.Calls);
+        Assert.AreEqual(0, RecorderHosts());
         Assert.IsTrue(_logger.Logs.Any(log => log.logLevel == SentryLevel.Error && log.exception is not null));
     }
 
@@ -113,6 +136,7 @@ public class CocoaReplayTests
 
         Assert.IsNull(session);
         CollectionAssert.IsEmpty(_replay.Calls);
+        CollectionAssert.IsEmpty(_options.Integrations.OfType<CocoaReplayIntegration>());
         Assert.IsEmpty(_logger.Logs);
     }
 
@@ -126,13 +150,14 @@ public class CocoaReplayTests
 
         Assert.IsNull(session);
         CollectionAssert.IsEmpty(_replay.Calls);
+        CollectionAssert.IsEmpty(_options.Integrations.OfType<CocoaReplayIntegration>());
         Assert.IsTrue(_logger.Logs.Any(log =>
             log.logLevel == SentryLevel.Warning &&
             log.message.Contains("Session replay requires the iOS SDK to be initialized at runtime")));
     }
 
     [Test]
-    public void Setup_WithoutAsyncGPUReadback_LogsErrorAndInstallsNothing()
+    public void Setup_WithoutAsyncGPUReadback_LogsErrorAndAddsNoIntegration()
     {
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
@@ -142,12 +167,13 @@ public class CocoaReplayTests
         Assert.IsFalse(canRecord);
         Assert.IsNull(session);
         CollectionAssert.IsEmpty(_replay.Calls);
+        CollectionAssert.IsEmpty(_options.Integrations.OfType<CocoaReplayIntegration>());
         Assert.IsTrue(_logger.Logs.Any(log =>
             log.logLevel == SentryLevel.Error && log.message.Contains("async GPU readback")));
     }
 
     [Test]
-    public void Setup_RuntimeInitWithReadback_InstallsFrameProviderAndReturnsSession()
+    public void Setup_RuntimeInitWithReadback_AddsIntegrationWithoutTouchingNative()
     {
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
 
@@ -155,15 +181,15 @@ public class CocoaReplayTests
         var session = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord, _replay, () => 0.5);
 
         Assert.IsInstanceOf<CocoaReplaySession>(session);
-        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "StartBuffering" }, _replay.Calls);
+        Assert.AreEqual(1, _options.Integrations.OfType<CocoaReplayIntegration>().Count());
+        CollectionAssert.IsEmpty(_replay.Calls);
     }
 
     [Test]
     public void ShortBackground_CancelsFrameRequestThenPausesAndResumesReplay()
     {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
         _options.AutoSessionTrackingInterval = TimeSpan.FromHours(1);
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        UseReplay();
 
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
@@ -179,7 +205,7 @@ public class CocoaReplayTests
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
         _options.AutoSessionTrackingInterval = TimeSpan.Zero;
         var samples = new Queue<double>(new[] { 0.1, 0.9 });
-        CocoaReplayLifecycle.Use(_options, _replay, samples.Dequeue);
+        SetupAndRegister(samples.Dequeue);
 
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
@@ -190,18 +216,32 @@ public class CocoaReplayTests
     }
 
     [Test]
-    public void Close_CancelsFrameRequestStopsReplayAndUnsubscribes()
+    public void CloseCallback_CancelsFrameRequestAndStopsReplay()
     {
-        _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        var session = UseReplay();
+        _replay.Captured = true;
+        _replay.ReplayId = SentryId.Create().ToString();
 
-        _options.NativeSupportCloseCallback?.Invoke(false);
-        _options.NativeSupportCloseCallback = null;
+        CloseSdk();
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start", "CancelFrameRequest", "Stop" },
             _replay.Calls);
+        Assert.IsNull(session.CaptureReplay(new SentryEvent()));
+        Assert.AreEqual(0, RecorderHosts());
+    }
+
+    [Test]
+    public void Dispose_UnhooksPauseAndResume()
+    {
+        UseReplay();
+
+        DisposeIntegrations();
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
+
+        CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start" }, _replay.Calls);
     }
 
     // pins existing behaviour
@@ -209,34 +249,34 @@ public class CocoaReplayTests
     public void SdkStartedAgainAfterClose_InstallsFrameProviderAgainBeforeTheReplayStarts()
     {
         UseReplay();
-        _options.NativeSupportCloseCallback?.Invoke(false);
-        _options.NativeSupportCloseCallback = null;
+        CloseSdk();
+        DropEarlierIntegration();
         _replay.Calls.Clear();
 
-        CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        UseReplay();
 
         CollectionAssert.AreEqual(new[] { "InstallFrameProvider", "Start" }, _replay.Calls);
     }
 
     [Test]
-    public void SecondInit_ClosesTheReplayAndSetsItUpAgainWithTheNewOptions()
+    public void SecondInit_ReplacesTheIntegrationAndRunsOneReplay()
     {
         _options.Experimental.SessionReplay.OnErrorSampleRate = 1;
         _options.AutoSessionTrackingInterval = TimeSpan.FromHours(1);
-        _options.ReplaySession = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: true,
-            _replay, () => 0.5);
+        _options.ReplaySession = SetupAndRegister(() => 0.5);
 
-        _options.NativeSupportCloseCallback!.Invoke(true);
-        _options.NativeSupportCloseCallback = null;
+        CloseSdk();
         Assert.IsNull(_options.ReplaySession);
+        DropEarlierIntegration();
+        CollectionAssert.IsEmpty(_options.Integrations.OfType<CocoaReplayIntegration>());
 
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        _options.ReplaySession = CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: true,
-            _replay, () => 0.5);
+        _options.ReplaySession = SetupAndRegister(() => 0.5);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
         Assert.IsInstanceOf<CocoaReplaySession>(_options.ReplaySession);
+        Assert.AreEqual(1, _options.Integrations.OfType<CocoaReplayIntegration>().Count());
         CollectionAssert.AreEqual(
             new[]
             {
@@ -244,8 +284,7 @@ public class CocoaReplayTests
                 "InstallFrameProvider", "Start", "CancelFrameRequest", "Pause", "Resume",
             },
             _replay.Calls);
-        Assert.AreEqual(1, SentryMonoBehaviour.Instance.GetComponents<UnityReplayRecorderHost>()
-            .Count(host => host.Recorder is not null));
+        Assert.AreEqual(1, RecorderHosts());
     }
 
     [UnityTest]
@@ -305,7 +344,7 @@ public class CocoaReplayTests
         var replayId = SentryId.Create();
         _replay.Captured = true;
         _replay.ReplayId = replayId.ToString();
-        var sut = new CocoaReplaySession(_replay);
+        var sut = new CocoaReplaySession(_replay) { IsRecording = true };
 
         Assert.AreEqual(replayId, sut.CaptureReplay(new SentryEvent()));
         CollectionAssert.AreEqual(new[] { "Capture" }, _replay.Calls);
@@ -316,7 +355,7 @@ public class CocoaReplayTests
     {
         _replay.Captured = false;
         _replay.ReplayId = SentryId.Create().ToString();
-        var sut = new CocoaReplaySession(_replay);
+        var sut = new CocoaReplaySession(_replay) { IsRecording = true };
 
         Assert.IsNull(sut.CaptureReplay(new SentryEvent()));
     }
@@ -326,7 +365,7 @@ public class CocoaReplayTests
     {
         var replayId = SentryId.Create();
         _replay.ReplayId = replayId.ToString();
-        var sut = new CocoaReplaySession(_replay);
+        var sut = new CocoaReplaySession(_replay) { IsRecording = true };
 
         Assert.AreEqual(replayId, sut.ActiveReplayId);
     }
@@ -338,17 +377,66 @@ public class CocoaReplayTests
     {
         _replay.Captured = true;
         _replay.ReplayId = nativeReplayId;
-        var sut = new CocoaReplaySession(_replay);
+        var sut = new CocoaReplaySession(_replay) { IsRecording = true };
 
         Assert.IsNull(sut.CaptureReplay(new SentryEvent()));
         Assert.IsNull(sut.ActiveReplayId);
     }
 
-    private CocoaReplaySession? UseReplay()
+    private CocoaReplaySession UseReplay()
     {
         _options.Experimental.SessionReplay.SessionSampleRate = 1;
-        return CocoaReplayLifecycle.Use(_options, _replay, () => 0);
+        return SetupAndRegister(() => 0);
     }
+
+    private CocoaReplaySession SetupAndRegister(Func<double> random)
+    {
+        var session = Setup(random);
+        RegisterIntegrations();
+        return session;
+    }
+
+    private CocoaReplaySession Setup(Func<double> random) =>
+        CocoaReplaySession.Setup(_options, initializedAtRuntime: true, canRecord: true, _replay, random)!;
+
+    // As the SDK's Init registers the options' integrations, and its Close disposes them.
+    private void RegisterIntegrations()
+    {
+        foreach (var integration in _options.Integrations.OfType<CocoaReplayIntegration>())
+        {
+            integration.Register(DisabledHub.Instance, _options);
+            _integrations.Add(integration);
+        }
+    }
+
+    // As the SDK closes: the close callbacks, then the integrations are disposed.
+    private void CloseSdk()
+    {
+        _options.NativeSupportCloseCallback?.Invoke(false);
+        _options.NativeSupportCloseCallback = null;
+        DisposeIntegrations();
+    }
+
+    // As the next Init's Configure starts: native support off returns right after it drops the earlier integration.
+    private void DropEarlierIntegration()
+    {
+        _options.IosNativeSupportEnabled = false;
+        SentryNativeCocoa.Configure(_options, RuntimePlatform.IPhonePlayer);
+        _options.IosNativeSupportEnabled = true;
+    }
+
+    private void DisposeIntegrations()
+    {
+        foreach (var integration in _integrations)
+        {
+            integration.Dispose();
+        }
+
+        _integrations.Clear();
+    }
+
+    private static int RecorderHosts() => SentryMonoBehaviour.Instance.GetComponents<UnityReplayRecorderHost>()
+        .Count(host => host.Recorder is not null);
 
     private class FakeCocoaReplay : ICocoaReplay
     {
@@ -357,7 +445,16 @@ public class CocoaReplayTests
         public string? ReplayId { get; set; }
 
         public void Start() => Calls.Add("Start");
-        public void StartBuffering() => Calls.Add("StartBuffering");
+        public bool StartBufferingThrows { get; set; }
+
+        public void StartBuffering()
+        {
+            Calls.Add("StartBuffering");
+            if (StartBufferingThrows)
+            {
+                throw new InvalidOperationException("Starting the replay failed.");
+            }
+        }
         public void Pause() => Calls.Add("Pause");
         public void Resume() => Calls.Add("Resume");
         public void Stop() => Calls.Add("Stop");

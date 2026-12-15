@@ -27,28 +27,35 @@
   `options.Experimental.SessionReplay` in code. Replay is on when either sample rate is above 0.
 - Replay is runtime-init only: `CocoaReplaySession.Setup` logs that build-time and external initialization ignore it.
   `SentryCocoaBridgeProxy.Init` passes the sample rates and quality to sentry-cocoa's `sessionReplay` options.
+- `SentryNativeCocoa.Configure` decides before sentry-cocoa starts: `CanRecord`, then `Setup`, which sets the
+  `CocoaReplaySession` for C# errors on the options (the Hub reads it before integrations register) and adds
+  `CocoaReplayIntegration` with a close callback ahead of the one that closes sentry-cocoa.
 - Unity always captures the frames, and sentry-cocoa encodes and sends them, through sentry-cocoa's
   `SentryObjCReplayScreenshotProvider` hook for hybrid SDKs
   ([getsentry/sentry-cocoa#9739](https://github.com/getsentry/sentry-cocoa/pull/9739), released in 9.36.1).
   sentry-cocoa's own capture costs a Unity game tens of milliseconds of main thread per frame, so it's never used.
 - Without async GPU readback, `CocoaReplaySession.CanRecord` logs an error before init and sentry-cocoa gets no replay
-  options. When the frame provider fails to install, `CocoaReplayLifecycle.Use` logs an error and starts no replay.
-  Errors and sessions still report.
+  options. When the frame provider fails to install, or starting the replay throws, `CocoaReplayIntegration` logs an
+  error, starts or keeps no replay, and leaves the session inert, so C# errors link to no replay. Errors and sessions
+  still report.
 - sentry-cocoa keeps the provider only until the SDK closes, so it's installed again on every SDK start, before the
   replay starts.
 - sentry-cocoa takes no further frame until a request completes, so `UnityReplayRecorder` and the bridge complete
   every request exactly once: with a frame, or with the last frame on a failed capture, a pause, a stop or a
   disabled or destroyed recorder host. The last frame is black before the first, or after the window's size changed.
   After five failures in a row, Unity capture stays off until the SDK initializes again.
-- The game's sentry-cocoa doesn't track sessions, so its replay doesn't start by itself: `CocoaReplayLifecycle`
-  samples and starts it when the SDK starts.
+- The game's sentry-cocoa doesn't track sessions, so its replay doesn't start by itself: `CocoaReplayIntegration`
+  installs the frame provider, samples and starts the replay, and hooks Unity's pause and resume when `SentrySdk.Init`
+  registers integrations. Its `Dispose` unhooks them.
 - Unity's pause and resume drive the replay through its manual pause, so no segment covers the time away. After a
   background longer than `AutoSessionTrackingInterval`, a new replay starts.
 - `CocoaReplaySession` links C# errors to the replay. Its capture runs on the main thread: from another thread, the
   bridge waits up to 500 ms and treats a timeout as no replay.
-- Closing the SDK, also for a second `SentrySdk.Init`, stops the replay and Unity's capture, unhooks them from pause and
-  resume, and clears the replay session it set on the options. The next init sets the replay up again with its own
-  options: Unity restarts the sentry-cocoa it started, while one the build started keeps running without replay.
+- Closing the SDK, also for a second `SentrySdk.Init`, stops the replay and Unity's capture in the close callback,
+  while sentry-cocoa still runs (the SDK disposes integrations after the native SDK closed), and clears the replay
+  session it set on the options. `Configure` drops an earlier `CocoaReplayIntegration` first and adds one back only
+  when replay runs, so a second `Init` runs one replay with its own options: Unity restarts the sentry-cocoa it
+  started, while one the build started keeps running without replay.
 - Keep the provider's entry points in the no-op, external and macOS bridges in sync.
 
 ## iOS Export

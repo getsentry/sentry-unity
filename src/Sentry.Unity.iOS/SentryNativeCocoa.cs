@@ -24,6 +24,10 @@ internal static class SentryNativeCocoa
         Logger = options.DiagnosticLogger;
         Logger?.LogInfo("Attempting to configure native support via the Cocoa SDK");
 
+        // The same options can initialize the SDK again: the replay integration is added back below only when replay
+        // runs, so an earlier one never drives the closed SDK's replay.
+        options.RemoveIntegration<CocoaReplayIntegration>();
+
         if (!options.IsNativeSupportEnabled(platform))
         {
             Logger?.LogDebug("Native support is disabled for: '{0}'", platform);

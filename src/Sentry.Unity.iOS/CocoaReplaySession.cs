@@ -40,10 +40,13 @@ internal sealed class CocoaReplaySession : IReplaySession
     }
 
     /// <summary>
-    /// The replay session for the events captured in C#, with Unity capturing the frames and the replay paused and
-    /// resumed with Unity, once sentry-cocoa is set up. Null when replay is off, when the SDK isn't initialized here at
-    /// runtime, when Unity can't capture (<see cref="CanRecord"/>), or when Unity's capture doesn't install.
+    /// The replay session for the events captured in C#, with the integration that starts the replay and drives it
+    /// with Unity added to the options. Null when replay is off, when the SDK isn't initialized here at runtime, or when
+    /// Unity can't capture (<see cref="CanRecord"/>).
     /// </summary>
+    /// <remarks>
+    /// The replay stops in the options' close callback, added here ahead of the one that closes sentry-cocoa.
+    /// </remarks>
     public static CocoaReplaySession? Setup(SentryUnityOptions options, bool initializedAtRuntime, bool canRecord,
         ICocoaReplay replay, Func<double>? random = null)
     {
@@ -61,14 +64,30 @@ internal sealed class CocoaReplaySession : IReplaySession
             return null;
         }
 
-        return canRecord ? CocoaReplayLifecycle.Use(options, replay, random) : null;
+        if (!canRecord)
+        {
+            return null;
+        }
+
+        var session = new CocoaReplaySession(replay);
+        var integration = new CocoaReplayIntegration(options, replay, session, random ?? new Random().NextDouble);
+        options.AddIntegration(integration);
+        options.NativeSupportCloseCallback += _ => integration.Close();
+        return session;
     }
+
+    /// <summary>
+    /// Whether the replay runs with Unity capturing its frames. Until then, and once it stopped, C# errors link to no
+    /// replay.
+    /// </summary>
+    internal bool IsRecording { get; set; }
 
     // The replay id on the native scope, not the recording's: a replay buffered for errors only gets one once an
     // error captured it.
-    public SentryId? ActiveReplayId => ToReplayId(_replay.GetReplayId());
+    public SentryId? ActiveReplayId => IsRecording ? ToReplayId(_replay.GetReplayId()) : null;
 
-    public SentryId? CaptureReplay(SentryEvent @event) => _replay.Capture() ? ToReplayId(_replay.GetReplayId()) : null;
+    public SentryId? CaptureReplay(SentryEvent @event) =>
+        IsRecording && _replay.Capture() ? ToReplayId(_replay.GetReplayId()) : null;
 
     private static SentryId? ToReplayId(string? replayId)
     {
