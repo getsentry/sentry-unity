@@ -153,7 +153,6 @@ public class SpinningLogo : MonoBehaviour
 
     private void Update()
     {
-        // Turn about the vertical axis, like a sign on a turntable
-        _logo.Rotate(0, 90 * Time.deltaTime, 0, Space.World);
+        _logo.Rotate(0, 40 * Time.deltaTime, 0, Space.World);
     }
 }

@@ -13,6 +13,8 @@ internal static class SentryNativeAndroid
 {
     // Overwritten by the tests to stand in for the Java SDK.
     internal static ISentryJava? SentryJava;
+    // Like `SentryJava`. Created only when the replay is set up, from the `SentryJava` that `Configure` creates.
+    internal static IAndroidReplayController? ReplayController;
 
     private static IDiagnosticLogger? Logger;
 
@@ -25,6 +27,10 @@ internal static class SentryNativeAndroid
         Logger = options.DiagnosticLogger;
 
         Logger?.LogInfo("Attempting to configure native support via the Android SDK");
+
+        // The same options can initialize the SDK again: the replay integration is added back below only when replay
+        // is on, so an earlier one never hooks the closed bridge.
+        options.RemoveIntegration<AndroidReplayIntegration>();
 
         if (!options.AndroidNativeSupportEnabled)
         {
@@ -97,6 +103,8 @@ internal static class SentryNativeAndroid
         options.EnableScopeSync = true;
         options.NativeDebugImageProvider = new Native.NativeDebugImageProvider();
         options.NativeConnection = SentryJava.GetConnection;
+
+        options.ReplaySession = AndroidReplaySession.Setup(options, GetReplayController) ?? options.ReplaySession;
 
         if (isExternal)
         {
@@ -195,6 +203,9 @@ internal static class SentryNativeAndroid
         Logger?.LogInfo("Successfully configured the Android SDK");
     }
 
+    private static IAndroidReplayController GetReplayController() =>
+        ReplayController ??= new AndroidReplayController((SentryJava)SentryJava!);
+
     // The game runs in its own process and continues the trace the app was in when it showed the game, with its user.
     private static void UseMainProcessScope(SentryUnityOptions options, ISentryJava sentryJava)
     {
@@ -262,7 +273,8 @@ internal static class SentryNativeAndroid
     {
         Logger?.LogDebug("Closing the Android SDK");
         SentryJava?.Close();
-        // A closed bridge no longer syncs the scope, so the next Init creates a new one.
+        // A closed bridge no longer syncs the scope, so the next Init creates a new one, and a replay controller on it.
         SentryJava = null;
+        ReplayController = null;
     }
 }
