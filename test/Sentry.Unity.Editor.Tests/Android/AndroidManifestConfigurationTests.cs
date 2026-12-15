@@ -41,7 +41,7 @@ public class AndroidManifestTests
         }
 
         public AndroidManifestConfiguration GetSut() =>
-            new(getOptions: _ => SentryUnityOptions,
+            new(getOptions: () => SentryUnityOptions,
                 getCliOptions: () => SentryCliOptions,
                 IsDevelopmentBuild,
                 ScriptingImplementation,

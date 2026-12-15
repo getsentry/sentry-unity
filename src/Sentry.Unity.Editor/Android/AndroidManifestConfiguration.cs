@@ -60,13 +60,13 @@ public class AndroidManifestConfiguration
 
     // Testing
     internal AndroidManifestConfiguration(
-        Func<bool, SentryUnityOptions?> getOptions,
+        Func<SentryUnityOptions?> getOptions,
         Func<SentryCliOptions?> getCliOptions,
         bool isDevelopmentBuild,
         ScriptingImplementation scriptingImplementation,
         ILogger? logger = null)
     {
-        _options = getOptions(true);
+        _options = getOptions();
         _sentryCliOptions = getCliOptions();
         _logger = _options?.DiagnosticLogger ?? new UnityLogger(_options ?? new SentryUnityOptions(), logger);
 

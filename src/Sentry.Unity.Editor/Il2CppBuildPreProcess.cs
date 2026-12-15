@@ -22,7 +22,7 @@ internal class Il2CppBuildPreProcess : IPreprocessBuildWithReport
             return;
         }
 
-        var options = SentryScriptableObject.LoadOptions(isBuilding: true);
+        var options = SentryScriptableObject.LoadOptions();
         if (options is null)
         {
             return;

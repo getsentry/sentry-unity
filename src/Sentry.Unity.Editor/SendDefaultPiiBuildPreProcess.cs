@@ -12,7 +12,7 @@ internal class SendDefaultPiiBuildPreProcess : IPreprocessBuildWithReport
 {
     public int callbackOrder => 0;
 
-    public void OnPreprocessBuild(BuildReport report) => Warn(SentryScriptableObject.LoadOptions(isBuilding: true));
+    public void OnPreprocessBuild(BuildReport report) => Warn(SentryScriptableObject.LoadOptions());
 
     /// <returns>Whether the warning was logged.</returns>
     internal static bool Warn(SentryUnityOptions? options, ILogger? logger = null)

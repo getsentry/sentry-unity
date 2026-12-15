@@ -36,7 +36,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
         }
 
         var cliOptions = SentryScriptableObject.LoadCliOptions();
-        var options = SentryScriptableObject.LoadOptions(isBuilding: true);
+        var options = SentryScriptableObject.LoadOptions();
         var logger = options?.DiagnosticLogger ?? new UnityLogger(options ?? new SentryUnityOptions());
 
         if (options is null)

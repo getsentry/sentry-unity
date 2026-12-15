@@ -24,7 +24,7 @@ internal class SwitchNativePluginBuildPreProcess : IPreprocessBuildWithReport
             return;
         }
 
-        var options = SentryScriptableObject.LoadOptions(isBuilding: true);
+        var options = SentryScriptableObject.LoadOptions();
         var logger = options?.DiagnosticLogger ?? new UnityLogger(new SentryUnityOptions());
         var target = report.summary.platform;
 

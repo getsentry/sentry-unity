@@ -20,7 +20,7 @@ public static class BuildPostProcess
         }
 
         var cliOptions = SentryScriptableObject.LoadCliOptions();
-        var options = SentryScriptableObject.LoadOptions(isBuilding: true);
+        var options = SentryScriptableObject.LoadOptions();
         var logger = options?.DiagnosticLogger ?? new UnityLogger(new SentryUnityOptions());
 
         AddSentryToXcodeProject(options, cliOptions, logger, pathToProject);

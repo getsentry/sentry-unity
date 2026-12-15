@@ -31,7 +31,7 @@ internal class XboxNativePluginBuildPreProcess : IPreprocessBuildWithReport
             return;
         }
 
-        var options = SentryScriptableObject.LoadOptions(isBuilding: true);
+        var options = SentryScriptableObject.LoadOptions();
         if (options is null)
         {
             return; // Sentry not configured - skip validation

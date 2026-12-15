@@ -42,9 +42,12 @@ internal static class SentryScriptableObject
         return cliOptions;
     }
 
-    public static SentryUnityOptions? LoadOptions(bool isBuilding = false)
+    /// <summary>
+    /// The saved options as the player being built sees them, for the build steps.
+    /// </summary>
+    public static SentryUnityOptions? LoadOptions()
     {
         var scriptableOptions = Load<ScriptableSentryUnityOptions>(ScriptableSentryUnityOptions.GetConfigPath());
-        return scriptableOptions?.ToSentryUnityOptions(isBuilding ? BuildTimeApplication.Instance : null);
+        return scriptableOptions?.ToSentryUnityOptions(BuildTimeApplication.Instance);
     }
 }
