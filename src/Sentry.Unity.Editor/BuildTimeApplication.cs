@@ -15,8 +15,9 @@ namespace Sentry.Unity.Editor;
 /// <remarks>
 /// Whether the build is a development build is taken from the build's own options, so a scripted
 /// <c>BuildPipeline.BuildPlayer</c> call matches the player's <c>Debug.isDebugBuild</c> even when the Development
-/// Build checkbox says otherwise. It is recorded before the SDK's other build steps run; outside a build the
-/// checkbox decides. In the Editor, <c>Debug.isDebugBuild</c> is always true, so it can't say what the player will be.
+/// Build checkbox says otherwise. It is recorded before the SDK's other build steps run, and stays until the next
+/// build starts or the scripts reload; before the first build, the checkbox decides. Code drawn outside a build
+/// reads the checkbox instead. In the Editor, <c>Debug.isDebugBuild</c> is always true, so it can't say what the player will be.
 /// </remarks>
 internal sealed class BuildTimeApplication : IApplication, IPreprocessBuildWithReport
 {
