@@ -41,8 +41,8 @@ internal sealed class CocoaReplaySession : IReplaySession
 
     /// <summary>
     /// The replay session for the events captured in C#, with the integration that starts the replay and drives it
-    /// with Unity added to the options. Null when replay is off, when the SDK isn't initialized here at runtime, or when
-    /// Unity can't capture (<see cref="CanRecord"/>).
+    /// with Unity added to the options. Null when replay is off, when the SDK isn't initialized here at runtime, or
+    /// when Unity can't capture (<see cref="CanRecord"/>).
     /// </summary>
     /// <remarks>
     /// The replay stops in the options' close callback, added here ahead of the one that closes sentry-cocoa.
