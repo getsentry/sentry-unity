@@ -45,11 +45,12 @@ What the SDK collects about the player is set through data collection, not `Send
 
 - Structured logs no longer carry the machine name (`server.address`) when "Send default PII" was on. Set `AttachServerName = true` to send the machine name with events (`server_name`) and structured logs. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
 - A server name set with `options.ServerName`, or on an event, is sent with events (`server_name`) and structured logs (`server.address`). It used to be removed from events. ([#2977](https://github.com/getsentry/sentry-unity/pull/2977))
+- The Sentry window's Enrichment tab shows the "Override Release" and "Override Environment" boxes only when they hold a saved value, to edit or clear it. Set the release or environment in code through Options Configuration instead. Saved overrides keep working. ([#2914](https://github.com/getsentry/sentry-unity/issues/2914), [#2987](https://github.com/getsentry/sentry-unity/pull/2987))
 
 ### Features
 
-- Experimental session replay on Android and iOS, including replays for C# errors. Turn it on with the Session Replay sample rates in the Advanced tab's Experimental section, or through `options.Experimental.SessionReplay` in code. Session replay requires runtime initialization of the Android or iOS SDK. ([#2948](https://github.com/getsentry/sentry-unity/pull/2948), [#2951](https://github.com/getsentry/sentry-unity/pull/2951))
 - A platform can leave Sentry out of its players: add `SENTRY_UNITY_DISABLE` to its Scripting Define Symbols, and its player builds carry none of the SDK's assemblies or native SDKs. On a minimal macOS IL2CPP project the app is 90.4 MiB with Sentry and 46.2 MiB with the define, the same as without the package. While a platform with the define is the active build target, the Editor leaves out the SDK's editor code too: the Sentry window, the options inspector, the build-time setup and the symbol upload. Scripts that call `SentrySdk` or derive from `SentryOptionsConfiguration` need `#if !SENTRY_UNITY_DISABLE` around them; the configuration scripts the SDK generates have it. ([#2971](https://github.com/getsentry/sentry-unity/pull/2971))
+- Experimental session replay on Android and iOS, including replays for C# errors. Turn it on with the Session Replay sample rates in the Advanced tab's Experimental section, or through `options.Experimental.SessionReplay` in code. Session replay requires runtime initialization of the Android or iOS SDK. ([#2948](https://github.com/getsentry/sentry-unity/pull/2948), [#2951](https://github.com/getsentry/sentry-unity/pull/2951))
 
 ### Fixes
 
