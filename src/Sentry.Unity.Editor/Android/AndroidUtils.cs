@@ -1,4 +1,5 @@
 using System.Reflection;
+using Sentry.Unity.Integrations;
 using UnityEditor;
 using UnityEngine;
 
@@ -6,10 +7,10 @@ namespace Sentry.Unity.Editor.Android;
 
 internal static class AndroidUtils
 {
-    internal static bool ShouldUploadMapping()
+    internal static bool ShouldUploadMapping(IApplication application)
     {
-        var isDebug = BuildTimeApplication.Instance.IsDevelopmentBuild;
-        var majorVersion = int.Parse(Application.unityVersion.Split('.')[0]);
+        var isDebug = application.IsDevelopmentBuild;
+        var majorVersion = int.Parse(application.UnityVersion.Split('.')[0]);
         if (majorVersion < 2020)
         {
             var buildSettingsType = typeof(EditorUserBuildSettings);

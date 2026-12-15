@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Sentry.Extensibility;
 using Sentry.Unity.Editor.ConfigurationWindow;
+using Sentry.Unity.Integrations;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.Build;
@@ -23,7 +24,7 @@ public static class BuildPostProcess
         var options = SentryScriptableObject.LoadOptions();
         var logger = options?.DiagnosticLogger ?? new UnityLogger(new SentryUnityOptions());
 
-        AddSentryToXcodeProject(options, cliOptions, logger, pathToProject);
+        AddSentryToXcodeProject(options, cliOptions, logger, pathToProject, BuildTimeApplication.Instance);
     }
 
     internal static bool IsNativeSupportEnabled(SentryUnityOptions options, IDiagnosticLogger logger)
@@ -46,7 +47,8 @@ public static class BuildPostProcess
     internal static void AddSentryToXcodeProject(SentryUnityOptions? options,
         SentryCliOptions? cliOptions,
         IDiagnosticLogger logger,
-        string pathToProject)
+        string pathToProject,
+        IApplication? application = null)
     {
         if (options is null)
         {
@@ -71,7 +73,7 @@ public static class BuildPostProcess
             SetupNoOpBridge(logger, pathToProject);
         }
 
-        SetupSentryCli(options, cliOptions, logger, pathToProject);
+        SetupSentryCli(options, cliOptions, logger, pathToProject, application ?? BuildTimeApplication.Instance);
 
         // We want to avoid users getting stuck on a cached built output.
         // This can happen if the user appends builds
@@ -187,7 +189,8 @@ public static class BuildPostProcess
     internal static void SetupSentryCli(SentryUnityOptions options,
         SentryCliOptions? cliOptions,
         IDiagnosticLogger logger,
-        string pathToProject)
+        string pathToProject,
+        IApplication application)
     {
         if (cliOptions is null)
         {
@@ -197,7 +200,7 @@ public static class BuildPostProcess
 
         logger.LogInfo("Setting up Sentry CLI.");
 
-        if (options.Il2CppLineNumberSupportEnabled && !cliOptions.IsValid(logger, BuildTimeApplication.Instance.IsDevelopmentBuild))
+        if (options.Il2CppLineNumberSupportEnabled && !cliOptions.IsValid(logger, application.IsDevelopmentBuild))
         {
             logger.LogWarning("The IL2CPP line number support requires the debug symbol upload to be enabled.");
         }
@@ -210,7 +213,7 @@ public static class BuildPostProcess
             using var sentryXcodeProject = SentryXcodeProject.Open(pathToProject, logger);
             // The app that embeds the game builds `UnityFramework`, but not the Unity app target.
             sentryXcodeProject.AddBuildPhaseSymbolUpload(cliOptions,
-                isDevelopmentBuild: BuildTimeApplication.Instance.IsDevelopmentBuild,
+                isDevelopmentBuild: application.IsDevelopmentBuild,
                 uploadFromUnityFramework: options.IosNativeInitializationType is NativeInitializationType.External);
         }
         catch (Exception e)

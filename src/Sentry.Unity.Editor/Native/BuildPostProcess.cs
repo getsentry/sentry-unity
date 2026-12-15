@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Sentry.Extensibility;
 using Sentry.Unity.Editor.ConfigurationWindow;
+using Sentry.Unity.Integrations;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEditor;
@@ -20,9 +21,10 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
 
     public void OnPostprocessBuild(BuildReport report) =>
         OnPostProcessBuild(report.summary.platform, report.summary.outputPath,
-            NamedBuildTargets.FromBuildReport(report));
+            NamedBuildTargets.FromBuildReport(report), BuildTimeApplication.Instance);
 
-    private static void OnPostProcessBuild(BuildTarget target, string executablePath, NamedBuildTarget namedBuildTarget)
+    private static void OnPostProcessBuild(BuildTarget target, string executablePath, NamedBuildTarget namedBuildTarget,
+        IApplication application)
     {
         var targetGroup = BuildPipeline.GetBuildTargetGroup(target);
         var isSupportedGroup = targetGroup is BuildTargetGroup.Standalone
@@ -87,7 +89,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
 
         var linuxArch = target == BuildTarget.StandaloneLinux64 ? GetLinuxArchitecture() : string.Empty;
 
-        UploadDebugSymbols(logger, target, buildOutputDir, executableName, linuxArch, options, cliOptions, isMono);
+        UploadDebugSymbols(logger, target, buildOutputDir, executableName, linuxArch, options, cliOptions, isMono, application);
 
         if (!IsEnabledForPlatform(target, options))
         {
@@ -387,10 +389,11 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
     }
 
     private static void UploadDebugSymbols(IDiagnosticLogger logger, BuildTarget target, string buildOutputDir,
-        string executableName, string linuxArch, SentryUnityOptions options, SentryCliOptions? cliOptions, bool isMono)
+        string executableName, string linuxArch, SentryUnityOptions options, SentryCliOptions? cliOptions, bool isMono,
+        IApplication application)
     {
         var projectDir = Directory.GetParent(Application.dataPath)?.FullName ?? "";
-        if (cliOptions?.IsValid(logger, BuildTimeApplication.Instance.IsDevelopmentBuild) is not true)
+        if (cliOptions?.IsValid(logger, application.IsDevelopmentBuild) is not true)
         {
             if (options.Il2CppLineNumberSupportEnabled)
             {

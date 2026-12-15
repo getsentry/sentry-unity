@@ -116,6 +116,7 @@ internal class DebugSymbolUpload
         _isMinifyEnabled = minifyEnabled && !isExternal;
 
         _cliOptions = cliOptions;
+        application ??= BuildTimeApplication.Instance;
         _symbolUploadPaths = GetSymbolUploadPaths(application);
         _mappingFilePath = GetMappingFilePath(application);
     }
@@ -318,14 +319,14 @@ internal class DebugSymbolUpload
         stringBuilder.AppendLine("    }");
     }
 
-    private string GetMappingFilePath(IApplication? application)
+    private string GetMappingFilePath(IApplication application)
     {
         var gradleRelativePath = IsNewerThanUnity2021_2(application)
             ? "Library/Bee/Android/Prj/IL2CPP/Gradle"
             : "Temp/gradleOut";
 
         string mappingPathFormat;
-        var buildType = BuildTimeApplication.Instance.IsDevelopmentBuild ? "debug" : "release";
+        var buildType = application.IsDevelopmentBuild ? "debug" : "release";
         if (_isExporting)
         {
             mappingPathFormat =
