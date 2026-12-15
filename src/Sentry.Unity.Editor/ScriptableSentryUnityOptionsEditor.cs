@@ -27,7 +27,7 @@ public class ScriptableSentryUnityOptionsEditor : UnityEditor.Editor
         EditorGUILayout.FloatField("Traces Sample Rate", (float)options.TracesSampleRate);
         EditorGUILayout.Toggle("Auto Startup Traces", options.AutoStartupTraces);
         EditorGUILayout.Toggle("Auto Scene Load Traces", options.AutoSceneLoadTraces);
-        EditorGUILayout.Toggle("Spans for Awake Calls", options.AutoAwakeTraces);
+        EditorGUILayout.Toggle("Attach Stacktrace", options.AutoAwakeTraces);
 
         EditorGUILayout.Space();
         EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
@@ -42,7 +42,7 @@ public class ScriptableSentryUnityOptionsEditor : UnityEditor.Editor
         EditorGUILayout.IntField("Max Breadcrumbs", options.MaxBreadcrumbs);
         EditorGUILayout.EnumPopup("Report Assemblies Mode", options.ReportAssembliesMode);
         EditorGUILayout.Toggle("Collect User Info", options.CollectUserInfo);
-        EditorGUILayout.Toggle("Environment User Name", options.IsEnvironmentUser);
+        EditorGUILayout.Toggle("Auto Set UserName", options.IsEnvironmentUser);
 
         EditorGUILayout.Space();
         EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
