@@ -18,7 +18,7 @@ public class AndroidManifestTests
         public SentryCliOptions? SentryCliOptions { get; set; }
         public UnityTestLogger UnityTestLogger { get; set; }
         // The player being built, with the Editor's Unity version for the Gradle paths.
-        public TestApplication Player { get; } = new(isEditor: false, unityVersion: Application.unityVersion);
+        public TestApplication TestApplication { get; } = new(isEditor: false, unityVersion: Application.unityVersion);
         public ScriptingImplementation ScriptingImplementation { get; set; } = ScriptingImplementation.IL2CPP;
 
         public Fixture()
@@ -45,7 +45,7 @@ public class AndroidManifestTests
         public AndroidManifestConfiguration GetSut() =>
             new(getOptions: () => SentryUnityOptions,
                 getCliOptions: () => SentryCliOptions,
-                Player,
+                TestApplication,
                 ScriptingImplementation,
                 UnityTestLogger);
     }
@@ -507,7 +507,7 @@ public class AndroidManifestTests
         var dsuFixture = new DebugSymbolUploadTests.Fixture();
         DebugSymbolUploadTests.SetupFakeProject(dsuFixture.FakeProjectPath);
 
-        _fixture.Player.IsDevelopmentBuild = true;
+        _fixture.TestApplication.IsDevelopmentBuild = true;
         var sut = _fixture.GetSut();
 
         sut.SetupSymbolsUpload(dsuFixture.UnityProjectPath, dsuFixture.GradleProjectPath);
