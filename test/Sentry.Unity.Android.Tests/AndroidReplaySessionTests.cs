@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading;
 using NUnit.Framework;
+using Sentry.Extensibility;
 using Sentry.Unity.Tests.SharedClasses;
 
 namespace Sentry.Unity.Android.Tests;
@@ -112,24 +113,72 @@ public class AndroidReplaySessionTests
     }
 
     [Test]
-    public void Configure_SessionReplay_PausesAndResumesReplayWithUnity()
+    public void Register_PausesAndResumesReplayWithUnity()
     {
         var options = new SentryUnityOptions { AutoSessionTrackingInterval = TimeSpan.FromHours(1) };
         options.Experimental.SessionReplay.OnErrorSampleRate = 1;
-
         SentryNativeAndroid.Configure(options);
+
+        var integrations = RegisterReplayIntegrations(options);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
         options.AutoSessionTrackingInterval = TimeSpan.Zero;
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
-        options.NativeSupportCloseCallback?.Invoke(false);
+        Dispose(integrations);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
         SentryMonoBehaviour.Instance.UpdatePauseStatus(false);
 
         CollectionAssert.AreEqual(
             new[] { "pause", "resume:False", "pause", "resume:True" },
             _controller.LifecycleCalls);
+    }
+
+    [Test]
+    public void Register_PausesOncePerBackground()
+    {
+        var options = new SentryUnityOptions { AutoSessionTrackingInterval = TimeSpan.FromHours(1) };
+        options.Experimental.SessionReplay.SessionSampleRate = 1;
+        SentryNativeAndroid.Configure(options);
+
+        var integrations = RegisterReplayIntegrations(options);
+        // Losing focus and pausing both arrive when the game goes to the background.
+        SentryMonoBehaviour.Instance.OnApplicationFocus(false);
+        SentryMonoBehaviour.Instance.OnApplicationPause(true);
+        SentryMonoBehaviour.Instance.OnApplicationPause(false);
+        SentryMonoBehaviour.Instance.OnApplicationFocus(true);
+        Dispose(integrations);
+
+        CollectionAssert.AreEqual(new[] { "pause", "resume:False" }, _controller.LifecycleCalls);
+    }
+
+    [Test]
+    public void Configure_SecondInit_HooksOnce()
+    {
+        var options = new SentryUnityOptions();
+        options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+        SentryNativeAndroid.Configure(options);
+        SentryNativeAndroid.Configure(options);
+
+        var integrations = RegisterReplayIntegrations(options);
+        SentryMonoBehaviour.Instance.UpdatePauseStatus(true);
+        Dispose(integrations);
+
+        Assert.AreEqual(1, integrations.Length);
+        CollectionAssert.AreEqual(new[] { "pause" }, _controller.LifecycleCalls);
+    }
+
+    [Test]
+    public void Configure_SecondInitWithReplayOff_DropsTheIntegration()
+    {
+        var options = new SentryUnityOptions();
+        options.Experimental.SessionReplay.OnErrorSampleRate = 1;
+        SentryNativeAndroid.Configure(options);
+
+        options.Experimental.SessionReplay.OnErrorSampleRate = 0;
+        SentryNativeAndroid.Configure(options);
+
+        CollectionAssert.IsEmpty(options.Integrations.OfType<AndroidReplayIntegration>());
     }
 
     [Test]
@@ -145,20 +194,23 @@ public class AndroidReplaySessionTests
         Assert.IsNull(SentryNativeAndroid.ReplayController);
     }
 
-    [Test]
-    public void Configure_SessionReplay_PausesOncePerBackground()
+    // As the SDK's Init registers the options' integrations, and its Close disposes them.
+    private static AndroidReplayIntegration[] RegisterReplayIntegrations(SentryUnityOptions options)
     {
-        var options = new SentryUnityOptions { AutoSessionTrackingInterval = TimeSpan.FromHours(1) };
-        options.Experimental.SessionReplay.SessionSampleRate = 1;
+        var integrations = options.Integrations.OfType<AndroidReplayIntegration>().ToArray();
+        foreach (var integration in integrations)
+        {
+            integration.Register(DisabledHub.Instance, options);
+        }
 
-        SentryNativeAndroid.Configure(options);
-        // Losing focus and pausing both arrive when the game goes to the background.
-        SentryMonoBehaviour.Instance.OnApplicationFocus(false);
-        SentryMonoBehaviour.Instance.OnApplicationPause(true);
-        SentryMonoBehaviour.Instance.OnApplicationPause(false);
-        SentryMonoBehaviour.Instance.OnApplicationFocus(true);
-        options.NativeSupportCloseCallback?.Invoke(false);
+        return integrations;
+    }
 
-        CollectionAssert.AreEqual(new[] { "pause", "resume:False" }, _controller.LifecycleCalls);
+    private static void Dispose(AndroidReplayIntegration[] integrations)
+    {
+        foreach (var integration in integrations)
+        {
+            integration.Dispose();
+        }
     }
 }

@@ -28,6 +28,10 @@ internal static class SentryNativeAndroid
 
         Logger?.LogInfo("Attempting to configure native support via the Android SDK");
 
+        // The same options can initialize the SDK again: the replay integration is added back below only when replay
+        // is on, so an earlier one never hooks the closed bridge.
+        options.RemoveIntegration<AndroidReplayIntegration>();
+
         if (!options.AndroidNativeSupportEnabled)
         {
             Logger?.LogDebug("Native support is disabled for Android");

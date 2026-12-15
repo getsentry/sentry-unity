@@ -8,7 +8,8 @@
 - After Unity installs signal handlers, the Android NDK backend is reinstalled to retain native scope and tag data.
 - Session replay keeps its JNI calls out of `SentryJava`: `UnityReplayRecorder` sets up the replay and hands it
   frames, and `AndroidReplayController` reads its id, captures it and pauses it. Both run them through
-  `SentryJava`'s `RunJniSafe` and `RunJniSafeAndWait`. `AndroidReplaySession` sets up the replay for the .NET SDK.
+  `SentryJava`'s `RunJniSafe` and `RunJniSafeAndWait`. `AndroidReplaySession` sets up the replay for the .NET SDK,
+  and `AndroidReplayIntegration` pauses and resumes it with Unity.
 
 ## Initialization Modes
 
@@ -49,6 +50,9 @@ The Java layer disables duplicate screenshots, auto-session tracking, activity l
 - Unity's pause and resume drive the replay through its manual pause, so no segment covers the time away.
   sentry-java's own lifecycle watcher is off: `SentryJava.Init` turns off auto session tracking and app lifecycle
   breadcrumbs, which it needs. After a background longer than `AutoSessionTrackingInterval`, a new replay starts.
+- `AndroidReplayIntegration` hooks Unity's pause and resume when `SentrySdk.Init` registers integrations, and
+  unhooks them when the SDK closes. `SentryNativeAndroid.Configure` drops an earlier one first and adds it back only
+  when replay runs, so options used for a second `Init` never hook twice.
 - `proguard-sentry-unity.pro` keeps the replay classes and methods Unity reaches by name through JNI and its proxies,
   so minified builds keep their names.
 
