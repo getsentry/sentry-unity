@@ -14,8 +14,9 @@ internal sealed class AndroidReplaySession : IReplaySession
     public AndroidReplaySession(IAndroidReplayController controller) => _controller = controller;
 
     /// <summary>
-    /// The replay session for the events captured in C#, with the replay paused and resumed with Unity, once the
-    /// Android SDK is set up. Null when replay is off, or when the Android SDK isn't initialized at runtime.
+    /// The replay session for the events captured in C#, once the Android SDK is set up, with the integration that
+    /// pauses and resumes the replay with Unity added to the options. Null when replay is off, or when the Android SDK
+    /// isn't initialized at runtime.
     /// </summary>
     public static AndroidReplaySession? Setup(SentryUnityOptions options, Func<IAndroidReplayController> getController)
     {
@@ -36,7 +37,7 @@ internal sealed class AndroidReplaySession : IReplaySession
 
         logger?.LogDebug("Capturing the session replay for C# errors.");
         var controller = getController();
-        HookReplayToUnityPauseAndResume(options, controller);
+        options.AddIntegration(new AndroidReplayIntegration(options, controller));
         return new AndroidReplaySession(controller);
     }
 
@@ -55,38 +56,5 @@ internal sealed class AndroidReplaySession : IReplaySession
         }
 
         return new SentryId(guid);
-    }
-
-    // The native SDK doesn't watch the app go to the background: Unity tells it, so the replay pauses there and no
-    // segment covers the time away. Like the native SDK, a background longer than
-    // the session interval ends the replay at the pause and starts a new one.
-    private static void HookReplayToUnityPauseAndResume(SentryUnityOptions options, IAndroidReplayController controller)
-    {
-        options.DiagnosticLogger?.LogDebug(
-            "Pausing and resuming session replay with the Unity application's lifecycle.");
-
-        DateTime? pausedAt = null;
-        void Pause()
-        {
-            pausedAt = DateTime.UtcNow;
-            controller.PauseReplay();
-        }
-
-        void Resume()
-        {
-            var startNewSession = pausedAt is { } paused
-                && DateTime.UtcNow - paused >= options.AutoSessionTrackingInterval;
-            pausedAt = null;
-            controller.ResumeReplay(startNewSession);
-        }
-
-        var monoBehaviour = SentryMonoBehaviour.Instance;
-        monoBehaviour.ApplicationPausing += Pause;
-        monoBehaviour.ApplicationResuming += Resume;
-        options.NativeSupportCloseCallback += _ =>
-        {
-            monoBehaviour.ApplicationPausing -= Pause;
-            monoBehaviour.ApplicationResuming -= Resume;
-        };
     }
 }
