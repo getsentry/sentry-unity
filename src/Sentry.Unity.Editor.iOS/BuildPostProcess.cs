@@ -197,7 +197,7 @@ public static class BuildPostProcess
 
         logger.LogInfo("Setting up Sentry CLI.");
 
-        if (options.Il2CppLineNumberSupportEnabled && !cliOptions.IsValid(logger, EditorUserBuildSettings.development))
+        if (options.Il2CppLineNumberSupportEnabled && !cliOptions.IsValid(logger, BuildTimeApplication.Instance.IsDevelopmentBuild))
         {
             logger.LogWarning("The IL2CPP line number support requires the debug symbol upload to be enabled.");
         }
@@ -210,7 +210,7 @@ public static class BuildPostProcess
             using var sentryXcodeProject = SentryXcodeProject.Open(pathToProject, logger);
             // The app that embeds the game builds `UnityFramework`, but not the Unity app target.
             sentryXcodeProject.AddBuildPhaseSymbolUpload(cliOptions,
-                isDevelopmentBuild: EditorUserBuildSettings.development,
+                isDevelopmentBuild: BuildTimeApplication.Instance.IsDevelopmentBuild,
                 uploadFromUnityFramework: options.IosNativeInitializationType is NativeInitializationType.External);
         }
         catch (Exception e)

@@ -54,7 +54,7 @@ public class AndroidManifestConfiguration
         : this(
             SentryScriptableObject.LoadOptions,
             SentryScriptableObject.LoadCliOptions,
-            isDevelopmentBuild: EditorUserBuildSettings.development,
+            isDevelopmentBuild: BuildTimeApplication.Instance.IsDevelopmentBuild,
             scriptingImplementation: PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android))
     { }
 

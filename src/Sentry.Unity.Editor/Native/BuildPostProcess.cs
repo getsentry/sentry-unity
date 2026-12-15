@@ -390,7 +390,7 @@ internal class BuildPostProcess : IPostprocessBuildWithReport
         string executableName, string linuxArch, SentryUnityOptions options, SentryCliOptions? cliOptions, bool isMono)
     {
         var projectDir = Directory.GetParent(Application.dataPath)?.FullName ?? "";
-        if (cliOptions?.IsValid(logger, EditorUserBuildSettings.development) is not true)
+        if (cliOptions?.IsValid(logger, BuildTimeApplication.Instance.IsDevelopmentBuild) is not true)
         {
             if (options.Il2CppLineNumberSupportEnabled)
             {

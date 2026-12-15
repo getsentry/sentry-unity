@@ -8,8 +8,9 @@ using UnityEngine;
 namespace Sentry.Unity.Editor;
 
 /// <summary>
-/// The player being built, as the options see it while the Editor builds it: not the Editor, and a development
-/// build when the build is one. Everything else comes from the Editor's <see cref="ApplicationAdapter"/>.
+/// The player being built, as the options and the symbol upload see it while the Editor builds it: not the Editor,
+/// and a development build when the build is one. Everything else comes from the Editor's
+/// <see cref="ApplicationAdapter"/>.
 /// </summary>
 /// <remarks>
 /// Whether the build is a development build is taken from the build's own options, so a scripted

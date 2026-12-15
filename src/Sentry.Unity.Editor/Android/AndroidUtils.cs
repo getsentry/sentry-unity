@@ -8,7 +8,7 @@ internal static class AndroidUtils
 {
     internal static bool ShouldUploadMapping()
     {
-        var isDebug = EditorUserBuildSettings.development;
+        var isDebug = BuildTimeApplication.Instance.IsDevelopmentBuild;
         var majorVersion = int.Parse(Application.unityVersion.Split('.')[0]);
         if (majorVersion < 2020)
         {

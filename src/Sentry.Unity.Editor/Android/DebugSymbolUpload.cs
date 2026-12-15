@@ -325,7 +325,7 @@ internal class DebugSymbolUpload
             : "Temp/gradleOut";
 
         string mappingPathFormat;
-        var buildType = EditorUserBuildSettings.development ? "debug" : "release";
+        var buildType = BuildTimeApplication.Instance.IsDevelopmentBuild ? "debug" : "release";
         if (_isExporting)
         {
             mappingPathFormat =
