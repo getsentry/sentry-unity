@@ -5,27 +5,7 @@ namespace Sentry.Unity.Editor.ConfigurationWindow;
 
 internal static class EnrichmentTab
 {
-    // Which release and environment override boxes the tab shows. A box shows only while its override
-    // was saved when the window opened or the tab was selected, so a saved value can be edited or cleared
-    // but no new one added: release and environment belong in code, through Options Configuration.
-    // Taken once rather than every frame, so a box being edited doesn't vanish when emptied.
-    internal readonly struct OverrideBoxes
-    {
-        public OverrideBoxes(bool release, bool environment)
-        {
-            Release = release;
-            Environment = environment;
-        }
-
-        public bool Release { get; }
-        public bool Environment { get; }
-
-        internal static OverrideBoxes ForSaved(ScriptableSentryUnityOptions options) => new(
-            !string.IsNullOrWhiteSpace(options.ReleaseOverride),
-            !string.IsNullOrWhiteSpace(options.EnvironmentOverride));
-    }
-
-    internal static void Display(ScriptableSentryUnityOptions options, OverrideBoxes overrideBoxes)
+    internal static void Display(ScriptableSentryUnityOptions options)
     {
         {
             GUILayout.Label("If the SDK should collect information that identifies the player", EditorStyles.boldLabel);
@@ -127,33 +107,17 @@ internal static class EnrichmentTab
         EditorGUILayout.Space();
 
         {
-            if (!overrideBoxes.Release && !overrideBoxes.Environment)
-            {
-                EditorGUILayout.LabelField(
-                    "Release comes from Player Settings (product name and version); set Release or " +
-                    "Environment in code through Options Configuration.",
-                    EditorStyles.wordWrappedMiniLabel);
-            }
+            options.ReleaseOverride = EditorGUILayout.TextField(
+                new GUIContent("Override Release", "By default release is built from the Application info as: " +
+                                                   "\"{productName}@{version}+{buildGUID}\". " +
+                                                   "\nThis option is an override."),
+                options.ReleaseOverride);
 
-            if (overrideBoxes.Release)
-            {
-                options.ReleaseOverride = EditorGUILayout.TextField(
-                    new GUIContent("Override Release", "By default release is built from the Application info as: " +
-                                                       "\"{productName}@{version}+{buildGUID}\". " +
-                                                       "\nThis option is an override. Clear it to use the default, " +
-                                                       "or set the release in code through Options Configuration."),
-                    options.ReleaseOverride);
-            }
-
-            if (overrideBoxes.Environment)
-            {
-                options.EnvironmentOverride = EditorGUILayout.TextField(
-                    new GUIContent("Override Environment", "Defaults to 'editor' in the Editor, 'debug' in " +
-                                                           "development builds and 'production' otherwise." +
-                                                           "\nThis option is an override. Clear it to use the default, " +
-                                                           "or set the environment in code through Options Configuration."),
-                    options.EnvironmentOverride);
-            }
+            options.EnvironmentOverride = EditorGUILayout.TextField(
+                new GUIContent("Override Environment", "Defaults to 'editor' in the Editor, 'debug' in " +
+                                                       "development builds and 'production' otherwise." +
+                                                       "\nThis option is an override."),
+                options.EnvironmentOverride);
         }
 
         EditorGUILayout.Space();
