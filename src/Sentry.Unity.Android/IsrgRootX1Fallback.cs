@@ -1,7 +1,7 @@
 using System;
-using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Sentry.Extensibility;
 using UnityEngine;
 
@@ -60,10 +60,15 @@ internal static class IsrgRootX1Fallback
 
     /// <summary>
     /// Builds the checker that verifies chains with Android's trust manager; it sets that up with JNI, so it gets
-    /// called on the main thread, at init. Replaced in tests.
+    /// called on the SDK's JNI thread, at init. Replaced in tests.
     /// </summary>
     internal static Func<byte[], IDiagnosticLogger?, IChainVerifier> TrustManagerVerifierFactory =
         (rootDer, logger) => new AndroidTrustManagerChainVerifier(rootDer, logger);
+
+    /// <summary>
+    /// Attaches the SDK's JNI thread. Replaced in tests.
+    /// </summary>
+    internal static IAndroidJNI Jni = AndroidJNIAdapter.Instance;
 
     /// <summary>
     /// The logger of the shared verifier's JNI thread: the latest options' logger the fallback was applied with.
@@ -83,6 +88,12 @@ internal static class IsrgRootX1Fallback
         var logger = options.DiagnosticLogger;
         try
         {
+            // Set by an earlier init with these options: decide again for the current DSN.
+            if (options.CreateHttpMessageHandler?.Target is IsrgRootX1CertificateValidator)
+            {
+                options.CreateHttpMessageHandler = null;
+            }
+
             if (!ShouldApply(options, SdkIntReader))
             {
                 return;
@@ -95,10 +106,7 @@ internal static class IsrgRootX1Fallback
             }
 
             var validator = new IsrgRootX1CertificateValidator(GetSharedVerifier(logger), host, logger);
-            options.CreateHttpMessageHandler = () => new HttpClientHandler
-            {
-                ServerCertificateCustomValidationCallback = validator.Validate
-            };
+            options.CreateHttpMessageHandler = validator.CreateHandler;
 
             logger?.LogDebug("Android 7.1 or older with a sentry.io DSN: the SDK's uploads also trust the bundled ISRG Root X1.");
         }
@@ -123,7 +131,7 @@ internal static class IsrgRootX1Fallback
         {
             options.DiagnosticLogger?.LogWarning(
                 "Couldn't read the Android version, so the SDK's uploads don't trust the bundled ISRG Root X1: on " +
-                "Android 7.1 and older, events may fail to reach sentry.io. Initialize the SDK on the main thread.");
+                "Android 7.1 and older, events may fail to reach sentry.io.");
             return false;
         }
 
@@ -204,9 +212,10 @@ internal static class IsrgRootX1Fallback
 
             // One JNI thread for the process, however often the SDK gets initialized. A setup that throws leaves it
             // unset, so the next init tries again.
+            var rootDer = GetRootDer(logger)!;
             return SharedVerifier ??= new JniThreadChainVerifier(
-                TrustManagerVerifierFactory(GetRootDer(logger)!, SharedVerifierLogger),
-                AndroidJNIAdapter.Instance,
+                () => TrustManagerVerifierFactory(rootDer, SharedVerifierLogger),
+                Jni,
                 JniThreadChainVerifier.DefaultTimeout,
                 SharedVerifierLogger);
         }
@@ -233,11 +242,16 @@ internal static class IsrgRootX1Fallback
 
     private static int? ReadSdkInt()
     {
-        // JNI from a thread that isn't attached to the JVM aborts the process. The SDK gets initialized on the main
-        // thread; when a game initializes it elsewhere, the fallback doesn't apply.
-        if (Application.platform != RuntimePlatform.Android || !MainThreadData.IsMainThread())
+        if (Application.platform != RuntimePlatform.Android)
         {
             return null;
+        }
+
+        // JNI from a thread that isn't attached to the JVM aborts the process. Off the main thread, the API level comes
+        // from `SystemInfo.operatingSystem`, which the SDK reads on the main thread at startup.
+        if (!MainThreadData.IsMainThread())
+        {
+            return ParseSdkInt(MainThreadData.OperatingSystem);
         }
 
         try
@@ -249,5 +263,15 @@ internal static class IsrgRootX1Fallback
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The API level in Unity's <c>SystemInfo.operatingSystem</c> on Android, e.g. 24 from
+    /// <c>"Android OS 7.0 / API-24 (NYC/8695085)"</c>; <c>null</c> when it has none.
+    /// </summary>
+    internal static int? ParseSdkInt(string? operatingSystem)
+    {
+        var match = Regex.Match(operatingSystem ?? string.Empty, @"\bAPI-(\d+)");
+        return match.Success && int.TryParse(match.Groups[1].Value, out var sdkInt) ? sdkInt : null;
     }
 }

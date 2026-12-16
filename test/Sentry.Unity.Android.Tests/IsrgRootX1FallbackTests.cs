@@ -47,6 +47,7 @@ public class IsrgRootX1FallbackTests
     private Func<int?> _originalSdkIntReader = null!;
     private Func<byte[], IDiagnosticLogger?, IChainVerifier> _originalVerifierFactory = null!;
     private IChainVerifier? _originalSharedVerifier;
+    private IAndroidJNI _originalJni = null!;
     private TestLogger _logger = null!;
 
     [SetUp]
@@ -55,8 +56,10 @@ public class IsrgRootX1FallbackTests
         _originalSdkIntReader = IsrgRootX1Fallback.SdkIntReader;
         _originalVerifierFactory = IsrgRootX1Fallback.TrustManagerVerifierFactory;
         _originalSharedVerifier = IsrgRootX1Fallback.SharedVerifier;
+        _originalJni = IsrgRootX1Fallback.Jni;
         IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => new StubVerifier();
         IsrgRootX1Fallback.SharedVerifier = null;
+        IsrgRootX1Fallback.Jni = new ThreadRecordingJNI();
         _logger = new TestLogger();
     }
 
@@ -65,7 +68,9 @@ public class IsrgRootX1FallbackTests
     {
         IsrgRootX1Fallback.SdkIntReader = _originalSdkIntReader;
         IsrgRootX1Fallback.TrustManagerVerifierFactory = _originalVerifierFactory;
+        (IsrgRootX1Fallback.SharedVerifier as JniThreadChainVerifier)?.Stop();
         IsrgRootX1Fallback.SharedVerifier = _originalSharedVerifier;
+        IsrgRootX1Fallback.Jni = _originalJni;
     }
 
     private static X509Certificate2 Certificate(string pem) => new(IsrgRootX1Fallback.DecodePem(pem));
@@ -228,6 +233,30 @@ public class IsrgRootX1FallbackTests
         Assert.Null(options.CreateHttpMessageHandler);
     }
 
+    [Test]
+    public void Apply_AgainWithSameOptionsAndOtherHost_DecidesForNewHost()
+    {
+        IsrgRootX1Fallback.SdkIntReader = () => 24;
+        var options = Options();
+        IsrgRootX1Fallback.Apply(options);
+
+        options.Dsn = "https://key@example.com/1";
+        IsrgRootX1Fallback.Apply(options);
+
+        Assert.Null(options.CreateHttpMessageHandler);
+    }
+
+    [Test]
+    [TestCase("Android OS 7.0 / API-24 (NYC/8695085)", 24)]
+    [TestCase("Android OS 7.1.1 / API-25 (NOF26V/4565141)", 25)]
+    [TestCase("Android OS 14 / API-34 (UE1A.230829.036.A2/11596452)", 34)]
+    [TestCase("Mac OS X 14.5.0", null)]
+    [TestCase("Android OS 7.0 / API- (NYC)", null)]
+    [TestCase("", null)]
+    [TestCase(null, null)]
+    public void ParseSdkInt_ReadsApiLevel(string? operatingSystem, int? expected)
+        => Assert.AreEqual(expected, IsrgRootX1Fallback.ParseSdkInt(operatingSystem));
+
     // The bundled root
 
     [Test]
@@ -388,6 +417,7 @@ public class IsrgRootX1FallbackTests
     {
         var jni = new ThreadRecordingJNI();
         var verifierThreads = new ConcurrentBag<int>();
+        var setupThread = 0;
         var inner = new StubVerifier
         {
             Result = _ =>
@@ -396,7 +426,11 @@ public class IsrgRootX1FallbackTests
                 return true;
             }
         };
-        var sut = new JniThreadChainVerifier(inner, jni, TimeSpan.FromSeconds(10), _logger);
+        var sut = new JniThreadChainVerifier(() =>
+        {
+            setupThread = Thread.CurrentThread.ManagedThreadId;
+            return inner;
+        }, jni, TimeSpan.FromSeconds(10), _logger);
         var caller = Thread.CurrentThread.ManagedThreadId;
 
         try
@@ -412,49 +446,80 @@ public class IsrgRootX1FallbackTests
         Assert.AreEqual(2, verifierThreads.Count);
         Assert.AreEqual(1, verifierThreads.Distinct().Count());
         Assert.AreNotEqual(caller, verifierThreads.First());
+        Assert.AreEqual(verifierThreads.First(), setupThread);
         CollectionAssert.AreEqual(new[] { verifierThreads.First() }, jni.AttachThreads.ToArray());
         CollectionAssert.DoesNotContain(jni.DetachThreads, caller);
     }
 
     private sealed class FailingAttachJNI : IAndroidJNI
     {
+        public bool DetachCalled { get; private set; }
+
         public void AttachCurrentThread() => throw new InvalidOperationException("No JVM");
 
-        public void DetachCurrentThread() { }
+        public void DetachCurrentThread() => DetachCalled = true;
     }
 
     [Test]
-    public void JniThread_AttachFails_RejectsWithoutCallingInnerVerifier()
+    public void AndroidJNIAdapter_AttachResult_NonZeroThrows()
     {
-        var innerCalls = 0;
-        var inner = new StubVerifier
-        {
-            Result = _ =>
-            {
-                Interlocked.Increment(ref innerCalls);
-                return true;
-            }
-        };
-        var sut = new JniThreadChainVerifier(inner, new FailingAttachJNI(), TimeSpan.FromSeconds(10), _logger);
+        Assert.DoesNotThrow(() => AndroidJNIAdapter.ThrowIfAttachFailed(0));
+        Assert.Throws<InvalidOperationException>(() => AndroidJNIAdapter.ThrowIfAttachFailed(-1));
+        Assert.Throws<InvalidOperationException>(() => AndroidJNIAdapter.ThrowIfAttachFailed(-4));
+    }
 
+    [Test]
+    public void JniThread_AttachFails_ThrowsWithoutSettingUpVerifier()
+    {
+        var setups = 0;
+        var jni = new FailingAttachJNI();
+
+        var e = Assert.Throws<InvalidOperationException>(() => new JniThreadChainVerifier(() =>
+        {
+            Interlocked.Increment(ref setups);
+            return new StubVerifier();
+        }, jni, TimeSpan.FromSeconds(10), _logger));
+
+        Assert.AreEqual("No JVM", e.Message);
+        Assert.AreEqual(0, setups);
+        Assert.False(jni.DetachCalled);
+    }
+
+    [Test]
+    public void JniThread_SetupFails_ThrowsAndDetaches()
+    {
+        var jni = new ThreadRecordingJNI();
+
+        var e = Assert.Throws<InvalidOperationException>(() => new JniThreadChainVerifier(
+            () => throw new InvalidOperationException("No X509TrustManager"), jni, TimeSpan.FromSeconds(10), _logger));
+
+        Assert.AreEqual("No X509TrustManager", e.Message);
+        CollectionAssert.AreEquivalent(jni.AttachThreads, jni.DetachThreads);
+    }
+
+    [Test]
+    public void JniThread_SetupBlocks_ThrowsAfterTimeout()
+    {
+        var release = new ManualResetEventSlim(false);
         try
         {
-            Assert.False(sut.Verify(new[] { new byte[] { 1 } }));
-            Assert.False(sut.Verify(new[] { new byte[] { 2 } }));
+            Assert.Throws<TimeoutException>(() => new JniThreadChainVerifier(() =>
+            {
+                release.Wait();
+                return new StubVerifier();
+            }, new ThreadRecordingJNI(), TimeSpan.FromMilliseconds(50), _logger));
         }
         finally
         {
-            sut.Stop();
+            release.Set();
         }
-
-        Assert.AreEqual(0, innerCalls);
     }
 
     [Test]
     public void JniThread_InnerVerifierFails_ReturnsFalse()
     {
         var inner = new StubVerifier { Result = _ => throw new InvalidOperationException("JNI failed") };
-        var sut = new JniThreadChainVerifier(inner, new ThreadRecordingJNI(), TimeSpan.FromSeconds(10), _logger);
+        var sut = new JniThreadChainVerifier(() => inner, new ThreadRecordingJNI(), TimeSpan.FromSeconds(10), _logger);
 
         try
         {
@@ -478,7 +543,7 @@ public class IsrgRootX1FallbackTests
                 return true;
             }
         };
-        var sut = new JniThreadChainVerifier(inner, new ThreadRecordingJNI(), TimeSpan.FromMilliseconds(50), _logger);
+        var sut = new JniThreadChainVerifier(() => inner, new ThreadRecordingJNI(), TimeSpan.FromMilliseconds(50), _logger);
 
         try
         {
@@ -489,5 +554,37 @@ public class IsrgRootX1FallbackTests
             release.Set();
             sut.Stop();
         }
+    }
+
+    [Test]
+    public void JniThread_TimedOutChainStillQueued_IsSkipped()
+    {
+        var release = new ManualResetEventSlim(false);
+        var verified = new ConcurrentQueue<byte>();
+        var inner = new StubVerifier
+        {
+            Result = chain =>
+            {
+                verified.Enqueue(chain[0][0]);
+                release.Wait();
+                return true;
+            }
+        };
+        var sut = new JniThreadChainVerifier(() => inner, new ThreadRecordingJNI(), TimeSpan.FromMilliseconds(200), _logger);
+
+        try
+        {
+            Assert.False(sut.Verify(new[] { new byte[] { 1 } })); // blocks the thread
+            Assert.False(sut.Verify(new[] { new byte[] { 2 } })); // times out while still queued
+            release.Set();
+            Assert.True(sut.Verify(new[] { new byte[] { 3 } }));
+        }
+        finally
+        {
+            release.Set();
+            sut.Stop();
+        }
+
+        CollectionAssert.AreEqual(new byte[] { 1, 3 }, verified.ToArray());
     }
 }

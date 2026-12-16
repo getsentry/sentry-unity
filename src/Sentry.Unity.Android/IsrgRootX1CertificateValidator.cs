@@ -26,6 +26,9 @@ internal sealed class IsrgRootX1CertificateValidator
         _logger = logger;
     }
 
+    // `SentryOptions.CreateHttpMessageHandler`.
+    public HttpMessageHandler CreateHandler() => new HttpClientHandler { ServerCertificateCustomValidationCallback = Validate };
+
     // `HttpClientHandler.ServerCertificateCustomValidationCallback`. The request's URI is relative here, so the
     // DSN host stands in for it.
     public bool Validate(HttpRequestMessage request, X509Certificate2? certificate, X509Chain? chain, SslPolicyErrors errors)

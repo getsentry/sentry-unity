@@ -9,6 +9,7 @@
 ### Fixes
 
 - On macOS, Sentry's binaries no longer break the app's code signature, and "Create Xcode Project" exports now include them. Unity places them in the app as plugins before it signs it, and only the selected backend's files ship. With the Native backend the crash handler ships as `Contents/PlugIns/SentryCrash.bundle`. Release packages ship the binaries signed with Sentry's Developer ID and notarized. ([#2953](https://github.com/getsentry/sentry-unity/pull/2953))
+- On Android 7.1 (API 25) and older, events, crashes and other data the C# SDK sends to sentry.io keep arriving now that sentry.io's certificates come from Let's Encrypt, whose root (ISRG Root X1) these devices may not trust. When the DSN points to sentry.io, the SDK's own uploads in IL2CPP builds also trust a bundled copy of that root. On these devices, `ServicePointManager.ServerCertificateValidationCallback` doesn't apply to the SDK's own uploads; set `CreateHttpMessageHandler` to keep your own certificate rules, which also turns this off. Your game's own `HttpClient` and `UnityWebRequest` calls to servers with Let's Encrypt certificates still fail on Android 7.0 and older, which the SDK can't change. ([#2989](https://github.com/getsentry/sentry-unity/pull/2989))
 
 ### Dependencies
 
@@ -21,9 +22,6 @@
 - Bump CLI from v3.8.2 to v3.8.4 ([#2974](https://github.com/getsentry/sentry-unity/pull/2974))
   - [changelog](https://github.com/getsentry/sentry-cli/blob/master/CHANGELOG.md#384)
   - [diff](https://github.com/getsentry/sentry-cli/compare/3.8.2...3.8.4)
-### Fixes
-
-- On Android 7.1 (API 25) and older, events, crashes and other data the C# SDK sends to sentry.io keep arriving now that sentry.io's certificates come from Let's Encrypt, whose root (ISRG Root X1) these devices may not trust. When the DSN points to sentry.io, the SDK's own uploads in IL2CPP builds also trust a bundled copy of that root. The SDK skips this when you set `CreateHttpMessageHandler`. Your game's own `HttpClient` and `UnityWebRequest` calls to servers with Let's Encrypt certificates still fail on Android 7.0 and older, which the SDK can't change. ([#2989](https://github.com/getsentry/sentry-unity/pull/2989))
 
 ## 4.13.0
 

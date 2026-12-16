@@ -19,10 +19,9 @@ internal interface IChainVerifier
 /// </summary>
 /// <remarks>
 /// It calls JNI directly with exact signatures, since Unity's <c>AndroidJavaObject</c> can't pick overloads for
-/// typed arrays and <c>null</c> arguments. The constructor sets up the trust manager and throws when it can't; the
-/// SDK builds it on the main thread at init. <see cref="Verify"/> then runs only on the thread
-/// <see cref="JniThreadChainVerifier"/> owns. The Java objects it keeps are global references, valid on any thread;
-/// every call frees its local ones.
+/// typed arrays and <c>null</c> arguments. The constructor sets up the trust manager and throws when it can't. It and
+/// <see cref="Verify"/> run only on the thread <see cref="JniThreadChainVerifier"/> owns. The Java objects it keeps
+/// are global references; every call frees its local ones.
 /// </remarks>
 internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
 {
@@ -150,6 +149,14 @@ internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
                 throw new InvalidOperationException("Android has no X509TrustManager.");
             }
         }
+        catch
+        {
+            DeleteGlobal(ref _x509CertificateClass);
+            DeleteGlobal(ref _byteArrayInputStreamClass);
+            DeleteGlobal(ref _certificateFactory);
+            DeleteGlobal(ref _trustManager);
+            throw;
+        }
         finally
         {
             AndroidJNI.PopLocalFrame(IntPtr.Zero);
@@ -224,6 +231,15 @@ internal sealed class AndroidTrustManagerChainVerifier : IChainVerifier
         }
 
         return global;
+    }
+
+    private static void DeleteGlobal(ref IntPtr global)
+    {
+        if (global != IntPtr.Zero)
+        {
+            AndroidJNI.DeleteGlobalRef(global);
+            global = IntPtr.Zero;
+        }
     }
 
     private void Check(string what)

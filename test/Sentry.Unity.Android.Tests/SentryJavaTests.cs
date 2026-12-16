@@ -124,6 +124,23 @@ public class SentryJavaTests
     }
 
     [Test]
+    public void WorkerThread_AttachFails_LogsErrorAndRunsNoJni()
+    {
+        var logger = new TestLogger();
+        var androidJni = new TestAndroidJNI { OnAttachCalled = () => throw new InvalidOperationException("JNI error -1") };
+        var actionExecuted = false;
+
+        var sut = new SentryJava(logger, androidJni);
+        sut.RunJniSafe(() => actionExecuted = true, isMainThread: false);
+        sut.Close();
+
+        Assert.That(actionExecuted, Is.False);
+        Assert.That(androidJni.DetachCalled, Is.False);
+        Assert.That(logger.Logs.Any(log =>
+            log.logLevel == SentryLevel.Error && log.exception?.Message == "JNI error -1"), Is.True);
+    }
+
+    [Test]
     public void RunJniSafe_AfterClose_SkipsActionAndLogsWarning()
     {
         // Arrange
