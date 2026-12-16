@@ -1,6 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutDir>$(PackageRuntimePath)</OutDir>
+    <!-- UnityReplayRecorder hands the GPU readback's buffer to the native bridge as a pointer, which saves the main
+         thread a copy of every replay frame into a managed array. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
