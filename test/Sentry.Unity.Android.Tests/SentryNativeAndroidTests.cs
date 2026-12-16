@@ -19,6 +19,7 @@ public class SentryNativeAndroidTests
     private Func<int?> _originalSdkIntReader = null!;
     private Func<byte[], IDiagnosticLogger?, IChainVerifier> _originalVerifierFactory = null!;
     private IChainVerifier? _originalSharedVerifier;
+    private IAndroidJNI _originalJni = null!;
     private readonly TestLogger _logger = new();
 
     public SentryNativeAndroidTests()
@@ -40,6 +41,8 @@ public class SentryNativeAndroidTests
         _originalSharedVerifier = IsrgRootX1Fallback.SharedVerifier;
         IsrgRootX1Fallback.TrustManagerVerifierFactory = (_, _) => new RejectingVerifier();
         IsrgRootX1Fallback.SharedVerifier = null;
+        _originalJni = IsrgRootX1Fallback.Jni;
+        IsrgRootX1Fallback.Jni = new SentryJavaTests.TestAndroidJNI();
     }
 
     [TearDown]
@@ -51,7 +54,9 @@ public class SentryNativeAndroidTests
 
         IsrgRootX1Fallback.SdkIntReader = _originalSdkIntReader;
         IsrgRootX1Fallback.TrustManagerVerifierFactory = _originalVerifierFactory;
+        (IsrgRootX1Fallback.SharedVerifier as JniThreadChainVerifier)?.Stop();
         IsrgRootX1Fallback.SharedVerifier = _originalSharedVerifier;
+        IsrgRootX1Fallback.Jni = _originalJni;
     }
 
     private sealed class RejectingVerifier : IChainVerifier
