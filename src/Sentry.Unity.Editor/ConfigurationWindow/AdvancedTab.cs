@@ -9,6 +9,7 @@ internal static class AdvancedTab
 {
     private static bool UnfoldAutomaticOptions;
     private static bool UnfoldNativeOptions;
+    private static bool UnfoldExperimentalOptions;
 
     internal static void Display(ScriptableSentryUnityOptions options, SentryCliOptions? cliOptions)
     {
@@ -295,6 +296,42 @@ internal static class AdvancedTab
             EditorGUI.indentLevel--;
             EditorGUILayout.EndToggleGroup();
         }
+
+        EditorGUILayout.Space();
+        EditorGUI.DrawRect(EditorGUILayout.GetControlRect(false, 1), Color.gray);
+        EditorGUILayout.Space();
+
+        UnfoldExperimentalOptions = EditorGUILayout.BeginFoldoutHeaderGroup(UnfoldExperimentalOptions, "Experimental");
+        EditorGUI.indentLevel++;
+        if (UnfoldExperimentalOptions)
+        {
+            EditorGUILayout.HelpBox(
+                "Experimental options. Behavior and defaults may change between releases. " +
+                "Set the values you depend on explicitly.",
+                MessageType.Warning);
+
+            EditorGUILayout.LabelField("Session Replay", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(!options.AndroidNativeSupportEnabled))
+            {
+                var replay = options.Experimental.SessionReplay;
+                replay.SessionSampleRate = ReplaySampleRateSlider(
+                    "Session Sample Rate",
+                    "Android only. The share of sessions recorded in full, from 0 to 1. Session replay is on " +
+                    "when either sample rate is above 0, and needs the Android SDK initialized at runtime.",
+                    replay.SessionSampleRate);
+                replay.OnErrorSampleRate = ReplaySampleRateSlider(
+                    "On Error Sample Rate",
+                    "Android only. The share of errors that send a replay of the moments before them, from 0 to 1. " +
+                    "Session replay is on when either sample rate is above 0, and needs the Android SDK " +
+                    "initialized at runtime.",
+                    replay.OnErrorSampleRate);
+                replay.Quality = (SessionReplayQuality)EditorGUILayout.EnumPopup(
+                    new GUIContent("Quality", "The replay's video quality. Higher quality sends larger replays."),
+                    replay.Quality);
+            }
+        }
+        EditorGUI.indentLevel--;
+        EditorGUILayout.EndFoldoutHeaderGroup();
     }
 
     // One popup for a desktop platform's native support: Disabled, or the backend to use. Disabled turns
@@ -313,5 +350,14 @@ internal static class AdvancedTab
         var selected = enabled ? Array.IndexOf(backends, backend) + 1 : 0;
         var picked = EditorGUILayout.Popup(label, selected, choices);
         return picked == 0 ? (false, backend) : (true, backends[picked - 1]);
+    }
+
+    // The slider works in floats: the value is assigned back only when it moved, so a double isn't rounded on every
+    // repaint.
+    private static double ReplaySampleRateSlider(string label, string tooltip, double value)
+    {
+        var current = (float)value;
+        var updated = EditorGUILayout.Slider(new GUIContent(label, tooltip), current, 0f, 1f);
+        return updated == current ? value : Mathf.Clamp01(updated);
     }
 }
