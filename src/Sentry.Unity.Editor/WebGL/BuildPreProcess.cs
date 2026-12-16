@@ -18,7 +18,7 @@ internal class BuildPreProcess : IPreprocessBuildWithReport
             return;
         }
 
-        var options = SentryScriptableObject.LoadOptions(isBuilding: true);
+        var options = SentryScriptableObject.LoadOptions();
         if (options?.Enabled is not true)
         {
             return;

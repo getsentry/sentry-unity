@@ -4,6 +4,7 @@ using System.Reflection;
 using NUnit.Framework;
 using Sentry.Unity.Editor.Android;
 using Sentry.Unity.Tests.SharedClasses;
+using Sentry.Unity.Tests.Stubs;
 using UnityEditor;
 using UnityEngine;
 
@@ -16,7 +17,8 @@ public class AndroidManifestTests
         public SentryUnityOptions? SentryUnityOptions { get; set; }
         public SentryCliOptions? SentryCliOptions { get; set; }
         public UnityTestLogger UnityTestLogger { get; set; }
-        public bool IsDevelopmentBuild { get; set; }
+        // The player being built, with the Editor's Unity version for the Gradle paths.
+        public TestApplication TestApplication { get; } = new(isEditor: false, unityVersion: Application.unityVersion);
         public ScriptingImplementation ScriptingImplementation { get; set; } = ScriptingImplementation.IL2CPP;
 
         public Fixture()
@@ -41,9 +43,9 @@ public class AndroidManifestTests
         }
 
         public AndroidManifestConfiguration GetSut() =>
-            new(getOptions: _ => SentryUnityOptions,
+            new(getOptions: () => SentryUnityOptions,
                 getCliOptions: () => SentryCliOptions,
-                IsDevelopmentBuild,
+                TestApplication,
                 ScriptingImplementation,
                 UnityTestLogger);
     }
@@ -505,7 +507,7 @@ public class AndroidManifestTests
         var dsuFixture = new DebugSymbolUploadTests.Fixture();
         DebugSymbolUploadTests.SetupFakeProject(dsuFixture.FakeProjectPath);
 
-        _fixture.IsDevelopmentBuild = true;
+        _fixture.TestApplication.IsDevelopmentBuild = true;
         var sut = _fixture.GetSut();
 
         sut.SetupSymbolsUpload(dsuFixture.UnityProjectPath, dsuFixture.GradleProjectPath);

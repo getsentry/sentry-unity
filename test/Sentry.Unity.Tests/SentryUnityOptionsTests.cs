@@ -16,9 +16,8 @@ public sealed class SentryUnityOptionsTests
             version: "0.1.0",
             buildGUID: "12345",
             persistentDataPath: "test/persistent/data/path");
-        public bool IsBuilding { get; set; }
 
-        public SentryUnityOptions GetSut() => new(Application, isBuilding: IsBuilding);
+        public SentryUnityOptions GetSut() => new(Application);
     }
 
     [SetUp]
@@ -26,14 +25,13 @@ public sealed class SentryUnityOptionsTests
     private Fixture _fixture = null!;
 
     [Test]
-    [TestCase(true, true, "production")]
-    [TestCase(true, false, "editor")]
+    [TestCase(true, true, "editor")]
     [TestCase(false, false, "production")]
-    [TestCase(false, true, "production")]
-    public void Ctor_Environment_IsNull(bool isEditor, bool isBuilding, string expectedEnvironment)
+    [TestCase(false, true, "debug")]
+    public void Ctor_Environment_DependsOnEditorAndDevelopmentBuild(bool isEditor, bool isDevelopmentBuild,
+        string expectedEnvironment)
     {
-        _fixture.Application = new TestApplication(isEditor: isEditor);
-        _fixture.IsBuilding = isBuilding;
+        _fixture.Application = new TestApplication(isEditor: isEditor, isDevelopmentBuild: isDevelopmentBuild);
 
         var sut = _fixture.GetSut();
 

@@ -11,6 +11,7 @@ internal interface IApplication
     event Action Quitting;
     string ActiveSceneName { get; }
     bool IsEditor { get; }
+    bool IsDevelopmentBuild { get; }
     string ProductName { get; }
     string Version { get; }
     string BuildGUID { get; }
@@ -42,6 +43,8 @@ internal sealed class ApplicationAdapter : IApplication
     public string ActiveSceneName => SceneManager.GetActiveScene().name;
 
     public bool IsEditor => Application.isEditor;
+
+    public bool IsDevelopmentBuild => Debug.isDebugBuild;
 
     public string ProductName => Application.productName;
 

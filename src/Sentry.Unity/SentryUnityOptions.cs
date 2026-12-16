@@ -560,13 +560,12 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
         _gameMetricAttributes = null;
     }
 
-    public SentryUnityOptions() : this(isBuilding: false) { }
+    public SentryUnityOptions() : this(application: null) { }
 
     // For testing
     internal SentryUnityOptions(IApplication? application = null,
         SentryMonoBehaviour? behaviour = null,
-        ISentryUnityInfo? unityInfo = null,
-        bool isBuilding = false)
+        ISentryUnityInfo? unityInfo = null)
     {
         Experimental = new ExperimentalSentryUnityOptions(this);
 
@@ -683,8 +682,8 @@ public sealed class SentryUnityOptions : SentryOptions, IDesktopBackendOptions
             Release = application.Version;
         }
 
-        Environment = application.IsEditor && !isBuilding
-            ? "editor"
+        Environment = application.IsEditor ? "editor"
+            : application.IsDevelopmentBuild ? "debug"
             : "production";
 
         DefaultRelease = Release;

@@ -6,6 +6,7 @@ using System.Text;
 using System.Xml;
 using Sentry.Extensibility;
 using Sentry.Unity.Editor.ConfigurationWindow;
+using Sentry.Unity.Integrations;
 using UnityEditor;
 using UnityEditor.Android;
 using UnityEditor.Build;
@@ -45,7 +46,7 @@ public class AndroidManifestConfiguration
     private readonly SentryCliOptions? _sentryCliOptions;
     private readonly IDiagnosticLogger _logger;
 
-    private readonly bool _isDevelopmentBuild;
+    private readonly IApplication _application;
     private readonly ScriptingImplementation _scriptingImplementation;
 
     private bool? _androidSdkEnabled;
@@ -54,23 +55,23 @@ public class AndroidManifestConfiguration
         : this(
             SentryScriptableObject.LoadOptions,
             SentryScriptableObject.LoadCliOptions,
-            isDevelopmentBuild: EditorUserBuildSettings.development,
+            application: BuildTimeApplication.Instance,
             scriptingImplementation: PlayerSettings.GetScriptingBackend(NamedBuildTarget.Android))
     { }
 
     // Testing
     internal AndroidManifestConfiguration(
-        Func<bool, SentryUnityOptions?> getOptions,
+        Func<SentryUnityOptions?> getOptions,
         Func<SentryCliOptions?> getCliOptions,
-        bool isDevelopmentBuild,
+        IApplication application,
         ScriptingImplementation scriptingImplementation,
         ILogger? logger = null)
     {
-        _options = getOptions(true);
+        _options = getOptions();
         _sentryCliOptions = getCliOptions();
         _logger = _options?.DiagnosticLogger ?? new UnityLogger(_options ?? new SentryUnityOptions(), logger);
 
-        _isDevelopmentBuild = isDevelopmentBuild;
+        _application = application;
         _scriptingImplementation = scriptingImplementation;
     }
 
@@ -344,7 +345,7 @@ public class AndroidManifestConfiguration
         var isExporting = EditorUserBuildSettings.exportAsGoogleAndroidProject;
         _logger.LogInfo("The project is exporting: '{0}'", isExporting);
 
-        var symbolsUpload = new DebugSymbolUpload(_logger, _sentryCliOptions, unityProjectPath, gradleProjectPath, isExporting, AndroidUtils.ShouldUploadMapping(), isExternal: IsExternal);
+        var symbolsUpload = new DebugSymbolUpload(_logger, _sentryCliOptions, unityProjectPath, gradleProjectPath, isExporting, AndroidUtils.ShouldUploadMapping(_application), _application, IsExternal);
 
         if (_options is not { Enabled: true, AndroidNativeSupportEnabled: true })
         {
@@ -356,7 +357,7 @@ public class AndroidManifestConfiguration
             _logger.LogWarning("Failed to load sentry-cli options.");
             disableSymbolsUpload = true;
         }
-        else if (!_sentryCliOptions.IsValid(_logger, _isDevelopmentBuild))
+        else if (!_sentryCliOptions.IsValid(_logger, _application.IsDevelopmentBuild))
         {
             disableSymbolsUpload = true;
         }

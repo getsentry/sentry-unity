@@ -359,12 +359,11 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
 
     internal SentryUnityOptions ToSentryUnityOptions(
         IApplication? application = null,
-        ISentryUnityInfo? unityInfo = null,
-        bool isBuilding = false)
+        ISentryUnityInfo? unityInfo = null)
     {
         application ??= ApplicationAdapter.Instance;
 
-        var options = new SentryUnityOptions(application, unityInfo: unityInfo, isBuilding: isBuilding)
+        var options = new SentryUnityOptions(application, unityInfo: unityInfo)
         {
             Enabled = Enabled,
             Dsn = Dsn,
@@ -400,7 +399,7 @@ public class ScriptableSentryUnityOptions : ScriptableObject, ISerializationCall
             MaxQueueItems = MaxQueueItems,
             // Because SentryOptions.Debug is used inside the .NET SDK to setup the ConsoleLogger we
             // need to set it here directly.
-            Debug = ShouldDebug(application.IsEditor && !isBuilding),
+            Debug = ShouldDebug(application.IsEditor),
             DiagnosticLevel = DiagnosticLevel,
             CaptureLogErrorEvents = CaptureLogErrorEvents,
             EnableAppHangTracking = EnableAppHangTracking,
