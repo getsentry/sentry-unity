@@ -23,6 +23,9 @@ public static class SentryNativeAndroid
     /// <param name="options">The Sentry Unity options to use.</param>
     public static void Configure(SentryUnityOptions options)
     {
+        // Before anything that may return early: it doesn't depend on native support.
+        IsrgRootX1Fallback.Apply(options);
+
         Logger = options.DiagnosticLogger;
 
         Logger?.LogInfo("Attempting to configure native support via the Android SDK");

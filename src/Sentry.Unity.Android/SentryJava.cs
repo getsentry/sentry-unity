@@ -813,7 +813,16 @@ internal class SentryJava : ISentryJava
 
     private void SyncScope()
     {
-        _androidJNI.AttachCurrentThread();
+        try
+        {
+            _androidJNI.AttachCurrentThread();
+        }
+        catch (Exception e)
+        {
+            // JNI from a thread the JVM doesn't know aborts the process, so nothing gets synced from other threads.
+            _logger?.LogError(e, "Failed to attach the scope sync thread to the JVM.");
+            return;
+        }
 
         try
         {

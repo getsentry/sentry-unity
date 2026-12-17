@@ -9,6 +9,7 @@
 ### Fixes
 
 - On macOS, Sentry's binaries no longer break the app's code signature, and "Create Xcode Project" exports now include them. Unity places them in the app as plugins before it signs it, and only the selected backend's files ship. With the Native backend the crash handler ships as `Contents/PlugIns/SentryCrash.bundle`. Release packages ship the binaries signed with Sentry's Developer ID and notarized. ([#2953](https://github.com/getsentry/sentry-unity/pull/2953))
+- Android: Keep sending C# events from Android 7.1 (API 25) and older after sentry.io moves its TLS certificates to Let's Encrypt in February 2027 ([announcement](https://sentry.io/changelog/were-changing-our-tls-certificate-authority-in-february-2027)). On those devices, the C# SDK's uploads to sentry.io in IL2CPP builds also trust a bundled ISRG Root X1, the Let's Encrypt root they may lack. It skips this when you set `CreateHttpMessageHandler`. ([#2989](https://github.com/getsentry/sentry-unity/pull/2989))
 
 ### Dependencies
 
