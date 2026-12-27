@@ -24,6 +24,10 @@ internal static class SentryNativeCocoa
         Logger = options.DiagnosticLogger;
         Logger?.LogInfo("Attempting to configure native support via the Cocoa SDK");
 
+        // The same options can initialize the SDK again: the replay integration is added back below only when replay
+        // runs, so an earlier one never drives the closed SDK's replay.
+        options.RemoveIntegration<CocoaReplayIntegration>();
+
         if (!options.IsNativeSupportEnabled(platform))
         {
             Logger?.LogDebug("Native support is disabled for: '{0}'", platform);
@@ -36,6 +40,7 @@ internal static class SentryNativeCocoa
 
         if (platform == RuntimePlatform.IPhonePlayer)
         {
+            var recordReplay = false;
             if (SentryCocoaBridgeProxy.IsEnabled())
             {
                 Logger?.LogDebug("The native SDK is already initialized");
@@ -46,15 +51,20 @@ internal static class SentryNativeCocoa
                                    "Make sure the app initializes Sentry before the game starts. Skipping native support.");
                 return;
             }
-            else if (!SentryCocoaBridgeProxy.Init(options, platform))
-            {
-                Logger?.LogWarning("Failed to initialize the native SDK");
-                return;
-            }
             else
             {
+                recordReplay = CocoaReplaySession.CanRecord(options, SystemInfo.supportsAsyncGPUReadback);
+                if (!SentryCocoaBridgeProxy.Init(options, platform, recordReplay))
+                {
+                    Logger?.LogWarning("Failed to initialize the native SDK");
+                    return;
+                }
+
                 startedByUnity = true;
             }
+
+            options.ReplaySession = CocoaReplaySession.Setup(options, startedByUnity, recordReplay,
+                new CocoaReplayBridge()) ?? options.ReplaySession;
 
             options.ScopeObserver = isExternal
                 ? new ExternalNativeScopeObserver("iOS", options)

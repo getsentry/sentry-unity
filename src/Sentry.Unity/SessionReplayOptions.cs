@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Sentry.Unity;
 
 /// <summary>
-/// Session replay on Android: Unity captures the game's frames, and the Android SDK (sentry-java) encodes and sends
-/// the replay. Off unless one of the sample rates is above 0.
+/// Session replay on Android and iOS: Unity captures the game's frames, and the native SDK (sentry-java on Android,
+/// sentry-cocoa on iOS) encodes and sends the replay. Off unless one of the sample rates is above 0.
 /// </summary>
 [Serializable]
 public class SessionReplayOptions
